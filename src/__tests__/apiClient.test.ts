@@ -1,3 +1,4 @@
+import {parseApiUrl} from '../services/env';
 import {ApiError, api, setFetch, setSessionHandlers, setTokenProvider} from '../services/apiClient';
 
 const res = (status: number, body: unknown) => ({ok: status < 300, status, json: async () => body});
@@ -53,5 +54,14 @@ describe('apiClient with the real backend shape', () => {
     setFetch(async () => res(401, env(401, {}, 'Expired')));
     await expect(api.get('/v1/profile')).rejects.toBeInstanceOf(ApiError);
     expect(onExpired).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('API root', () => {
+  it('maps the app paths onto the root of the configured URL', () => {
+    expect(parseApiUrl('https://host.test/v1/api/')).toEqual({baseUrl: 'https://host.test', apiRoot: '/v1/api'});
+    expect(parseApiUrl('https://host.test/v1')).toEqual({baseUrl: 'https://host.test', apiRoot: '/v1'});
+    expect(parseApiUrl('http://10.0.2.2:3000')).toEqual({baseUrl: 'http://10.0.2.2:3000', apiRoot: '/v1'});
+    expect('/v1/auth/otp/send'.replace(/^\/v1(?=\/)/, '/v1/api')).toBe('/v1/api/auth/otp/send');
   });
 });

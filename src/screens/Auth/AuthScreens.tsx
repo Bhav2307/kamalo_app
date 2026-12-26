@@ -164,6 +164,7 @@ export const WelcomeGiftScreen = ({navigation}: ScreenProps<'WelcomeGift'>) => {
       <ListItem icon="star" tone="violet" title="29,000 to Silver" sub="Earn Coins on every spend" />
       <Button label="START MY FIRST KAMALO" onPress={async () => {
         const res = await dispatch(completeOnboarding());
+console.log('resresresres',res)
         if (completeOnboarding.rejected.match(res)) {toast(res.error.message ?? 'Could not finish setting up'); return;}
         navigation.reset({index: 0, routes: [{name: 'Tabs'}]});
         // With the server, the welcome notice is already in its inbox.

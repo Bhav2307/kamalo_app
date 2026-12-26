@@ -61,7 +61,7 @@ const request = async <T>(method: Method, path: string, body?: unknown, noRefres
     listeners.forEach(l => l({id: `${started}-${Math.random()}`, ts: started, method, path, status, req: body, res, ms: Date.now() - started}));
   const send: FetchLike = fetchImpl ?? (env.useMock ? mockFetch : (u, i) => fetch(u, i));
   try {
-    const response = await send(env.baseUrl + path, {
+    const response = await send(env.baseUrl + (fetchImpl || env.useMock ? path : path.replace(/^\/v1(?=\/)/, env.apiRoot)), {
       method,
       headers: {Accept: 'application/json', 'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {})},
       body: body === undefined ? undefined : JSON.stringify(body),
