@@ -28,7 +28,7 @@ export const mockFetch = async (url: string, init: RequestInit = {}) => {
   switch (route) {
     case '/v1/auth/otp/send': return reply(200, {request_id: uid('OTP'), expires_in: 300});
     case '/v1/auth/otp/verify':
-      return body.code === '000000' ? reply(401, {error: 'OTP_INVALID', message: 'That code is incorrect. Check the SMS and try again.'}) : reply(200, {token: uid('mock-token-')});
+      return (body.otp ?? body.code) === '000000' ? reply(401, {error: 'OTP_INVALID', message: 'That code is incorrect. Check the SMS and try again.'}) : reply(200, {token: uid('mock-token-')});
     case '/v1/payments/intents': return reply(201, {intent_id: uid('PI'), status: 'PROCESSING'});
     case '/v1/payments/confirm':
       return mockControls.failPayments || body.outcome === 'failure'
@@ -37,6 +37,8 @@ export const mockFetch = async (url: string, init: RequestInit = {}) => {
     case '/v1/rewards/redeem': return reply(201, {voucher_id: uid('VC'), status: 'ISSUED'});
     case '/v1/kyc/pan/verify': return reply(200, {status: 'VALID', name_match: true});
     case '/v1/kyc/aadhaar/otp': return reply(200, {txn_id: uid('AA')});
+    case '/v1/kyc/aadhaar/verify': return reply(200, {liveness_token: uid('LT')});
+    case '/v1/merchants': return reply(201, {name: body.name, offers: []});
     case '/v1/kyc/liveness': return reply(200, {liveness: 'PASS', face_match: 0.97});
     case '/v1/cards': return reply(201, {card_id: uid('CD'), status: 'ACTIVE', number: `6${randomDigits(15)}`, cvv: String(100 + Math.floor(Math.random() * 900)), expiry: '10/31'});
     case '/v1/merchants/offers': return reply(201, {offer_id: uid('MO'), status: 'LIVE'});

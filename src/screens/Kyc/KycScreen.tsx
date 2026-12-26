@@ -3,7 +3,7 @@ import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {Button, Icon, ProgressBar, Text, Toggle} from '../../components/atoms';
 import {Card, FormField, ListItem, OtpBoxes} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {aadhaarOtp} from '../../features/auth/api';
+import {aadhaarOtp, aadhaarVerify} from '../../features/auth/api';
 import {submitPan, submitSelfie} from '../../features/auth/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
@@ -29,7 +29,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
 
   const verifyPan = async () => {
     if (!isPan(pan)) {setError(messages.pan); return;}
-    const res = await dispatch(submitPan(pan));
+    const res = await dispatch(submitPan({pan, dob}));
     if (submitPan.fulfilled.match(res)) {
       setStep('min'); setError(null);
       dispatch(notify({cat: 'payments', title: 'Minimum KYC done', body: 'Your KAMALO Wallet is active.', link: {screen: 'Wallet'}}));
@@ -38,7 +38,10 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   const sendOtp = async () => {
     if (!isAadhaar(aadhaar)) {setError(messages.aadhaar); return;}
     if (!consent) {setError(messages.consent); return;}
-    try {await aadhaarOtp(aadhaar.replace(/\s/g, '').slice(-4)); setStep('otp'); setError(null);} catch (e) {setError((e as Error).message);}
+    try {await aadhaarOtp(aadhaar.replace(/\s/g, '')); setStep('otp'); setError(null);} catch (e) {setError((e as Error).message);}
+  };
+  const checkOtp = async (v: string) => {
+    try {await aadhaarVerify(v); setStep('selfie'); setError(null);} catch (e) {setError((e as Error).message); setCode('');}
   };
   const selfie = async () => {
     const res = await dispatch(submitSelfie());
@@ -80,7 +83,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
       ) : step === 'otp' ? (
         <>
           <Text color="muted">Enter the Aadhaar OTP</Text>
-          <OtpBoxes value={code} onChange={v => {setCode(v); if (v.length === 6) {setStep('selfie');}}} />
+          <OtpBoxes value={code} onChange={v => {setCode(v); if (v.length === 6) {checkOtp(v);}}} />
         </>
       ) : step === 'selfie' ? (
         <View style={styles.centre}>

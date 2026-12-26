@@ -5,8 +5,8 @@ import {fmt, fmtDate, inr} from '../../utils/format';
 import {createTicket} from './api';
 
 export const raiseTicket = createAsyncThunk('support/raise', async (t: {cat: string; order: string; desc: string}) => {
-  const res = await createTicket(t.cat);
-  return {...t, id: res.ticket_id, ts: Date.now(), status: 'Open' as const};
+  const res = await createTicket(t.cat, t.order, t.desc);
+  return {...t, id: res.id ?? res.ticket_id ?? '', ts: Date.now(), status: 'Open' as const};
 });
 
 /** Keyword replies, as in the original. No real assistant is behind it. */

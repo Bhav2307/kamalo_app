@@ -1,0 +1,57 @@
+import {ApiError, api, setFetch, setSessionHandlers, setTokenProvider} from '../services/apiClient';
+
+const res = (status: number, body: unknown) => ({ok: status < 300, status, json: async () => body});
+const env = (code: number, data: unknown, message = '') => ({code, status: code < 300 ? 'T' : 'F', info: 'x', data, message});
+
+afterEach(() => {setFetch(null); setSessionHandlers(null); setTokenProvider(() => null);});
+
+describe('apiClient with the real backend shape', () => {
+  it('returns the data of a success envelope', async () => {
+    setFetch(async () => res(200, env(200, {coins: 5})));
+    expect(await api.get('/v1/rewards/balance')).toEqual({coins: 5});
+  });
+
+  it('still accepts a bare payload (mock server)', async () => {
+    setFetch(async () => res(200, {items: []}));
+    expect(await api.get('/v1/x')).toEqual({items: []});
+  });
+
+  it('turns an error envelope into an ApiError with the server message', async () => {
+    setFetch(async () => res(422, env(422, {}, 'Phone not valid')));
+    await expect(api.post('/v1/x', {})).rejects.toMatchObject({status: 422, message: 'Phone not valid', retryable: false});
+  });
+
+  it('marks 503 as retryable', async () => {
+    setFetch(async () => res(503, env(503, {}, 'No provider')));
+    await expect(api.get('/v1/x')).rejects.toMatchObject({status: 503, retryable: true});
+  });
+
+  it('refreshes once on 401 and repeats the call with the new token', async () => {
+    let access = 'old';
+    let refresh = 'r1';
+    const calls: string[] = [];
+    setTokenProvider(() => access);
+    setSessionHandlers({
+      getRefreshToken: () => refresh,
+      onTokens: t => {access = t.accessToken; refresh = t.refreshToken;},
+      onExpired: jest.fn(),
+    });
+    setFetch(async (url, init) => {
+      calls.push(url.replace(/^https?:\/\/[^/]+/, ''));
+      if (url.endsWith('/v1/auth/refresh')) {return res(200, env(200, {access_token: 'new', refresh_token: 'r2'}));}
+      const auth = (init?.headers as Record<string, string>).Authorization;
+      return auth === 'Bearer new' ? res(200, env(200, {ok: true})) : res(401, env(401, {}, 'Expired'));
+    });
+    expect(await api.get('/v1/profile')).toEqual({ok: true});
+    expect(calls).toEqual(['/v1/profile', '/v1/auth/refresh', '/v1/profile']);
+    expect(refresh).toBe('r2');
+  });
+
+  it('logs out when the refresh token is refused', async () => {
+    const onExpired = jest.fn();
+    setSessionHandlers({getRefreshToken: () => 'r1', onTokens: jest.fn(), onExpired});
+    setFetch(async () => res(401, env(401, {}, 'Expired')));
+    await expect(api.get('/v1/profile')).rejects.toBeInstanceOf(ApiError);
+    expect(onExpired).toHaveBeenCalledTimes(1);
+  });
+});

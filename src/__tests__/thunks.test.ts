@@ -63,7 +63,7 @@ describe('thunks with a mocked fetch', () => {
     const store = makeStore();
     await store.dispatch(loadHome());
     await store.dispatch(redeem({brand: 'amz', value: 100}));
-    await store.dispatch(submitPan('abcde1234f'));
+    await store.dispatch(submitPan({pan: 'abcde1234f', dob: '1990-01-15'}));
     await store.dispatch(createMandate({purpose: 'Rent', amount: 15000}));
     await store.dispatch(applyCard());
     await store.dispatch(acceptLoan({key: 'personal', loan: {name: 'Personal Loan', amt: 270000, lender: 'L', emi: 24179, tenure: 12, ts: 1}}));

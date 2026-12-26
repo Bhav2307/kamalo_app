@@ -13,14 +13,20 @@ import {useAppDispatch, useAppSelector} from '../hooks';
 import {openLink} from '../navigation/openLink';
 import {navigationRef} from '../navigation/ref';
 import {RootNavigator} from '../navigation/RootNavigator';
-import {setTokenProvider} from '../services/apiClient';
+import {setSessionHandlers, setTokenProvider} from '../services/apiClient';
 import '../services/apiLog';
 import {storage} from '../services/storage';
 import {colors} from '../theme';
 import {SplashView} from '../screens/Auth/AuthScreens';
+import {authActions} from '../features/auth/slice';
 import {hydrate, persisted, RootState, store} from './store';
 
 setTokenProvider(() => store.getState().auth.token);
+setSessionHandlers({
+  getRefreshToken: () => store.getState().auth.refreshToken,
+  onTokens: tokens => {store.dispatch(authActions.setTokens(tokens));},
+  onExpired: () => {store.dispatch(authActions.logout());},
+});
 const theme = {...DarkTheme, colors: {...DarkTheme.colors, background: colors.bg, card: colors.surface, text: colors.text, border: colors.line, primary: colors.copper}};
 
 const Banners = () => {

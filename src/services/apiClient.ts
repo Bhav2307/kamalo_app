@@ -14,11 +14,45 @@ let fetchImpl: FetchLike | null = null;
 let tokenProvider: () => string | null = () => null;
 const listeners: ((e: ApiLogEntry) => void)[] = [];
 
+/** Lets the store supply the refresh token and receive new tokens, without this file importing the store. */
+export interface SessionHandlers {
+  getRefreshToken: () => string | null;
+  onTokens: (tokens: {accessToken: string; refreshToken: string}) => void;
+  onExpired: () => void;
+}
+let session: SessionHandlers | null = null;
+export const setSessionHandlers = (h: SessionHandlers | null) => {session = h;};
+
 export const setFetch = (f: FetchLike | null) => {fetchImpl = f;};
 export const setTokenProvider = (p: () => string | null) => {tokenProvider = p;};
 export const onApiCall = (l: (e: ApiLogEntry) => void) => {listeners.push(l);};
 
-const request = async <T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> => {
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+interface Envelope {code: number; status: 'T' | 'F'; info?: string; data?: unknown; message?: string}
+/** The real backend wraps every answer as {code, status, data, message}. The mock sends the bare payload. */
+const isEnvelope = (x: unknown): x is Envelope =>
+  !!x && typeof x === 'object' && 'code' in x && 'data' in x && ((x as Envelope).status === 'T' || (x as Envelope).status === 'F');
+
+let refreshing: Promise<boolean> | null = null;
+/** One refresh at a time: refresh tokens work once, so two parallel calls would end the session. */
+const refreshSession = (): Promise<boolean> => {
+  if (!session || !session.getRefreshToken()) {return Promise.resolve(false);}
+  if (!refreshing) {
+    refreshing = (async () => {
+      try {
+        const res = await request<{access_token: string; refresh_token: string}>('POST', '/v1/auth/refresh', {refresh_token: session!.getRefreshToken()}, true);
+        session!.onTokens({accessToken: res.access_token, refreshToken: res.refresh_token});
+        return true;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {session!.onExpired();}
+        return false;
+      }
+    })().finally(() => {refreshing = null;});
+  }
+  return refreshing;
+};
+
+const request = async <T>(method: Method, path: string, body?: unknown, noRefresh = false): Promise<T> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), env.timeoutMs);
   const token = tokenProvider();
@@ -33,15 +67,21 @@ const request = async <T>(method: 'GET' | 'POST', path: string, body?: unknown):
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
-    const data = await response.json().catch(() => null);
-    log(response.status, data);
-    if (!response.ok) {
-      const e = (data ?? {}) as {error?: string; reason?: string; message?: string; retryable?: boolean};
-      throw new ApiError(response.status, e.error ?? e.reason ?? 'HTTP_ERROR', e.message ?? `Request failed (${response.status})`, !!e.retryable);
+    const raw = await response.json().catch(() => null);
+    log(response.status, raw);
+    const payload = isEnvelope(raw) ? raw.data : raw;
+    if (!response.ok || (isEnvelope(raw) && raw.status === 'F')) {
+      const e = (isEnvelope(raw) ? raw : (raw ?? {})) as {error?: string; reason?: string; info?: string; message?: string; retryable?: boolean};
+      const retryable = e.retryable ?? [429, 502, 503, 504].includes(response.status);
+      throw new ApiError(response.status, e.error ?? e.reason ?? e.info ?? 'HTTP_ERROR', e.message ?? `Request failed (${response.status})`, retryable);
     }
-    return data as T;
+    return payload as T;
   } catch (error) {
-    if (error instanceof ApiError) {throw error;}
+    if (error instanceof ApiError) {
+      // An expired access token: renew once and repeat the call. Login and refresh calls are never retried.
+      if (error.status === 401 && !noRefresh && !path.includes('/auth/') && (await refreshSession())) {return request<T>(method, path, body, true);}
+      throw error;
+    }
     const timedOut = (error as Error).name === 'AbortError';
     log(0, {error: timedOut ? 'TIMEOUT' : 'NETWORK'});
     throw new ApiError(0, timedOut ? 'TIMEOUT' : 'NETWORK', timedOut ? 'The request took too long' : 'No connection to the server', true);
@@ -50,4 +90,9 @@ const request = async <T>(method: 'GET' | 'POST', path: string, body?: unknown):
   }
 };
 
-export const api = {get: <T>(path: string) => request<T>('GET', path), post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {})};
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}),
+  del: <T>(path: string) => request<T>('DELETE', path),
+};

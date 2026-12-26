@@ -19,3 +19,16 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+// Some libraries (for example react-native-camera-kit) hardcode an old compileSdk, which fails the AAR
+// metadata check because newer AndroidX and fbjni need 35 or 36+. Use the app's compileSdk for them all.
+subprojects { subproject ->
+    // Projects that are already evaluated (such as :app) have the right value from rootProject.ext.
+    if (!subproject.state.executed) {
+        subproject.afterEvaluate {
+            if (subproject.hasProperty("android") && subproject.android.hasProperty("compileSdkVersion")) {
+                subproject.android.compileSdkVersion rootProject.ext.compileSdkVersion
+            }
+        }
+    }
+}
