@@ -1,0 +1,174 @@
+import React, {ReactNode, useEffect, useRef} from 'react';
+import {Animated, Pressable, ScrollView, StyleProp, StyleSheet, TextInput, TextInputProps, View, ViewStyle} from 'react-native';
+import {colors, families, font, GradientName, radius, size, space, Tone} from '../../theme';
+import {Button, Chip, Gradient, Icon, IconBox, IconName, Input, Text, Toggle} from '../atoms';
+import type {TextColor} from '../atoms/Text';
+import type {InputProps} from '../atoms/Input';
+
+export const Card = ({children, style, onPress}: {children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void}) =>
+  onPress
+    ? <Pressable accessibilityRole="button" onPress={onPress} style={[styles.card, style]}>{children}</Pressable>
+    : <View style={[styles.card, style]}>{children}</View>;
+
+export const Section = ({title, action, onAction, children}: {title?: string; action?: string; onAction?: () => void; children: ReactNode}) => (
+  <View style={styles.section}>
+    {title ? (
+      <View style={styles.between}>
+        <Text variant="h3">{title}</Text>
+        {action && onAction ? <Button variant="link" label={action} onPress={onAction} /> : null}
+      </View>
+    ) : null}
+    {children}
+  </View>
+);
+
+export const Band = ({g, eyebrow, title, text, children}: {g: GradientName; eyebrow: string; title: string; text?: string; children?: ReactNode}) => (
+  <Gradient name={g} decorated style={styles.band}>
+    <Text variant="tiny" color="white">{eyebrow.toUpperCase()}</Text>
+    <Text variant="h2" color="white">{title}</Text>
+    {text ? <Text color="white">{text}</Text> : null}
+    {children}
+  </Gradient>
+);
+
+export const Row = ({label, value, tone = 'text'}: {label: string; value: string; tone?: TextColor}) => (
+  <View style={styles.kv}><Text color="muted">{label}</Text><Text variant="bodyBold" color={tone} style={styles.right}>{value}</Text></View>
+);
+
+export interface ListItemProps {
+  title: string; sub?: string; icon?: IconName; tone?: Tone; left?: ReactNode; right?: ReactNode; toggle?: boolean; onPress?: () => void;
+}
+export const ListItem = ({title, sub, icon, tone = 'copper', left, right, toggle, onPress}: ListItemProps) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} disabled={!onPress} style={styles.item}>
+    {left ?? (icon ? <IconBox name={icon} tone={tone} /> : null)}
+    <View style={styles.grow}>
+      <Text variant="bodyBold">{title}</Text>
+      {sub ? <Text variant="small" color="muted">{sub}</Text> : null}
+    </View>
+    {right ?? (toggle !== undefined ? <View pointerEvents="none"><Toggle on={toggle} /></View> : onPress ? <Icon name="right" color="faint" size={size.iconSm} /> : null)}
+  </Pressable>
+);
+
+export const Stat = ({label, value, tone = 'text'}: {label: string; value: string; tone?: TextColor}) => (
+  <View style={styles.stat}><Text variant="small" color="muted">{label}</Text><Text variant="title" color={tone}>{value}</Text></View>
+);
+export const StatRow = ({children}: {children: ReactNode}) => <View style={styles.statRow}>{children}</View>;
+
+export const FormField = ({label, error, ...input}: {label: string; error?: string | null} & InputProps) => (
+  <View style={styles.field}>
+    <Text variant="small" color="muted">{label}</Text>
+    <Input accessibilityLabel={label} invalid={!!error} {...input} />
+    {error ? <Text variant="small" color="bad">{error}</Text> : null}
+  </View>
+);
+
+export const SearchBar = (props: TextInputProps) => (
+  <View style={styles.search}>
+    <Icon name="search" color="muted" />
+    <TextInput placeholderTextColor={colors.faint} style={styles.searchInput} {...props} />
+  </View>
+);
+
+export const ChipRow = ({options, value, onChange, scroll = true}: {options: string[]; value: string; onChange: (v: string) => void; scroll?: boolean}) => {
+  const chips = options.map(o => <Chip key={o} label={o} on={o === value} onPress={() => onChange(o)} />);
+  return scroll
+    ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{chips}</ScrollView>
+    : <View style={[styles.chips, styles.wrap]}>{chips}</View>;
+};
+
+export const Segmented = ({options, value, onChange}: {options: string[]; value: string; onChange: (v: string) => void}) => (
+  <View style={styles.segment}>
+    {options.map(o => (
+      <Pressable key={o} accessibilityRole="tab" accessibilityState={{selected: o === value}} onPress={() => onChange(o)} style={[styles.segItem, o === value && styles.segOn]}>
+        <Text variant="button" color={o === value ? 'ink' : 'muted'}>{o}</Text>
+      </Pressable>
+    ))}
+  </View>
+);
+
+export const EmptyState = ({text, action, onAction}: {text: string; action?: string; onAction?: () => void}) => (
+  <View style={styles.empty}>
+    <Icon name="box" color="faint" size={size.iconBox} />
+    <Text color="muted" center>{text}</Text>
+    {action && onAction ? <Button small label={action} onPress={onAction} /> : null}
+  </View>
+);
+export const ErrorState = ({title, text, onRetry}: {title: string; text: string; onRetry: () => void}) => (
+  <Card style={styles.error}>
+    <IconBox name="wifi" tone="rose" />
+    <View style={styles.grow}><Text variant="bodyBold">{title}</Text><Text variant="small" color="muted">{text}</Text></View>
+    <Button small label="Retry" onPress={onRetry} />
+  </Card>
+);
+export const Skeleton = ({height = size.iconBox}: {height?: number}) => {
+  const o = useRef(new Animated.Value(0.4)).current;
+  useEffect(() => {
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(o, {toValue: 1, duration: 600, useNativeDriver: true}),
+      Animated.timing(o, {toValue: 0.4, duration: 600, useNativeDriver: true}),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [o]);
+  return <Animated.View style={[styles.skeleton, {height, opacity: o}]} />;
+};
+
+export const PinPad = ({length, value, onChange, onSubmit}: {length: number; value: string; onChange: (v: string) => void; onSubmit: () => void}) => (
+  <View>
+    <View style={styles.dots}>{Array.from({length}, (_, i) => <View key={i} style={[styles.dot, i < value.length && styles.dotOn]} />)}</View>
+    <View style={styles.pad}>
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].map(k => (
+        <Pressable key={k} accessibilityRole="button" accessibilityLabel={k} style={styles.key}
+          onPress={() => (k === '⌫' ? onChange(value.slice(0, -1)) : k === '✓' ? value.length === length && onSubmit() : value.length < length && onChange(value + k))}>
+          <Text variant="h2">{k}</Text>
+        </Pressable>
+      ))}
+    </View>
+  </View>
+);
+
+export const OtpBoxes = ({value, onChange, invalid}: {value: string; onChange: (v: string) => void; invalid?: boolean}) => {
+  const ref = useRef<React.ComponentRef<typeof TextInput>>(null);
+  return (
+    <Pressable onPress={() => ref.current?.focus()} style={styles.otpRow}>
+      {Array.from({length: 6}, (_, i) => (
+        <View key={i} style={[styles.otpBox, invalid && styles.otpBad]}><Text variant="h2">{value[i] ?? ''}</Text></View>
+      ))}
+      <TextInput ref={ref} autoFocus accessibilityLabel="One-time code" keyboardType="number-pad" maxLength={6} value={value}
+        onChangeText={t => onChange(t.replace(/\D/g, ''))} style={styles.hidden} />
+    </Pressable>
+  );
+};
+
+const styles = StyleSheet.create({
+  card: {backgroundColor: colors.surface, borderColor: colors.line, borderWidth: size.border, borderRadius: radius.xl, padding: space.lg, gap: space.sm},
+  section: {gap: space.md},
+  between: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
+  band: {borderRadius: radius.xl, padding: space.xl, gap: space.xs},
+  kv: {flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: space.sm, borderBottomWidth: size.border, borderBottomColor: colors.line},
+  right: {flexShrink: 1, textAlign: 'right'},
+  item: {flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md},
+  grow: {flex: 1},
+  stat: {flex: 1, borderWidth: size.border, borderColor: colors.line, borderRadius: radius.md, padding: space.md, backgroundColor: colors.surface},
+  statRow: {flexDirection: 'row', gap: space.sm},
+  field: {gap: space.xs},
+  search: {flexDirection: 'row', alignItems: 'center', gap: space.sm, height: size.input, borderRadius: radius.pill, borderWidth: size.border, borderColor: colors.lineStrong, backgroundColor: colors.surface, paddingHorizontal: space.lg},
+  searchInput: {flex: 1, color: colors.text, fontFamily: families.medium, fontSize: font.body},
+  chips: {gap: space.sm, flexDirection: 'row'},
+  wrap: {flexWrap: 'wrap'},
+  segment: {flexDirection: 'row', borderWidth: size.border, borderColor: colors.lineStrong, borderRadius: radius.md, padding: space.xs},
+  segItem: {flex: 1, height: size.buttonSm, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center'},
+  segOn: {backgroundColor: colors.copperHi},
+  empty: {alignItems: 'center', gap: space.md, paddingVertical: space.xxxl},
+  error: {flexDirection: 'row', alignItems: 'center', gap: space.md},
+  skeleton: {backgroundColor: colors.surfaceRaised, borderRadius: radius.md},
+  dots: {flexDirection: 'row', justifyContent: 'center', gap: space.lg, marginVertical: space.lg},
+  dot: {width: size.progress * 2, height: size.progress * 2, borderRadius: radius.pill, borderWidth: size.border, borderColor: colors.muted},
+  dotOn: {backgroundColor: colors.copperHi, borderColor: colors.copperHi},
+  pad: {flexDirection: 'row', flexWrap: 'wrap'},
+  key: {width: '33.33%', height: size.pinKey, alignItems: 'center', justifyContent: 'center'},
+  otpRow: {flexDirection: 'row', justifyContent: 'space-between', marginVertical: space.lg},
+  otpBox: {width: size.otpBox, height: size.pinKey, borderRadius: radius.sm, borderWidth: size.border, borderColor: colors.lineStrong, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center'},
+  otpBad: {borderColor: colors.bad},
+  hidden: {position: 'absolute', opacity: 0, width: '100%', height: '100%'},
+});

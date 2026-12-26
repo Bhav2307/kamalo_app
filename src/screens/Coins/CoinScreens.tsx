@@ -1,0 +1,115 @@
+import React, {useState} from 'react';
+import {Pressable, StyleSheet, View} from 'react-native';
+import {BrandTile, Button, Chip, Coin, Text} from '../../components/atoms';
+import {Card, EmptyState, ListItem, Segmented, Stat, StatRow} from '../../components/molecules';
+import {ScreenLayout} from '../../components/templates/ScreenLayout';
+import {SheetLayout} from '../../components/templates/SheetLayout';
+import {BRANDS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../../data/catalog';
+import {selectCoins, selectExpiry, selectLedger, selectTotals} from '../../features/rewards/selectors';
+import {redeem} from '../../features/rewards/thunks';
+import {useAppDispatch, useAppSelector, useT} from '../../hooks';
+import type {ScreenProps} from '../../navigation/types';
+import {space, size} from '../../theme';
+import {coinValue, fmt, fmtDate, fmtDateTime, inr} from '../../utils/format';
+import {daysTo, planBurn} from '../../utils/rules';
+
+const KIND = {earn: 'Earned', bonus: 'Bonus', burn: 'Used', expire: 'Expired'} as const;
+
+export const LedgerScreen = ({navigation}: ScreenProps<'Ledger'>) => {
+  const t = useT();
+  const ledger = useAppSelector(selectLedger);
+  const coins = useAppSelector(selectCoins);
+  const totals = useAppSelector(selectTotals);
+  const expiry = useAppSelector(selectExpiry);
+  const [view, setView] = useState('History');
+  const lots = ledger.lots.filter(l => l.left > 0).sort((a, b) => a.exp - b.exp);
+  return (
+    <ScreenLayout title={t('Coin ledger')} onBack={() => navigation.goBack()}>
+      <Card>
+        <Text variant="tiny" color="copperHi">AVAILABLE COINS</Text>
+        <Text variant="big">{fmt(coins)}</Text>
+        <Text color="muted">{inr(coinValue(coins))} · 100 Coins = ₹1</Text>
+        <StatRow><Stat label="Earned" value={fmt(totals.earned)} tone="good" /><Stat label="Used" value={fmt(totals.used)} tone="rose" /><Stat label="Expired" value={fmt(totals.expired)} tone="faint" /></StatRow>
+        <ListItem title={`${fmt(expiry.next.coins)} Coins expire in ${expiry.next.days} days`} right={<Button small label="USE" onPress={() => navigation.navigate('Vouchers')} />} />
+      </Card>
+      <Segmented options={['History', 'Coin lots (FIFO)']} value={view} onChange={setView} />
+      {view === 'History' ? ledger.entries.map(e => (
+        <ListItem key={e.id} icon={e.coins > 0 ? 'plus' : 'clock'} tone={e.coins > 0 ? 'good' : 'rose'} title={e.desc} sub={`${KIND[e.kind]} · ${fmtDateTime(e.ts)}`}
+          right={<Text variant="title" color={e.coins > 0 ? 'good' : 'rose'}>{e.coins > 0 ? '+' : ''}{fmt(e.coins)}</Text>} />
+      )) : lots.length ? lots.map((l, i) => (
+        <Card key={l.id}>
+          <View style={styles.between}><Text variant="bodyBold">{l.src}</Text><Text variant="title">{fmt(l.left)}</Text></View>
+          <Text variant="small" color={daysTo(l.exp) <= 7 ? 'bad' : 'muted'}>of {fmt(l.amt)} · expires {fmtDate(l.exp)}{i === 0 ? ' · Used first' : ''}</Text>
+        </Card>
+      )) : <EmptyState text="No Coins to show." />}
+      <Button variant="link" label={t('How Coins work')} onPress={() => navigation.navigate('HowCoins')} />
+    </ScreenLayout>
+  );
+};
+
+export const HowCoinsScreen = ({navigation}: ScreenProps<'HowCoins'>) => {
+  const t = useT();
+  const [open, setOpen] = useState(-1);
+  const qa = [
+    ['What are KAMALO Coins?', 'Reward Coins you earn on eligible payments. 100 Coins = ₹1.'],
+    ['Do Coins expire?', 'Yes, 90 days after you earn them. The oldest are used first.'],
+    ['How much can I pay with Coins?', 'Up to 10% of an order.'],
+    ['What happens on a refund?', 'Coins from a refunded order are taken back.'],
+  ];
+  return (
+    <ScreenLayout title={t('How Coins work')} onBack={() => navigation.goBack()}>
+      <View style={styles.centre}><Coin s={size.coinXl} /><Text variant="title">Spend. Earn. Unlock.</Text></View>
+      <ListItem icon="shop" tone="teal" title="1. Spend" sub="Pay for fuel, groceries, bills and shopping through KAMALO." />
+      <ListItem icon="plus" tone="lime" title="2. Earn" sub="Get KAMALO Coins on every eligible payment. 100 Coins = ₹1." />
+      <ListItem icon="star" tone="amber" title="3. Unlock" sub="Reach 30,000 Coins for your Silver Coin, then go for Gold." />
+      <ListItem icon="gift" tone="pink" title="4. Redeem" sub="Use Coins for vouchers or pay up to 10% of an order." />
+      <Card>{qa.map(([q, a], i) => <Pressable key={q} onPress={() => setOpen(open === i ? -1 : i)} accessibilityRole="button"><Text variant="bodyBold">{q}</Text>{open === i ? <Text color="muted">{a}</Text> : null}</Pressable>)}</Card>
+      <Button label="Open my Coin ledger" onPress={() => navigation.navigate('Ledger')} />
+    </ScreenLayout>
+  );
+};
+
+export const VouchersScreen = ({navigation}: ScreenProps<'Vouchers'>) => {
+  const t = useT();
+  const coins = useAppSelector(selectCoins);
+  return (
+    <ScreenLayout title={t('Gift vouchers')} onBack={() => navigation.goBack()}>
+      <Card><Text variant="tiny" color="copperHi">YOU CAN REDEEM</Text><Text variant="h2">{fmt(coins)} Coins</Text><Text color="muted">Worth {inr(coinValue(coins))} in vouchers</Text></Card>
+      <Card>{VOUCHER_BRANDS.map(b => <ListItem key={b} left={<BrandTile id={b} />} title={BRANDS[b].n} sub="10,000+ Coins" onPress={() => navigation.navigate('VoucherSheet', {brand: b})} />)}</Card>
+    </ScreenLayout>
+  );
+};
+
+export const VoucherSheet = ({navigation, route}: ScreenProps<'VoucherSheet'>) => {
+  const {brand} = route.params;
+  const dispatch = useAppDispatch();
+  const ledger = useAppSelector(selectLedger);
+  const coins = useAppSelector(selectCoins);
+  const [value, setValue] = useState(VOUCHER_VALUES[0]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const cost = value * 100;
+  const plan = planBurn(ledger, cost);
+  const go = async () => {
+    setBusy(true);
+    const res = await dispatch(redeem({brand, value}));
+    setBusy(false);
+    if (redeem.fulfilled.match(res)) {navigation.replace('OrderDetails', {id: res.payload});} else {setError(res.error.message ?? 'Could not redeem');}
+  };
+  return (
+    <SheetLayout onClose={() => navigation.goBack()}>
+      <ListItem left={<BrandTile id={brand} />} title={`${BRANDS[brand].n} voucher`} />
+      <View style={styles.chips}>{VOUCHER_VALUES.map(v => <Chip key={v} label={inr(v)} on={v === value} onPress={() => setValue(v)} />)}</View>
+      <Text variant="title">{fmt(cost)} Coins</Text>
+      {plan ? plan.map(p => <Text key={p.lot.id} variant="small" color="muted">{fmt(p.used)} from {p.lot.src} (expires {fmtDate(p.lot.exp)})</Text>)
+        : <Text color="bad">You need {fmt(cost - coins)} more Coins for this voucher.</Text>}
+      {error ? <Text color="bad">{error}</Text> : null}
+      <Button label={`REDEEM ${fmt(cost)} COINS`} disabled={!plan} loading={busy} onPress={go} />
+    </SheetLayout>
+  );
+};
+const styles = StyleSheet.create({
+  between: {flexDirection: 'row', justifyContent: 'space-between'},
+  centre: {alignItems: 'center', gap: space.md},
+  chips: {flexDirection: 'row', gap: space.sm},
+});

@@ -1,0 +1,19 @@
+import {createSlice, PayloadAction} from '@reduxjs/toolkit';
+import {seedTransactions} from '../../data/seed';
+import {Preset, Transaction} from '../../types/models';
+import {OrdersState} from './types';
+
+export const ordersFor = (preset: Preset): OrdersState => ({items: seedTransactions(preset), status: 'idle', error: null});
+const slice = createSlice({
+  name: 'orders',
+  initialState: ordersFor('active'),
+  reducers: {
+    loadPreset: (_s, a: PayloadAction<Preset>) => ordersFor(a.payload),
+    add: (s, a: PayloadAction<Transaction>) => {s.items.unshift(a.payload);},
+    reveal: (s, a: PayloadAction<string>) => {const t = s.items.find(x => x.id === a.payload); if (t) {t.revealed = true;}},
+    markRefunded: (s, a: PayloadAction<string>) => {const t = s.items.find(x => x.id === a.payload); if (t && t.status === 'refund_pending') {t.status = 'refunded';}},
+    setStatus: (s, a: PayloadAction<OrdersState['status']>) => {s.status = a.payload;},
+  },
+});
+export const ordersActions = slice.actions;
+export default slice.reducer;

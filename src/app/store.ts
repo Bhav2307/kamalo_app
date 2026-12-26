@@ -1,0 +1,31 @@
+import {combineReducers, configureStore, UnknownAction} from '@reduxjs/toolkit';
+import auth from '../features/auth/slice';
+import auto from '../features/auto/slice';
+import business from '../features/business/slice';
+import card from '../features/card/slice';
+import home from '../features/home/slice';
+import loans from '../features/loans/slice';
+import notifications from '../features/notifications/slice';
+import orders from '../features/orders/slice';
+import rewards from '../features/rewards/slice';
+import support from '../features/support/slice';
+import wallet from '../features/wallet/slice';
+
+const combined = combineReducers({auth, auto, business, card, home, loans, notifications, orders, rewards, support, wallet});
+export type RootState = ReturnType<typeof combined>;
+
+/** Slices that survive a restart. Temporary things (chat, banner, loading flags) start fresh. */
+export const persisted = (s: RootState) => ({
+  auth: {...s.auth, status: 'idle' as const, error: null}, auto: s.auto, business: s.business, card: s.card, loans: s.loans,
+  notifications: {...s.notifications, banner: null, toast: null}, orders: s.orders, rewards: s.rewards,
+  support: {...s.support, chat: []}, wallet: s.wallet,
+});
+
+const root = (state: RootState | undefined, action: UnknownAction): RootState =>
+  action.type === 'app/hydrate' ? combined({...combined(state, action), ...(action.payload as Partial<RootState>)}, action) : combined(state, action);
+
+export const makeStore = () => configureStore({reducer: root});
+export const hydrate = (payload: Partial<RootState>) => ({type: 'app/hydrate', payload});
+export type AppStore = ReturnType<typeof makeStore>;
+export type AppDispatch = AppStore['dispatch'];
+export const store = makeStore();

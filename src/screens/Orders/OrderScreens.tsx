@@ -1,0 +1,114 @@
+import React, {useState} from 'react';
+import {Pressable, StyleSheet, View} from 'react-native';
+import {Badge, Button, Text} from '../../components/atoms';
+import {Card, ChipRow, EmptyState, Row, Stat, StatRow} from '../../components/molecules';
+import {statusLabel, TransactionList} from '../../components/organisms/TransactionList';
+import {ScreenLayout} from '../../components/templates/ScreenLayout';
+import {notify} from '../../features/notifications/thunks';
+import {selectOrder, selectOrders} from '../../features/orders/selectors';
+import {ordersActions} from '../../features/orders/slice';
+import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
+import type {ScreenProps} from '../../navigation/types';
+import {colors, radius, size, space} from '../../theme';
+import {copy} from '../../utils/clipboard';
+import {fmt, fmtDate, fmtDateTime, inr} from '../../utils/format';
+import {DAY} from '../../utils/rules';
+
+const FILTERS = ['All', 'Gift cards', 'Bills', 'Products', 'Refunds'];
+
+export const OrdersScreen = ({navigation}: ScreenProps<'Orders'>) => {
+  const t = useT();
+  const all = useAppSelector(selectOrders);
+  const [filter, setFilter] = useState('All');
+  const list = all.filter(x => {
+    if (filter === 'Gift cards') {return x.kind === 'giftcard';}
+    if (filter === 'Bills') {return x.kind === 'bill';}
+    if (filter === 'Products') {return x.kind === 'product';}
+    if (filter === 'Refunds') {return x.status === 'refund_pending' || x.status === 'refunded';}
+    return ['giftcard', 'bill', 'product', 'offer'].includes(x.kind);
+  });
+  return (
+    <ScreenLayout title={t('My Orders')} onBack={() => navigation.goBack()}>
+      <ChipRow options={FILTERS} value={filter} onChange={setFilter} />
+      {list.length ? <TransactionList items={list} onPress={id => navigation.navigate('OrderDetails', {id})} />
+        : <EmptyState text="No orders here yet." action="Start shopping" onAction={() => navigation.popTo('Tabs', {screen: 'Shop'})} />}
+    </ScreenLayout>
+  );
+};
+
+export const TransactionsScreen = ({navigation}: ScreenProps<'Transactions'>) => {
+  const t = useT();
+  const all = useAppSelector(selectOrders);
+  const ok = all.filter(x => x.status === 'success');
+  return (
+    <ScreenLayout title={t('Transactions')} onBack={() => navigation.goBack()}>
+      <StatRow><Stat label="Total paid" value={inr(ok.reduce((s, x) => s + x.amount, 0))} /><Stat label="Coins earned" value={fmt(ok.reduce((s, x) => s + x.coins, 0))} tone="copperHi" /></StatRow>
+      {all.length ? <TransactionList items={all} onPress={id => navigation.navigate('OrderDetails', {id})} /> : <EmptyState text="No transactions yet." />}
+      <Button variant="ghost" label="View Coin ledger" onPress={() => navigation.navigate('Ledger')} />
+    </ScreenLayout>
+  );
+};
+
+export const OrderDetailsScreen = ({navigation, route}: ScreenProps<'OrderDetails'>) => {
+  const dispatch = useAppDispatch();
+  const toast = useToast();
+  const tx = useAppSelector(selectOrder(route.params.id));
+  if (!tx) {return <ScreenLayout title="Order" onBack={() => navigation.goBack()}><EmptyState text="Order not found." /></ScreenLayout>;}
+  return (
+    <ScreenLayout title="Order details" onBack={() => navigation.goBack()}>
+      <Card><Text variant="title">{tx.title}</Text><Text variant="big">{inr(tx.amount)}</Text><Badge label={statusLabel[tx.status][0]} tone={statusLabel[tx.status][1]} /></Card>
+      {tx.code && tx.status === 'success' ? (
+        tx.revealed ? (
+          <Card>
+            <Row label="Gift card code" value={tx.code} /><Row label="PIN" value={tx.pin ?? ''} />
+            <Button variant="ghost" label="Copy code" onPress={() => {copy(tx.code ?? ''); toast('Code copied');}} />
+          </Card>
+        ) : (
+          <Pressable accessibilityRole="button" accessibilityLabel="Reveal the code" onPress={() => dispatch(ordersActions.reveal(tx.id))} style={styles.scratch}>
+            <Text variant="title" color="ink">Tap to reveal your code</Text>
+          </Pressable>
+        )
+      ) : null}
+      <Card>
+        <Row label="Date" value={fmtDateTime(tx.ts)} /><Row label="Method" value={tx.method} />
+        {tx.ref ? <Row label="BBPS reference" value={tx.ref} /> : null}
+        <Row label="Transaction ID" value={tx.id} /><Row label="Coins earned" value={fmt(tx.status === 'success' ? tx.coins : 0)} />
+        {tx.coinsUsed ? <Row label="Coins used" value={fmt(tx.status === 'success' ? tx.coinsUsed : 0)} /> : null}
+        {tx.reason ? <Row label="Reason" value={tx.reason} /> : null}
+      </Card>
+      {tx.status === 'refund_pending' || tx.status === 'refunded' ? <Button label="Track refund" onPress={() => navigation.navigate('RefundStatus', {id: tx.id})} /> : null}
+      <Button variant="ghost" label="Get help with this order" onPress={() => navigation.navigate('Help')} />
+    </ScreenLayout>
+  );
+};
+
+export const RefundStatusScreen = ({navigation, route}: ScreenProps<'RefundStatus'>) => {
+  const dispatch = useAppDispatch();
+  const t = useT();
+  const tx = useAppSelector(selectOrder(route.params.id));
+  if (!tx) {return <ScreenLayout title="Refund" onBack={() => navigation.goBack()}><EmptyState text="Order not found." /></ScreenLayout>;}
+  const done = tx.status === 'refunded';
+  const steps = ['Payment failed', 'Refund initiated', 'Bank processing', `Credited by ${fmtDate(tx.ts + 5 * DAY)}`];
+  return (
+    <ScreenLayout title={t('Refund status')} onBack={() => navigation.goBack()}>
+      <Card><Text variant="h2" color={done ? 'good' : 'warn'}>{done ? 'Refund credited' : 'Refund on the way'}</Text><Text variant="big">{inr(tx.amount)}</Text></Card>
+      <Card>
+        {steps.map((s, i) => (
+          <View key={s} style={styles.step}><View style={[styles.dot, (done || i < 3) && styles.dotOn]} /><Text color={done || i < 3 ? 'text' : 'muted'}>{s}</Text></View>
+        ))}
+      </Card>
+      <Card><Row label="For" value={tx.title} /><Row label="To" value={tx.method} /><Row label="Transaction ID" value={tx.id} /></Card>
+      {done ? null : <Button variant="ghost" label="Test: mark refund credited" onPress={() => {
+        dispatch(ordersActions.markRefunded(tx.id));
+        dispatch(notify({cat: 'payments', title: 'Refund credited', body: `${inr(tx.amount)} is back in your account.`, link: {screen: 'RefundStatus', params: {id: tx.id}}}));
+      }} />}
+      <Button label="Contact support" onPress={() => navigation.navigate('Help')} />
+    </ScreenLayout>
+  );
+};
+const styles = StyleSheet.create({
+  scratch: {height: size.scratch, borderRadius: radius.md, backgroundColor: colors.muted, alignItems: 'center', justifyContent: 'center'},
+  step: {flexDirection: 'row', alignItems: 'center', gap: space.md},
+  dot: {width: size.dot * 2, height: size.dot * 2, borderRadius: radius.pill, borderWidth: size.border, borderColor: colors.lineStrong},
+  dotOn: {backgroundColor: colors.good, borderColor: colors.good},
+});

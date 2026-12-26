@@ -1,0 +1,37 @@
+import React from 'react';
+import {Pressable, StyleSheet, View} from 'react-native';
+import {Transaction, TxStatus} from '../../types/models';
+import {size, space, Tone} from '../../theme';
+import {fmt, fmtDateTime, inr} from '../../utils/format';
+import {Badge, BrandTile, Text} from '../atoms';
+import {Card} from '../molecules';
+
+export const statusLabel: Record<TxStatus, [string, Tone]> = {
+  success: ['Success', 'good'], refund_pending: ['Refund pending', 'warn'], refunded: ['Refunded', 'sky'], failed: ['Failed', 'bad'],
+};
+export const TransactionList = ({items, onPress}: {items: Transaction[]; onPress: (id: string) => void}) => (
+  <View style={styles.list}>
+    {items.map(t => (
+      <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={t.title} onPress={() => onPress(t.id)}>
+        <Card style={styles.row}>
+          <BrandTile id={t.brand} />
+          <View style={styles.grow}>
+            <Text variant="bodyBold" numberOfLines={1}>{t.title}</Text>
+            <Text variant="small" color="muted">{fmtDateTime(t.ts)} · {t.method}</Text>
+            <View style={styles.tags}>
+              <Badge label={statusLabel[t.status][0]} tone={statusLabel[t.status][1]} />
+              {t.status === 'success' && t.coins ? <Text variant="small" color="copper">+{fmt(t.coins)} Coins</Text> : null}
+            </View>
+          </View>
+          <Text variant="bodyBold">{inr(t.amount)}</Text>
+        </Card>
+      </Pressable>
+    ))}
+  </View>
+);
+const styles = StyleSheet.create({
+  list: {gap: space.sm},
+  row: {flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md},
+  grow: {flex: 1, gap: size.border},
+  tags: {flexDirection: 'row', alignItems: 'center', gap: space.sm},
+});

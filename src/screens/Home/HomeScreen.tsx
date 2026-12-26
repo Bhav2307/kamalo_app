@@ -1,0 +1,250 @@
+import React, {useEffect, useState} from 'react';
+import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import {useNavigation} from '@react-navigation/native';
+import {Badge, BrandTile, Button, Coin, Gradient, IconBox, IconName, ProgressBar, Text} from '../../components/atoms';
+import {Card, ChipRow, EmptyState, ErrorState, ListItem, SearchBar, Section, Skeleton} from '../../components/molecules';
+import {BoosterCarousel, OfferList, ProductList} from '../../components/organisms/OfferList';
+import {BOOSTERS, BRANDS, HERO, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
+import {homeActions} from '../../features/home/slice';
+import {loadHome} from '../../features/home/thunks';
+import {selectCoins, selectExpiry} from '../../features/rewards/selectors';
+import {rewardsActions} from '../../features/rewards/slice';
+import {useAppDispatch, useAppSelector, useT} from '../../hooks';
+import {colors, radius, size, space, Tone} from '../../theme';
+import {coinValue, fmt, inr} from '../../utils/format';
+import {GOLD, hasSilver, silverPct, toSilver} from '../../utils/rules';
+import {TabShell} from '../shared/TabShell';
+
+const ORDER: Record<string, string[]> = {
+  new: ['welcome', 'hot', 'search', 'boosters', 'money', 'biz', 'work', 'auto', 'mart', 'hunt', 'streak', 'gold', 'final'],
+  active: ['hot', 'search', 'recent', 'boosters', 'close', 'money', 'biz', 'work', 'auto', 'mart', 'hunt', 'streak', 'gold', 'expiry', 'final'],
+  near: ['close', 'boosters', 'hot', 'search', 'recent', 'auto', 'money', 'biz', 'work', 'mart', 'hunt', 'streak', 'gold', 'final'],
+  silver: ['gold', 'boosters', 'auto', 'hot', 'search', 'recent', 'money', 'biz', 'work', 'mart', 'hunt', 'streak', 'final'],
+  expiring: ['expiry', 'boosters', 'hot', 'search', 'recent', 'close', 'money', 'biz', 'work', 'auto', 'mart', 'hunt', 'streak', 'gold', 'final'],
+};
+const TICKER = ['3X Coins on Blinkit groceries', 'Fuel 2X on HP Pay', 'PVR INOX ₹50 off', '+5,000 Coins on weekend stays', 'Electricity bill: 1,250 Coins', 'Swiggy ₹40 off'];
+const HUNT = ['Sign in', 'Make 1 transaction', 'Invite a friend', 'Set up Auto KAMALO'];
+
+export const HomeScreen = () => {
+  const nav = useNavigation();
+  const t = useT();
+  const dispatch = useAppDispatch();
+  const home = useAppSelector(s => s.home);
+  const rewards = useAppSelector(s => s.rewards);
+  const shop = useAppSelector(s => s.business.shop);
+  const coins = useAppSelector(selectCoins);
+  const expiry = useAppSelector(selectExpiry);
+  const [slide, setSlide] = useState(0);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlide((slide + 1) % HERO.length), 4200);
+    return () => clearTimeout(timer);
+  }, [slide]);
+  const offer = (id: string, booster?: boolean) => nav.navigate('OfferSheet', {id, booster});
+  const tab = (screen: 'Shop' | 'Auto' | 'Fincado') => nav.navigate('Tabs', {screen});
+
+  const heroAction: Record<string, () => void> = {
+    fuel: () => offer('hp'), diwali: () => tab('Shop'), grocery: () => offer('blk', true), travel: () => offer('htl', true),
+    bills: () => nav.navigate('Bills'), silver: () => tab('Fincado'),
+  };
+  const quick: [string, IconName, Tone, () => void][] = [
+    ['Pay bills', 'receipt', 'lime', () => nav.navigate('Bills')], ['Recharge', 'phone', 'sky', () => nav.navigate('BillPay', {category: 'Mobile'})],
+    ['Wallet', 'wallet', 'violet', () => nav.navigate('Wallet')], ['Vouchers', 'gift', 'pink', () => nav.navigate('Vouchers')],
+    ['Card', 'card', 'rose', () => nav.navigate('Card')], ['Loans', 'money', 'amber', () => nav.navigate('Money')],
+    ['Coin ledger', 'clock', 'teal', () => nav.navigate('Ledger')], ['My Orders', 'box', 'copper', () => nav.navigate('Orders')],
+  ];
+  const q = home.search.trim().toLowerCase();
+  const term = SYNONYMS[q] ?? q;
+  const found = q ? OFFERS.filter(o => BRANDS[o.id].n.toLowerCase().includes(term) || BRANDS[o.id].c.toLowerCase().includes(term)) : [];
+  const results = found.length === 1 && found[0].gc
+    ? [1, 2, 5].map(k => ({...found[0], spend: found[0].spend * k, save: found[0].save * k, coins: found[0].coins * k}))
+    : found;
+  const deals = home.mart === 'Deals' ? PRODUCTS.filter(p => (p.m - p.p) / p.m >= 0.25) : PRODUCTS.filter(p => p.cat === home.mart);
+  const loading = home.status === 'loading';
+
+  const sections: Record<string, React.ReactNode> = {
+    welcome: (
+      <Section title="Welcome to KAMALO">
+        <Card><Text>Your first ₹1,000 Amazon gift card saves ₹10 and earns 1,000 Coins.</Text>
+          <Button label="START MY FIRST KAMALO" onPress={() => nav.navigate('OfferSheet', {id: 'amz', first: true})} /></Card>
+        <OfferList offers={OFFERS.filter(o => ['amz', 'swg', 'pvr'].includes(o.id))} onPress={o => offer(o.id)} />
+      </Section>
+    ),
+    hot: (
+      <Section title={t('KAMALO Hottest Offers')} action={t('See all')} onAction={() => tab('Shop')}>
+        {loading ? <><Skeleton /><Skeleton /><Skeleton /></> : home.status === 'error' ? <Text color="muted">Offers are not available right now.</Text>
+          : <OfferList offers={OFFERS.slice(0, 8)} onPress={o => offer(o.id)} />}
+      </Section>
+    ),
+    search: (
+      <Section>
+        <SearchBar placeholder={t('What are you looking for?')} value={home.search} onChangeText={v => {dispatch(homeActions.setSearch(v));}} />
+        {q ? (results.length
+          ? <View style={styles.gap}>{results.map(o => <OfferList key={`${o.id}${o.spend}`} offers={[o]} onPress={() => offer(o.id)} />)}</View>
+          : <EmptyState text={`No offers for "${home.search}" today. Try fuel, grocery or shopping.`} />) : null}
+      </Section>
+    ),
+    recent: rewards.recent.length ? (
+      <Section title={t('Recently Used')}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+          {rewards.recent.map(id => (
+            <Pressable key={id} accessibilityRole="button" accessibilityLabel={BRANDS[id].n} onPress={() => offer(id)} style={styles.recent}>
+              <BrandTile id={id} s={size.coinLg} /><Text variant="tiny" color="muted">{BRANDS[id].n}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </Section>
+    ) : null,
+    boosters: home.status === 'ready' ? <Section title={t('Booster Offers')}><BoosterCarousel items={BOOSTERS} onPress={b => offer(b.id, true)} /></Section> : null,
+    close: !hasSilver(coins) ? (
+      <Section title={t('Want Silver faster?')}>
+        <Card>
+          <Text variant="title">Only {fmt(toSilver(coins))} Coins to go</Text>
+          {['hp', 'blk', 'amz'].map(id => <ListItem key={id} left={<BrandTile id={id} />} title={`Use ${BRANDS[id].n}`} sub={`+${fmt(OFFERS.find(o => o.id === id)!.coins)} Coins`} onPress={() => offer(id)} />)}
+          <Button label="Reach Silver Faster" onPress={() => tab('Fincado')} />
+        </Card>
+      </Section>
+    ) : null,
+    money: (
+      <Section title={t('Want Money?')}>
+        <Card>
+          <ListItem icon="money" tone="good" title="Salary Advance" onPress={() => nav.navigate('Loan', {key: 'salary'})} />
+          <ListItem icon="wallet" tone="violet" title="Personal Loan" onPress={() => nav.navigate('Loan', {key: 'personal'})} />
+          <ListItem icon="store" tone="sky" title="Business Loan" onPress={() => nav.navigate('Loan', {key: 'business'})} />
+          <ListItem icon="star" tone="amber" title="Raise Funds" onPress={() => nav.navigate('RaiseFunds')} />
+          <Button variant="ghost" label="Explore Money Options" onPress={() => nav.navigate('Money')} />
+        </Card>
+      </Section>
+    ),
+    biz: (
+      <Section title={t('Become a KAMALOPRENEUR')}>
+        <Card><Text color="muted">Open your own small shop and earn with KAMALO.</Text>
+          <Button label={shop ? 'OPEN MY BUSINESS' : 'START MY BUSINESS'} onPress={() => nav.navigate('Business')} /></Card>
+      </Section>
+    ),
+    work: (
+      <Section title={t('Make your money work harder')}>
+        <Card>
+          <ListItem icon="wallet" tone="violet" title="KAMALO PPI Wallet" sub="Spend → Save → Earn Coins" onPress={() => nav.navigate('Wallet')} />
+          <ListItem icon="card" tone="rose" title="KAMALO Prepaid Card" sub="Everyday payments + rewards" onPress={() => nav.navigate('Card')} />
+          <ListItem icon="users" tone="teal" title="Refer & Earn" sub="Bring people to KAMALO" onPress={() => nav.navigate('ReferSheet')} />
+          <ListItem icon="auto" tone="sky" title="Auto KAMALO" sub="Automate recurring payments" onPress={() => tab('Auto')} />
+        </Card>
+      </Section>
+    ),
+    auto: (
+      <Gradient name="teal" decorated style={styles.banner}>
+        <Text variant="h3" color="white">Set it once. Earn monthly.</Text>
+        <Text color="white">Automate bills and earn every month.</Text>
+        <Button label="ACTIVATE AUTO KAMALO" onPress={() => tab('Auto')} />
+      </Gradient>
+    ),
+    mart: (
+      <Section title="KAMALO Mart">
+        <ChipRow options={MART_CATEGORIES} value={home.mart} onChange={v => dispatch(homeActions.setMart(v))} />
+        {home.mart === 'Local'
+          ? <Card>{MERCHANTS.map(m => <ListItem key={m.n} icon="store" tone="lime" title={m.n} sub={`${m.c} · ${m.d}`} onPress={() => nav.navigate('MerchantSheet', {name: m.n})} />)}</Card>
+          : <ProductList products={deals} onPress={p => nav.navigate('ProductSheet', {name: p.n})} />}
+      </Section>
+    ),
+    hunt: (
+      <Section title={t('KAMALO Treasure Hunt')}>
+        <Card>
+          <Text color="muted">{rewards.mission.filter(Boolean).length}/4 done · complete all for 1,000 Coins</Text>
+          {HUNT.map((h, i) => <ListItem key={h} icon={rewards.mission[i] ? 'check' : 'target'} tone={rewards.mission[i] ? 'good' : 'muted'} title={h} onPress={() => dispatch(rewardsActions.tickMission(i))} />)}
+        </Card>
+      </Section>
+    ),
+    streak: <Section title={t('Keep your KAMALO Streak')}><Card><Text variant="h2" color="amber">{rewards.streak} weeks</Text></Card></Section>,
+    gold: (
+      <Section title={t('Your Gold Journey')}>
+        <Card>
+          {hasSilver(coins) ? (
+            <><Text variant="title">{inr(rewards.goldEarn)} / {inr(GOLD)}</Text><ProgressBar pct={(rewards.goldEarn / GOLD) * 100} tone="amber" />
+              <Text color="muted">{rewards.community}/100 Silver Achievers</Text><Button label="BUILD MY COMMUNITY" onPress={() => nav.navigate('ReferSheet')} /></>
+          ) : <Text color="muted">Locked. Reach Silver first.</Text>}
+        </Card>
+      </Section>
+    ),
+    expiry: expiry.soonCoins ? (
+      <Card style={styles.warn}>
+        <Text variant="title" color="amber">{fmt(expiry.soonCoins)} Coins expire in {expiry.soonDays} days</Text>
+        <Button label="REDEEM COINS" onPress={() => nav.navigate('RedeemSheet')} />
+      </Card>
+    ) : null,
+    final: <Button label={t('CONTINUE MY KAMALO JOURNEY')} onPress={() => tab('Fincado')} />,
+  };
+
+  const h = HERO[slide];
+  return (
+    <TabShell onRefresh={() => dispatch(loadHome())}>
+      {loading ? <Skeleton height={size.hero} /> : home.status === 'error' ? (
+        <ErrorState title="Couldn't load offers" text="Check your connection and try again." onRetry={() => dispatch(loadHome())} />
+      ) : (
+        <View style={styles.gap}>
+          <Gradient name={h.g} decorated style={styles.hero}>
+            <View style={styles.between}><Text variant="tiny" color="white">{h.eb.toUpperCase()}</Text>{h.tag ? <Badge label={h.tag} tone="copper" /> : null}</View>
+            <Text variant="h2" color="white">{h.h}</Text>
+            <Text color="white">{h.p}</Text>
+            <Button small label={`${h.cta} →`} onPress={heroAction[h.k]} style={styles.start} />
+          </Gradient>
+          <View style={styles.dots}>{HERO.map((x, i) => <Pressable key={x.k} accessibilityLabel={`Banner ${i + 1}`} onPress={() => setSlide(i)} style={[styles.dot, i === slide && styles.dotOn]} />)}</View>
+        </View>
+      )}
+      <Card>
+        <View style={styles.goal}>
+          <Coin s={size.coinLg} />
+          <View>
+            <Text variant="tiny" color="copperHi">{hasSilver(coins) ? 'SILVER ACHIEVED' : 'KAMALO COINS'}</Text>
+            <Text variant="big">{fmt(coins)}</Text>
+            <Text color="muted">{inr(coinValue(coins))} tentative value</Text>
+          </View>
+        </View>
+        {expiry.soonCoins ? <Button small label="USE NOW" onPress={() => nav.navigate('RedeemSheet')} /> : null}
+        <Text variant="bodyBold">Silver: {fmt(coins)} / 30,000 · {Math.floor(silverPct(coins))}%</Text>
+        <ProgressBar pct={silverPct(coins)} />
+        {hasSilver(coins) ? null : <Text color="copperHi">{fmt(toSilver(coins))} Coins to go</Text>}
+      </Card>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+        {TICKER.map(x => <Text key={x} color="muted">● {x}</Text>)}
+      </ScrollView>
+      <Section title={t('Quick actions')}>
+        <View style={styles.quick}>
+          {quick.map(([label, icon, tone, go]) => (
+            <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={go} style={styles.action}>
+              <IconBox name={icon} tone={tone} /><Text variant="tiny" color="muted" center>{t(label)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Section>
+      {home.status === 'ready' ? (
+        <Section title={t('Spotlight')}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+            {['amz', 'myn', 'swg', 'pvr', 'flp'].map(id => (
+              <Pressable key={id} accessibilityRole="button" accessibilityLabel={BRANDS[id].n} onPress={() => offer(id)}>
+                <Card style={styles.spot}><BrandTile id={id} /><Text variant="bodyBold">{BRANDS[id].n}</Text></Card>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </Section>
+      ) : null}
+      {(ORDER[rewards.preset] ?? ORDER.active).map(k => <React.Fragment key={k}>{sections[k]}</React.Fragment>)}
+    </TabShell>
+  );
+};
+const styles = StyleSheet.create({
+  gap: {gap: space.sm},
+  strip: {gap: space.md, alignItems: 'center'},
+  hero: {borderRadius: radius.xl, padding: space.xl, gap: space.sm, minHeight: size.hero},
+  between: {flexDirection: 'row', justifyContent: 'space-between'},
+  start: {alignSelf: 'flex-start'},
+  dots: {flexDirection: 'row', justifyContent: 'center', gap: space.xs},
+  dot: {width: size.iconLg, height: space.xs, borderRadius: radius.pill, backgroundColor: colors.lineStrong},
+  dotOn: {backgroundColor: colors.copper},
+  goal: {flexDirection: 'row', alignItems: 'center', gap: space.md},
+  quick: {flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md},
+  action: {width: '25%', alignItems: 'center', gap: space.xs},
+  recent: {alignItems: 'center', gap: space.xs},
+  spot: {width: size.productCard, alignItems: 'center'},
+  banner: {borderRadius: radius.xl, padding: space.xl, gap: space.sm},
+  warn: {borderColor: colors.warn},
+});

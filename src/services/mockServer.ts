@@ -1,0 +1,48 @@
+/** In-app stand-in for a server. Response shapes follow the log entries of the original app. */
+import {BOOSTERS, HERO, OFFERS, VOUCHER_BRANDS, VOUCHER_VALUES, BRANDS} from '../data/catalog';
+import {randomDigits, uid} from '../utils/format';
+
+export const mockControls = {latency: 'normal' as 'fast' | 'normal' | 'slow', fail: false, failPayments: false, scale: 1};
+const delays = {fast: 90, normal: 380, slow: 1700};
+
+const reply = (status: number, data: unknown) => ({ok: status >= 200 && status < 300, status, json: async () => data});
+
+export const mockFetch = async (url: string, init: RequestInit = {}) => {
+  const path = url.replace(/^https?:\/\/[^/]+/, '');
+  const route = path.split('?')[0];
+  const body = init.body ? JSON.parse(init.body as string) : {};
+  await new Promise<void>(r => setTimeout(() => r(), (delays[mockControls.latency] + Math.random() * 220) * mockControls.scale));
+  if (mockControls.fail) {
+    return reply(503, {error: 'SERVICE_UNAVAILABLE', message: 'Upstream did not respond in time', retryable: true});
+  }
+  const get = init.method === 'GET';
+  if (get && route === '/v1/home/banners') {return reply(200, {items: HERO.map((h, i) => ({id: h.k, rank: i + 1, title: h.h, tag: h.tag}))});}
+  if (get && route === '/v1/offers/hot') {return reply(200, {items: OFFERS.map(o => ({id: o.id, brand: BRANDS[o.id].n, spend: o.spend, save: o.save, coins: o.coins, sponsored: !!o.partner}))});}
+  if (get && route === '/v1/offers/boosters') {return reply(200, {items: BOOSTERS.map(b => ({id: b.id, title: b.title, multiplier: b.mult, coins: b.coins, ends_in_days: b.ends}))});}
+  if (get && route === '/v1/rewards/balance') {return reply(200, {status: 'OK'});}
+  if (get && route === '/v1/catalog/giftcards') {return reply(200, {items: VOUCHER_BRANDS.map(b => ({brand: b, denominations: VOUCHER_VALUES}))});}
+  if (get && route.startsWith('/v1/lending/products/')) {return reply(200, {eligible: true});}
+  if (get && route === '/v1/bbps/bills') {
+    return reply(200, {amount: Math.round((800 + Math.random() * 2600) / 10) * 10, due_in_days: 3 + Math.floor(Math.random() * 9), customer: 'T••• U•••'});
+  }
+  switch (route) {
+    case '/v1/auth/otp/send': return reply(200, {request_id: uid('OTP'), expires_in: 300});
+    case '/v1/auth/otp/verify':
+      return body.code === '000000' ? reply(401, {error: 'OTP_INVALID', message: 'That code is incorrect. Check the SMS and try again.'}) : reply(200, {token: uid('mock-token-')});
+    case '/v1/payments/intents': return reply(201, {intent_id: uid('PI'), status: 'PROCESSING'});
+    case '/v1/payments/confirm':
+      return mockControls.failPayments || body.outcome === 'failure'
+        ? reply(402, {status: 'FAILED', reason: 'BANK_TIMEOUT', refund: 'AUTO_INITIATED'})
+        : reply(200, {status: 'SUCCESS', coins_credited: body.coins ?? 0});
+    case '/v1/rewards/redeem': return reply(201, {voucher_id: uid('VC'), status: 'ISSUED'});
+    case '/v1/kyc/pan/verify': return reply(200, {status: 'VALID', name_match: true});
+    case '/v1/kyc/aadhaar/otp': return reply(200, {txn_id: uid('AA')});
+    case '/v1/kyc/liveness': return reply(200, {liveness: 'PASS', face_match: 0.97});
+    case '/v1/cards': return reply(201, {card_id: uid('CD'), status: 'ACTIVE', number: `6${randomDigits(15)}`, cvv: String(100 + Math.floor(Math.random() * 900)), expiry: '10/31'});
+    case '/v1/merchants/offers': return reply(201, {offer_id: uid('MO'), status: 'LIVE'});
+    case '/v1/support/tickets': return reply(201, {status: 'OPEN', ticket_id: `TKT${randomDigits(6)}`});
+    case '/v1/upi/mandates/intent': return reply(201, {status: 'AWAITING_APPROVAL'});
+    case '/v1/upi/qr/resolve': return reply(200, {});
+    default: return reply(404, {error: 'NOT_FOUND', message: `No mock for ${route}`});
+  }
+};
