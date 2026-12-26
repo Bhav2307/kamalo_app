@@ -1,11 +1,13 @@
-import {createSlice} from '@reduxjs/toolkit';
-import {addOffer, openShop} from './thunks';
+import {createSlice, PayloadAction} from '@reduxjs/toolkit';
+import {Business} from '../../types/models';
+import {addOffer, openShop, removeOffer} from './thunks';
 import {BusinessState} from './types';
 
 const slice = createSlice({
   name: 'business',
   initialState: {shop: null, status: 'idle', error: null} as BusinessState,
   reducers: {
+    applyServer: (s, a: PayloadAction<Business | null>) => {s.shop = a.payload;},
     reset: () => ({shop: null, status: 'idle' as const, error: null}),
     /** The original adds sample views and orders a few seconds after publishing. */
     sampleTraffic: s => {
@@ -16,13 +18,11 @@ const slice = createSlice({
   },
   extraReducers: b => {
     b.addCase(openShop.pending, s => {s.status = 'loading'; s.error = null;});
-    b.addCase(openShop.fulfilled, (s, a) => {
-      const d = a.payload;
-      s.status = 'idle';
-      s.shop = {name: d.name, cat: d.cat, city: d.city, upi: d.upi, offers: [{prod: d.prod, price: d.price, disc: d.disc}], views: 0, orders: 0, earn: 0, ts: Date.now()};
-    });
+    b.addCase(openShop.fulfilled, (s, a) => {s.status = 'idle'; s.shop = a.payload;});
     b.addCase(openShop.rejected, (s, a) => {s.status = 'error'; s.error = a.error.message ?? 'Could not publish';});
-    b.addCase(addOffer.fulfilled, (s, a) => {s.shop?.offers.push(a.payload);});
+    b.addCase(addOffer.fulfilled, (s, a) => {if (a.payload.shop) {s.shop = a.payload.shop;} else {s.shop?.offers.push(a.payload.offer);}});
+    b.addCase(removeOffer.fulfilled, (s, a) => {if (a.payload) {s.shop = a.payload;}});
+    b.addCase(removeOffer.rejected, (s, a) => {s.error = a.error.message ?? 'Could not remove the offer';});
     b.addCase(addOffer.rejected, (s, a) => {s.status = 'error'; s.error = a.error.message ?? 'Could not publish';});
   },
 });

@@ -6,8 +6,7 @@ import {Card, ChipRow, FormField, ListItem, Section} from '../../components/mole
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
-import {api} from '../../services/apiClient';
-import {endpoints} from '../../services/endpoints';
+import {recentPayees, resolveQr, resolveVpa} from '../../features/upi/api';
 import {colors, radius, size, space} from '../../theme';
 import {copy} from '../../utils/clipboard';
 import {fmt, inr} from '../../utils/format';
@@ -30,11 +29,12 @@ export const ScannerScreen = ({navigation}: ScreenProps<'Scanner'>) => {
   };
   useEffect(() => {ask();}, []);
   useEffect(() => navigation.addListener('focus', () => {handled.current = false;}), [navigation]);
-  const read = (text: string) => {
+  const read = async (text: string) => {
     if (handled.current) {return;}
     handled.current = true;
-    api.post(endpoints.qrResolve, {qr: text.slice(0, 60)}).catch(() => {});
-    const upi = parseUpiQr(text);
+    // The server reads the code first. If it cannot, the app reads it itself.
+    const payee = await resolveQr(text);
+    const upi = payee ? {pa: payee.pa, pn: payee.pn || payee.pa, ...(payee.amount_locked && payee.amount ? {am: payee.amount} : {}), ...(payee.note ? {tn: payee.note} : {}), ...(payee.mc ? {mc: payee.mc} : {})} : parseUpiQr(text);
     if (upi) {navigation.navigate('UpiPay', upi);} else {navigation.navigate('QrResult', {text});}
   };
   return (
@@ -70,18 +70,25 @@ export const QrResultScreen = ({navigation, route}: ScreenProps<'QrResult'>) => 
 };
 
 export const ManualUpiScreen = ({navigation}: ScreenProps<'ManualUpi'>) => {
-  const recent = useAppSelector(s => s.orders.items).filter(x => x.kind === 'merchant').slice(0, 4);
+  const local: {pa: string; pn: string; mc?: string}[] = useAppSelector(s => s.orders.items).filter(x => x.kind === 'merchant').slice(0, 4).map(r => ({pa: 'recent@upi', pn: r.title}));
+  const [server, setServer] = useState<{pa: string; pn: string; mc?: string}[]>([]);
   const [id, setId] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const go = () => {
+  useEffect(() => {recentPayees().then(r => setServer(r.slice(0, 4)));}, []);
+  const recent = server.length ? server : local;
+  const go = async () => {
     const v = id.trim();
-    if (isUpiId(v)) {navigation.navigate('UpiPay', {pa: v, pn: v.split('@')[0]});} else if (isMobile(v)) {navigation.navigate('UpiPay', {pa: `${v}@upi`, pn: v});} else {setError(messages.upi);}
+    if (!isUpiId(v) && !isMobile(v)) {setError(messages.upi); return;}
+    // The server checks the ID and gives the payee's name. If it cannot, the app uses what was typed.
+    const payee = await resolveVpa(v);
+    if (payee) {navigation.navigate('UpiPay', {pa: payee.pa, pn: payee.pn || payee.pa, ...(payee.mc ? {mc: payee.mc} : {})}); return;}
+    navigation.navigate('UpiPay', isUpiId(v) ? {pa: v, pn: v.split('@')[0]} : {pa: `${v}@upi`, pn: v});
   };
   return (
     <ScreenLayout title="Pay by UPI ID" onBack={() => navigation.goBack()}>
       <FormField label="UPI ID or mobile number" autoCapitalize="none" value={id} error={error} onChangeText={v => {setId(v); setError(null);}} />
       <Button label="Verify and continue" onPress={go} />
-      {recent.length ? <Section title="Recent payees"><Card>{recent.map(r => <ListItem key={r.id} icon="store" title={r.title} onPress={() => navigation.navigate('UpiPay', {pa: 'recent@upi', pn: r.title})} />)}</Card></Section> : null}
+      {recent.length ? <Section title="Recent payees"><Card>{recent.map(r => <ListItem key={`${r.pa}${r.pn}`} icon="store" title={r.pn} onPress={() => navigation.navigate('UpiPay', {pa: r.pa, pn: r.pn, ...(r.mc ? {mc: r.mc} : {})})} />)}</Card></Section> : null}
     </ScreenLayout>
   );
 };
@@ -103,7 +110,7 @@ export const UpiPayScreen = ({navigation, route}: ScreenProps<'UpiPay'>) => {
       <Button label={value ? `PAY ${inr(value)}` : 'PAY'} onPress={() => {
         const e = upiAmountError(Number(amount));
         if (e) {setError(e); return;}
-        navigation.navigate('Payment', {request: {kind: 'merchant', title: pn, brand: null, amount: value, coins: upiCoins(value, merchant), noCoins: !merchant, payee: {pa, pn, mc}}});
+        navigation.navigate('Payment', {request: {kind: 'merchant', title: pn, brand: null, amount: value, coins: upiCoins(value, merchant), noCoins: !merchant, payee: {pa, pn, mc}, server: {purpose: 'upi', pa, pn, amount: value, ...(mc ? {mc} : {}), ...(note.trim() ? {note: note.trim()} : {})}}});
       }} />
     </ScreenLayout>
   );

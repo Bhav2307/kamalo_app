@@ -1,22 +1,24 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {Button, ProgressBar, Text} from '../../components/atoms';
 import {Band, Card, ChipRow, FormField, Row, Section, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {businessActions} from '../../features/business/slice';
-import {addOffer, openShop} from '../../features/business/thunks';
+import {addOffer, openShop, refreshShop, removeOffer} from '../../features/business/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {space} from '../../theme';
 import {copy} from '../../utils/clipboard';
 import {inr} from '../../utils/format';
+import {env} from '../../services/env';
 import {isUpiId, messages} from '../../utils/validators';
 
 export const BusinessScreen = ({navigation}: ScreenProps<'Business'>) => {
   const dispatch = useAppDispatch();
   const toast = useToast();
   const {shop, status, error} = useAppSelector(s => s.business);
+  useEffect(() => {dispatch(refreshShop());}, [dispatch]);
   const [step, setStep] = useState(1);
   const [d, setD] = useState({name: '', cat: 'Grocery', city: '', prod: '', price: '499', disc: 10, upi: ''});
   const [problem, setProblem] = useState<string | null>(null);
@@ -31,7 +33,8 @@ export const BusinessScreen = ({navigation}: ScreenProps<'Business'>) => {
   };
   const publish = async () => {
     const res = await dispatch(openShop({...d, price: Number(d.price) || 499}));
-    if (openShop.fulfilled.match(res)) {
+    if (openShop.fulfilled.match(res) && env.useMock) {
+      // Only the built-in demo makes up traffic. With the server the numbers are real.
       setTimeout(() => {
         dispatch(businessActions.sampleTraffic());
         dispatch(notify({cat: 'payments', title: 'New order!', body: `A customer bought ${d.prod}.`, link: {screen: 'Business'}}));
@@ -41,11 +44,16 @@ export const BusinessScreen = ({navigation}: ScreenProps<'Business'>) => {
   if (shop) {
     return (
       <ScreenLayout title={shop.name} onBack={() => navigation.goBack()}>
-        <Band g="emerald" eyebrow={`${shop.cat} · ${shop.city || 'India'}`} title="Your shop is live" text="kamalo.example/shop" />
-        <Button variant="ghost" label="Copy shop link" onPress={() => {copy('kamalo.example/shop'); toast('Shop link copied');}} />
+        <Band g="emerald" eyebrow={`${shop.cat} · ${shop.city || 'India'}`} title="Your shop is live" text={shop.link ?? 'kamalo.example/shop'} />
+        <Button variant="ghost" label="Copy shop link" onPress={() => {copy(shop.link ?? 'kamalo.example/shop'); toast('Shop link copied');}} />
         <StatRow><Stat label="Views" value={String(shop.views)} /><Stat label="Orders" value={String(shop.orders)} /><Stat label="Earnings" value={inr(shop.earn)} tone="good" /></StatRow>
         <Section title="Offers">
-          <Card>{shop.offers.map(o => <Row key={o.prod} label={o.prod} value={`${inr(o.price)} · ${o.disc}% off`} />)}</Card>
+          <Card>{shop.offers.map(o => (
+            <View key={o.id ?? o.prod}>
+              <Row label={o.prod} value={`${inr(o.price)} · ${o.disc}% off`} />
+              {o.id ? <Button small variant="link" label="Remove" onPress={() => dispatch(removeOffer(o.id as string))} /> : null}
+            </View>
+          ))}</Card>
           {adding ? (
             <Card>
               <FormField label="Product" value={extra.prod} onChangeText={prod => setExtra({...extra, prod})} />

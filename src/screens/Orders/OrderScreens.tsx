@@ -1,12 +1,11 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {Badge, Button, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, Row, Stat, StatRow} from '../../components/molecules';
 import {statusLabel, TransactionList} from '../../components/organisms/TransactionList';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {notify} from '../../features/notifications/thunks';
 import {selectOrder, selectOrders} from '../../features/orders/selectors';
-import {ordersActions} from '../../features/orders/slice';
+import {creditRefund, loadOrder, revealOrder} from '../../features/orders/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, radius, size, space} from '../../theme';
@@ -53,18 +52,19 @@ export const OrderDetailsScreen = ({navigation, route}: ScreenProps<'OrderDetail
   const dispatch = useAppDispatch();
   const toast = useToast();
   const tx = useAppSelector(selectOrder(route.params.id));
+  useEffect(() => {dispatch(loadOrder(route.params.id));}, [dispatch, route.params.id]);
   if (!tx) {return <ScreenLayout title="Order" onBack={() => navigation.goBack()}><EmptyState text="Order not found." /></ScreenLayout>;}
   return (
     <ScreenLayout title="Order details" onBack={() => navigation.goBack()}>
       <Card><Text variant="title">{tx.title}</Text><Text variant="big">{inr(tx.amount)}</Text><Badge label={statusLabel[tx.status][0]} tone={statusLabel[tx.status][1]} /></Card>
-      {tx.code && tx.status === 'success' ? (
-        tx.revealed ? (
+      {(tx.code || tx.hasCode) && tx.status === 'success' ? (
+        tx.revealed && tx.code ? (
           <Card>
-            <Row label="Gift card code" value={tx.code} /><Row label="PIN" value={tx.pin ?? ''} />
+            <Row label="Gift card code" value={tx.code ?? ''} /><Row label="PIN" value={tx.pin ?? ''} />
             <Button variant="ghost" label="Copy code" onPress={() => {copy(tx.code ?? ''); toast('Code copied');}} />
           </Card>
         ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel="Reveal the code" onPress={() => dispatch(ordersActions.reveal(tx.id))} style={styles.scratch}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Reveal the code" onPress={() => dispatch(revealOrder(tx.id))} style={styles.scratch}>
             <Text variant="title" color="ink">Tap to reveal your code</Text>
           </Pressable>
         )
@@ -88,7 +88,7 @@ export const RefundStatusScreen = ({navigation, route}: ScreenProps<'RefundStatu
   const tx = useAppSelector(selectOrder(route.params.id));
   if (!tx) {return <ScreenLayout title="Refund" onBack={() => navigation.goBack()}><EmptyState text="Order not found." /></ScreenLayout>;}
   const done = tx.status === 'refunded';
-  const steps = ['Payment failed', 'Refund initiated', 'Bank processing', `Credited by ${fmtDate(tx.ts + 5 * DAY)}`];
+  const steps = ['Payment failed', 'Refund initiated', 'Bank processing', `Credited by ${fmtDate(tx.refundDue ?? tx.ts + 5 * DAY)}`];
   return (
     <ScreenLayout title={t('Refund status')} onBack={() => navigation.goBack()}>
       <Card><Text variant="h2" color={done ? 'good' : 'warn'}>{done ? 'Refund credited' : 'Refund on the way'}</Text><Text variant="big">{inr(tx.amount)}</Text></Card>
@@ -98,10 +98,7 @@ export const RefundStatusScreen = ({navigation, route}: ScreenProps<'RefundStatu
         ))}
       </Card>
       <Card><Row label="For" value={tx.title} /><Row label="To" value={tx.method} /><Row label="Transaction ID" value={tx.id} /></Card>
-      {done ? null : <Button variant="ghost" label="Test: mark refund credited" onPress={() => {
-        dispatch(ordersActions.markRefunded(tx.id));
-        dispatch(notify({cat: 'payments', title: 'Refund credited', body: `${inr(tx.amount)} is back in your account.`, link: {screen: 'RefundStatus', params: {id: tx.id}}}));
-      }} />}
+      {done ? null : <Button variant="ghost" label="Test: mark refund credited" onPress={() => dispatch(creditRefund(tx.id))} />}
       <Button label="Contact support" onPress={() => navigation.navigate('Help')} />
     </ScreenLayout>
   );

@@ -1,0 +1,66 @@
+import {Business, Card, Ledger, Loan, Mandate, Notice, NotifCat, Ticket, Transaction, TxKind, TxStatus, WalletTxn} from '../../types/models';
+import {fmtDate} from '../../utils/format';
+import type {AuthUser} from '../auth/types';
+import type {ServerCard, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWalletEntry} from './types';
+
+const ts = (iso?: string | null): number => {const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : Date.now();};
+const KINDS: TxKind[] = ['giftcard', 'offer', 'bill', 'product', 'merchant', 'wallet', 'loan'];
+const STATUSES: TxStatus[] = ['success', 'refund_pending', 'refunded', 'failed'];
+
+export const toUser = (u: ServerUser): AuthUser => ({
+  id: u.id, phone: u.phone, name: u.name, email: u.email, onboarded: u.onboarded, lang: u.lang === 'hi' ? 'hi' : 'en', interests: u.interests ?? [],
+  prefs: u.prefs, kyc: u.kyc === 'full' || u.kyc === 'min' ? u.kyc : 'none', panMasked: u.pan_masked ?? '', referralCode: u.referral_code ?? '',
+  recentBrands: u.recent_brands ?? [], demoState: u.demo_state, failPayments: !!u.fail_payments, testMode: !!u.test_mode,
+});
+
+export const toTransaction = (o: ServerOrder): Transaction => {
+  const kind = o.kind === 'topup' ? 'wallet' : KINDS.includes(o.kind as TxKind) ? (o.kind as TxKind) : 'offer';
+  return {
+    id: o.id, ts: ts(o.at), kind, title: o.title, brand: o.brand || null, amount: o.amount, coins: o.coins, coinsUsed: o.coins_used || undefined,
+    status: STATUSES.includes(o.status as TxStatus) ? (o.status as TxStatus) : 'success', method: o.method, revealed: !!o.revealed,
+    ...(o.ref ? {ref: o.ref} : {}), ...(o.reason ? {reason: o.reason} : {}), ...(o.code ? {code: o.code} : {}), ...(o.pin ? {pin: o.pin} : {}),
+    ...(o.refund_due ? {refundDue: ts(o.refund_due)} : {}), ...(o.has_code ? {hasCode: true} : {}),
+  };
+};
+
+export const toLedger = (lots: ServerLot[], entries: ServerLedgerEntry[]): Ledger => ({
+  lots: lots.map(l => ({id: l.id, amt: l.amount, left: l.left, earned: ts(l.earned_at), exp: ts(l.expires_at), src: l.source})),
+  entries: entries.map(e => ({
+    id: e.id, ts: ts(e.at), kind: e.kind === 'burn' || e.kind === 'expire' || e.kind === 'bonus' ? e.kind : 'earn',
+    // The app keeps debits negative. The backend sends the size with the kind.
+    coins: e.kind === 'burn' || e.kind === 'expire' ? -Math.abs(e.coins) : Math.abs(e.coins), desc: e.desc, lots: e.lots ?? [],
+  })),
+});
+
+export const toMandate = (m: ServerMandate): Mandate => ({
+  id: m.id, n: m.purpose, amt: m.amount, on: m.on, next: m.next_debit ? fmtDate(ts(m.next_debit)) : '',
+  history: (m.history ?? []).map(h => ({ts: ts(h.at), amt: h.amount, ok: h.ok})),
+});
+
+export const toCard = (c: ServerCard): Omit<Card, 'num' | 'cvv'> => ({
+  status: c.status === 'ACTIVE' ? 'active' : 'none', frozen: c.frozen, online: c.online, pos: c.pos, contactless: c.contactless, limit: c.limit, exp: c.expiry, last4: c.last4,
+});
+
+export const toBusiness = (s: ServerShop): Business => ({
+  name: s.name, cat: s.category, city: s.city, upi: s.upi, views: s.views, orders: s.orders, earn: s.earnings, ts: Date.now(),
+  offers: s.offers.map(o => ({id: o.id, prod: o.title, price: o.list_price, disc: o.discount_pct})), link: s.link,
+});
+
+const CATS: NotifCat[] = ['offers', 'coins', 'payments', 'auto'];
+const SCREENS: Record<string, string> = {
+  business: 'Business', orders: 'Orders', ledger: 'Ledger', wallet: 'Wallet', card: 'Card', kyc: 'Kyc', auto: 'Tabs', support: 'Help', tickets: 'Tickets', notifications: 'Notifications',
+};
+export const toNotice = (n: ServerNotice): Notice => {
+  const t = n.target;
+  const screen = t?.screen ? SCREENS[t.screen] ?? undefined : undefined;
+  const link = !screen ? undefined
+    : screen === 'Tabs' ? {screen, params: {screen: 'Auto'}}
+    : t?.ref && (t.screen === 'orders') ? {screen: 'OrderDetails', params: {id: t.ref}} : {screen};
+  return {id: n.id, ts: ts(n.at), cat: CATS.includes(n.cat as NotifCat) ? (n.cat as NotifCat) : 'offers', title: n.title, body: n.body, read: n.read, ...(link ? {link} : {})};
+};
+
+export const toTicket = (t: ServerTicket): Ticket => ({id: t.id, ts: ts(t.at), cat: t.category, order: t.order_id, desc: t.desc, status: 'Open'});
+
+export const toLoan = (l: ServerLoan): Loan => ({name: l.name, amt: l.amount, lender: l.lender, emi: l.emi, tenure: l.tenure, ts: ts(l.at)});
+
+export const toWalletTxn = (e: ServerWalletEntry): WalletTxn => ({id: e.id, ts: ts(e.at), title: e.title, amt: e.amount});

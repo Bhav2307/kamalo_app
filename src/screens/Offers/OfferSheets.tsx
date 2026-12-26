@@ -11,6 +11,9 @@ import {coinValue, fmt, inr} from '../../utils/format';
 import {SILVER, silverPct} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 
+/** The app names a booster by its offer (blk). The server names it by its theme (grocery). */
+const BOOSTER_IDS: Record<string, string> = {blk: 'grocery', htl: 'travel', hp: 'fuel'};
+
 const Journey = ({coins, add}: {coins: number; add: number}) => (
   <>
     <Text variant="tiny" color="muted">YOUR SILVER JOURNEY</Text>
@@ -42,7 +45,8 @@ export const OfferSheet = ({navigation, route}: ScreenProps<'OfferSheet'>) => {
       <Text variant="small" color="muted">{base.gc ? 'Gift card code arrives instantly in My Orders. ' : ''}Coins credit once the partner confirms your payment. Valid till today, 11:59 PM.</Text>
       <Button label={`BUY NOW · ${inr(spend - save)}`} onPress={() => {
         if (bill) {navigation.replace('Bills'); return;}
-        navigation.replace('Payment', {request: {kind: base.gc ? 'giftcard' : 'offer', title: base.gc ? `${BRANDS[id].n} Gift Card ${inr(spend)}` : title, brand: id, amount: spend - save, coins: earn}});
+        navigation.replace('Payment', {request: {kind: base.gc ? 'giftcard' : 'offer', title: base.gc ? `${BRANDS[id].n} Gift Card ${inr(spend)}` : title, brand: id, amount: spend - save, coins: earn,
+          server: first ? {purpose: 'first_transaction'} : booster ? {purpose: 'booster', booster: BOOSTER_IDS[id] ?? id} : {purpose: 'offer', offer: id}}});
       }} />
     </SheetLayout>
   );
@@ -57,7 +61,7 @@ export const ProductSheet = ({navigation, route}: ScreenProps<'ProductSheet'>) =
       <Text variant="h2">{inr(p.p)} <Text color="faint">{inr(p.m)}</Text></Text>
       <Row label="You save" value={inr(p.m - p.p)} tone="good" /><Row label="Coins you earn" value={fmt(p.c)} tone="copperHi" /><Row label="Delivery" value="In 2 days · free" />
       <Journey coins={coins} add={p.c} />
-      <Button label={`BUY NOW · ${inr(p.p)}`} onPress={() => navigation.replace('Payment', {request: {kind: 'product', title: p.n, brand: null, amount: p.p, coins: p.c}})} />
+      <Button label={`BUY NOW · ${inr(p.p)}`} onPress={() => navigation.replace('Payment', {request: {kind: 'product', title: p.n, brand: null, amount: p.p, coins: p.c, server: {purpose: 'product', productName: p.n}}})} />
     </SheetLayout>
   );
 };
@@ -74,7 +78,7 @@ export const MerchantSheet = ({navigation, route}: ScreenProps<'MerchantSheet'>)
       <FormField label="Amount to pay" keyboardType="number-pad" value={amount} error={error} onChangeText={v => {setAmount(v.replace(/\D/g, '')); setError(null);}} />
       <Button label="PAY AT STORE" onPress={() => {
         if (!(Number(amount) >= 1)) {setError(messages.amount); return;}
-        navigation.replace('Payment', {request: {kind: 'merchant', title: m.n, brand: null, amount: Number(amount), coins: m.coins}});
+        navigation.replace('Payment', {request: {kind: 'merchant', title: m.n, brand: null, amount: Number(amount), coins: m.coins, server: {purpose: 'merchant', merchantName: m.n, amount: Number(amount)}}});
       }} />
     </SheetLayout>
   );

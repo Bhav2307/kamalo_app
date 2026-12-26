@@ -9,6 +9,11 @@ const slice = createSlice({
   initialState: ordersFor('active'),
   reducers: {
     loadPreset: (_s, a: PayloadAction<Preset>) => ordersFor(a.payload),
+    applyServer: (s, a: PayloadAction<Transaction[]>) => {s.items = a.payload;},
+    upsert: (s, a: PayloadAction<Transaction>) => {
+      const i = s.items.findIndex(x => x.id === a.payload.id);
+      if (i >= 0) {s.items[i] = {...s.items[i], ...a.payload};} else {s.items.unshift(a.payload);}
+    },
     add: (s, a: PayloadAction<Transaction>) => {s.items.unshift(a.payload);},
     reveal: (s, a: PayloadAction<string>) => {const t = s.items.find(x => x.id === a.payload); if (t) {t.revealed = true;}},
     markRefunded: (s, a: PayloadAction<string>) => {const t = s.items.find(x => x.id === a.payload); if (t && t.status === 'refund_pending') {t.status = 'refunded';}},

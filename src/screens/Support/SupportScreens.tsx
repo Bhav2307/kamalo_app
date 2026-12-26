@@ -5,14 +5,12 @@ import {Band, Card, ChipRow, EmptyState, ListItem, Row, SearchBar, FormField} fr
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {FAQ, TICKET_TOPICS} from '../../data/catalog';
 import {selectSupport} from '../../features/support/selectors';
-import {supportActions} from '../../features/support/slice';
-import {chatReply, raiseTicket} from '../../features/support/thunks';
+import {askAssistant, raiseTicket} from '../../features/support/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, radius, size, space} from '../../theme';
 import {fmtDate} from '../../utils/format';
 import {messages} from '../../utils/validators';
-import {store} from '../../app/store';
 
 export const HelpScreen = ({navigation}: ScreenProps<'Help'>) => {
   const t = useT();
@@ -42,9 +40,8 @@ export const ChatScreen = ({navigation}: ScreenProps<'Chat'>) => {
   const [text, setText] = useState('');
   const send = (q: string) => {
     if (!q.trim()) {return;}
-    dispatch(supportActions.say({me: true, t: q.trim()}));
+    dispatch(askAssistant(q.trim()));
     setText('');
-    setTimeout(() => dispatch(supportActions.say({me: false, t: chatReply(q, store.getState())})), 1100);
   };
   return (
     <ScreenLayout title="Chat with KAMALO" onBack={() => navigation.goBack()} footer={

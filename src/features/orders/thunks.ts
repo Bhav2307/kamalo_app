@@ -1,10 +1,17 @@
 import {createAsyncThunk} from '@reduxjs/toolkit';
 import type {RootState} from '../../app/store';
-import {ApiError} from '../../services/apiClient';
+import {api, ApiError} from '../../services/apiClient';
+import {endpoints} from '../../services/endpoints';
+import {env} from '../../services/env';
+import type {AppDispatch} from '../../app/store';
+import {syncFromServer} from '../sync/thunks';
+import {toTransaction} from '../sync/mappers';
+import type {ServerOrder} from '../sync/types';
 import {Transaction, TxKind} from '../../types/models';
 import {inr, fmt, randomDigits, uid} from '../../utils/format';
 import {balance, coinDiscount} from '../../utils/rules';
 import {messages} from '../../utils/validators';
+import {noticeActions} from '../notifications/slice';
 import {notify} from '../notifications/thunks';
 import {rewardsActions} from '../rewards/slice';
 import {walletActions} from '../wallet/slice';
@@ -28,11 +35,22 @@ export const pay = createAsyncThunk<PayResult, PayInput, {state: RootState}>(
     inFlight = true;
     try {
       let ok = true;
+      let serverOrder: ServerOrder | undefined;
+      let credited = request.coins;
       try {
-        const intent = await createIntent({amount, method, coins_used: coinsUsed, purpose: request.title});
-        await confirmPayment({intent_id: intent.intent_id, coins: request.coins, outcome: state.auth.failNext ? 'failure' : outcome});
+        const intent = await createIntent({amount, method, coins_used: coinsUsed, purpose: request.title}, request.server, useCoins && !request.noCoins);
+        const outcomeNow = state.auth.failNext ? 'failure' : outcome;
+        const res = await confirmPayment({intent_id: intent.intent_id, coins: request.coins, outcome: outcomeNow}, !!request.server);
+        serverOrder = res?.order;
+        credited = res?.coins_credited ?? credited;
       } catch (error) {
-        if (error instanceof ApiError && error.status === 402) {ok = false;} else {throw error;}
+        if (error instanceof ApiError && error.status === 402) {ok = false; serverOrder = (error.data as {order?: ServerOrder} | undefined)?.order;} else {throw error;}
+      }
+      if (serverOrder) {
+        // The server has booked the order, the Coins, the wallet and the inbox. Take its numbers instead of redoing them here.
+        dispatch(ordersActions.upsert(toTransaction(serverOrder)));
+        dispatch(syncFromServer());
+        return {txId: serverOrder.id, ok, amount: serverOrder.amount, coins: ok ? credited : 0};
       }
       const id = uid('TX');
       const kind: TxKind = request.kind === 'voucher' ? 'giftcard' : request.kind === 'walletAdd' ? 'wallet' : request.kind;
@@ -60,3 +78,32 @@ export const pay = createAsyncThunk<PayResult, PayInput, {state: RootState}>(
     }
   },
 );
+
+const failToast = (dispatch: AppDispatch, e: unknown) => dispatch(noticeActions.toast((e as Error).message || 'Something went wrong'));
+
+/** The gift card code is held by the server until the user asks for it. */
+export const revealOrder = (id: string) => async (dispatch: AppDispatch) => {
+  if (env.useMock) {dispatch(ordersActions.reveal(id)); return;}
+  try {dispatch(ordersActions.upsert(toTransaction(await api.post<ServerOrder>(endpoints.orderReveal(id)))));} catch (e) {failToast(dispatch, e);}
+};
+
+/** The list leaves out the reference, reason and refund date. The details screen asks for the whole order. */
+export const loadOrder = (id: string) => async (dispatch: AppDispatch) => {
+  if (env.useMock) {return;}
+  try {dispatch(ordersActions.upsert(toTransaction(await api.get<ServerOrder>(endpoints.order(id)))));} catch {/* the list copy stays on screen */}
+};
+
+/** Test button on Refund status: the server credits the refund; the demo does it on the device. */
+export const creditRefund = (id: string) => async (dispatch: AppDispatch, getState: () => RootState) => {
+  const tx = getState().orders.items.find(x => x.id === id);
+  if (!tx) {return;}
+  if (env.useMock) {
+    dispatch(ordersActions.markRefunded(id));
+    dispatch(notify({cat: 'payments', title: 'Refund credited', body: `${inr(tx.amount)} is back in your account.`, link: {screen: 'RefundStatus', params: {id}}}));
+    return;
+  }
+  try {
+    dispatch(ordersActions.upsert(toTransaction(await api.post<ServerOrder>(endpoints.orderTestRefund(id)))));
+    dispatch(syncFromServer());
+  } catch (e) {failToast(dispatch, e);}
+};

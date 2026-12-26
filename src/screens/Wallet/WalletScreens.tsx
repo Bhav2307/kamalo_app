@@ -6,7 +6,7 @@ import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {PEOPLE} from '../../data/catalog';
 import {selectWallet} from '../../features/wallet/selectors';
-import {walletActions} from '../../features/wallet/slice';
+import {sendMoney} from '../../features/wallet/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {fmtDateTime, inr} from '../../utils/format';
@@ -58,7 +58,7 @@ export const AddMoneySheet = ({navigation}: ScreenProps<'AddMoney'>) => {
       <Button label="Proceed" onPress={() => {
         const e = addMoneyError(Number(amount), kyc);
         if (e) {setError(e); return;}
-        navigation.replace('Payment', {request: {kind: 'walletAdd', title: 'Add money to wallet', brand: null, amount: Number(amount), coins: 0, noCoins: true}});
+        navigation.replace('Payment', {request: {kind: 'walletAdd', title: 'Add money to wallet', brand: null, amount: Number(amount), coins: 0, noCoins: true, server: {purpose: 'wallet', amount: Number(amount)}}});
       }} />
     </SheetLayout>
   );
@@ -68,7 +68,9 @@ export const SendMoneySheet = ({navigation}: ScreenProps<'SendMoney'>) => {
   const dispatch = useAppDispatch();
   const toast = useToast();
   const balance = useAppSelector(s => s.wallet.bal);
-  const [person, setPerson] = useState<string | null>(null);
+  const people = useAppSelector(s => s.wallet.people);
+  const contacts: {id: string; name: string; sub?: string}[] = people?.length ? people : PEOPLE.map(([name, sub]) => ({id: name, name, sub}));
+  const [person, setPerson] = useState<{id: string; name: string} | null>(null);
   const [amount, setAmount] = useState('500');
   const [pin, setPin] = useState('');
   const [step, setStep] = useState<'who' | 'amount' | 'pin' | 'done'>('who');
@@ -76,22 +78,23 @@ export const SendMoneySheet = ({navigation}: ScreenProps<'SendMoney'>) => {
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       <Text variant="h3">Send money</Text>
-      {step === 'who' ? PEOPLE.map(([n, p]) => <ListItem key={n} icon="user" tone="sky" title={n} sub={p} onPress={() => {setPerson(n); setStep('amount');}} />)
+      {step === 'who' ? contacts.map(c => <ListItem key={c.id} icon="user" tone="sky" title={c.name} sub={c.sub} onPress={() => {setPerson(c); setStep('amount');}} />)
         : step === 'amount' ? (
           <>
-            <Text color="muted">To {person}</Text>
+            <Text color="muted">To {person?.name}</Text>
             <FormField label="Amount" keyboardType="number-pad" value={amount} error={error} onChangeText={v => {setAmount(v.replace(/\D/g, '')); setError(null);}} />
             <Button label="Send" onPress={() => {const e = sendMoneyError(Number(amount), balance); if (e) {setError(e); toast(e);} else {setStep('pin');}}} />
           </>
         ) : step === 'pin' ? (
-          <PinPad length={4} value={pin} onChange={setPin} onSubmit={() => {
-            if (sendMoneyError(Number(amount), balance)) {return;}
-            dispatch(walletActions.move({title: `Sent · ${person}`, amt: -Number(amount)}));
+          <PinPad length={4} value={pin} onChange={setPin} onSubmit={async () => {
+            if (sendMoneyError(Number(amount), balance) || !person) {return;}
+            const res = await dispatch(sendMoney({to: person.id, name: person.name, amount: Number(amount)}));
+            if (sendMoney.rejected.match(res)) {toast(res.error.message ?? 'Could not send the money'); setPin(''); setStep('amount'); return;}
             setStep('done');
           }} />
         ) : (
           <View>
-            <Text variant="h2" color="good">{inr(Number(amount))} sent to {person}</Text>
+            <Text variant="h2" color="good">{inr(Number(amount))} sent to {person?.name}</Text>
             <Button label="Done" onPress={() => navigation.goBack()} />
           </View>
         )}

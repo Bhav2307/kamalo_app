@@ -1,7 +1,7 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {Lang} from '../../types/models';
 import {confirmOtp, requestOtp, submitPan, submitSelfie} from './thunks';
-import {AuthState} from './types';
+import {AuthState, AuthUser} from './types';
 
 export const initialAuth: AuthState = {
   userId: null, panMasked: '', referralCode: '', testMode: false,
@@ -21,6 +21,12 @@ const slice = createSlice({
     toggleFail: s => {s.failNext = !s.failNext;},
     finishOnboarding: s => {s.onboarded = true; s.loggedIn = true;},
     logout: s => {s.loggedIn = false; s.userId = null; s.token = null; s.refreshToken = null; s.requestId = null;},
+    /** Copies the server's view of the user into the slice. The tokens and the current login flow are left alone. */
+    applyUser: (s, a: PayloadAction<AuthUser>) => {
+      const u = a.payload;
+      s.userId = u.id; s.phone = u.phone || s.phone; s.name = u.name; s.email = u.email; s.onboarded = u.onboarded; s.lang = u.lang; s.interests = u.interests;
+      s.prefs = u.prefs; s.kyc = u.kyc; s.panMasked = u.panMasked; s.referralCode = u.referralCode; s.failNext = u.failPayments; s.testMode = u.testMode;
+    },
     setTokens: (s, a: PayloadAction<{accessToken: string; refreshToken: string}>) => {s.token = a.payload.accessToken; s.refreshToken = a.payload.refreshToken;},
   },
   extraReducers: b => {

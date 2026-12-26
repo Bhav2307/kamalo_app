@@ -4,7 +4,7 @@ import {Button, Gradient, Text} from '../../components/atoms';
 import {Band, Card, ListItem, PinPad, Row} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {cardActions} from '../../features/card/slice';
-import {applyCard} from '../../features/card/thunks';
+import {applyCard, changeCardLimit, loadCardSecrets, setCardControl} from '../../features/card/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
@@ -25,8 +25,8 @@ export const CardScreen = ({navigation}: ScreenProps<'Card'>) => {
   useEffect(() => {
     if (!shown) {return;}
     const t = setTimeout(() => setShown(false), 15000);
-    return () => clearTimeout(t);
-  }, [shown]);
+    return () => {clearTimeout(t); dispatch(cardActions.clearSecrets());};
+  }, [shown, dispatch]);
   const apply = async () => {
     const res = await dispatch(applyCard());
     if (applyCard.fulfilled.match(res)) {
@@ -54,27 +54,27 @@ export const CardScreen = ({navigation}: ScreenProps<'Card'>) => {
             <Gradient name={card.frozen ? 'silver' : 'night'} decorated style={styles.plastic}>
               <Text variant="title" color="white">KAMALO · RuPay</Text>
               {back ? <><Text variant="h3" color="white">CVV {shown ? card.cvv : '•••'}</Text><Text color="white">Virtual card. Do not share your CVV.</Text></>
-                : <><Text variant="h3" color="white">{shown ? card.num : `•••• •••• •••• ${card.num?.slice(-4)}`}</Text>
+                : <><Text variant="h3" color="white">{shown ? card.num : `•••• •••• •••• ${card.last4 ?? card.num?.slice(-4)}`}</Text>
                   <View style={styles.between}><Text color="white">{name || 'KAMALO USER'}</Text><Text color="white">{card.exp}</Text></View></>}
             </Gradient>
           </Pressable>
-          {askPin ? <PinPad length={4} value={pin} onChange={setPin} onSubmit={() => {setAskPin(false); setPin(''); setShown(true);}} /> : null}
+          {askPin ? <PinPad length={4} value={pin} onChange={setPin} onSubmit={async () => {setAskPin(false); setPin(''); await dispatch(loadCardSecrets()); setShown(true);}} /> : null}
           <Button variant="ghost" label="Show details" onPress={() => setAskPin(true)} />
-          <Button variant="ghost" label="Copy number" onPress={() => {copy(card.num ?? ''); toast('Card number copied');}} />
+          <Button variant="ghost" label="Copy number" onPress={async () => {copy(card.num ?? (await dispatch(loadCardSecrets())) ?? ''); toast('Card number copied');}} />
           <Card>
             <ListItem icon="snow" tone="sky" title="Freeze card" sub="Block all payments instantly" toggle={card.frozen}
-              onPress={() => {dispatch(cardActions.toggle('frozen')); toast(card.frozen ? 'Card unfrozen' : 'Card frozen. No payments will go through.');}} />
-            <ListItem icon="globe" tone="teal" title="Online payments" toggle={card.online} onPress={() => dispatch(cardActions.toggle('online'))} />
-            <ListItem icon="store" tone="lime" title="POS machines" toggle={card.pos} onPress={() => dispatch(cardActions.toggle('pos'))} />
-            <ListItem icon="wifi" tone="violet" title="Tap to pay" toggle={card.contactless} onPress={() => dispatch(cardActions.toggle('contactless'))} />
+              onPress={() => {dispatch(setCardControl('frozen')); toast(card.frozen ? 'Card unfrozen' : 'Card frozen. No payments will go through.');}} />
+            <ListItem icon="globe" tone="teal" title="Online payments" toggle={card.online} onPress={() => dispatch(setCardControl('online'))} />
+            <ListItem icon="store" tone="lime" title="POS machines" toggle={card.pos} onPress={() => dispatch(setCardControl('pos'))} />
+            <ListItem icon="wifi" tone="violet" title="Tap to pay" toggle={card.contactless} onPress={() => dispatch(setCardControl('contactless'))} />
           </Card>
           <Card>
             <Row label="Monthly limit" value={inr(card.limit)} />
             <View style={styles.between}>
-              <Button small variant="ghost" label="−5,000" onPress={() => dispatch(cardActions.setLimit(card.limit - 5000))} />
-              <Button small variant="ghost" label="−1,000" onPress={() => dispatch(cardActions.setLimit(card.limit - 1000))} />
-              <Button small variant="ghost" label="+1,000" onPress={() => dispatch(cardActions.setLimit(card.limit + 1000))} />
-              <Button small variant="ghost" label="+5,000" onPress={() => dispatch(cardActions.setLimit(card.limit + 5000))} />
+              <Button small variant="ghost" label="−5,000" onPress={() => dispatch(changeCardLimit(card.limit - 5000))} />
+              <Button small variant="ghost" label="−1,000" onPress={() => dispatch(changeCardLimit(card.limit - 1000))} />
+              <Button small variant="ghost" label="+1,000" onPress={() => dispatch(changeCardLimit(card.limit + 1000))} />
+              <Button small variant="ghost" label="+5,000" onPress={() => dispatch(changeCardLimit(card.limit + 5000))} />
             </View>
           </Card>
           <Button label="Load card from wallet" onPress={() => navigation.navigate('Wallet')} />

@@ -1,5 +1,6 @@
 import {api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
+import type {ServerUser} from '../sync/types';
 import type {AuthUser, LoginResult} from './types';
 
 /** Values the Aadhaar and selfie steps pass to each other. They are short-lived and need not survive a restart. */
@@ -35,3 +36,9 @@ export const aadhaarVerify = async (otp: string) => {
   return res;
 };
 export const liveness = () => api.post(endpoints.liveness, {liveness_token: kycSession.livenessToken, frames: 24});
+
+interface OnboardingResult {user: ServerUser}
+export const updateProfile = (patch: {name?: string; email?: string; lang?: string; prefs?: Partial<AuthUser['prefs']>}) => api.put(endpoints.profile, patch);
+export const finishOnboardingRemote = (b: {name: string; lang: string; interests: string[]}) => api.post<OnboardingResult>(endpoints.onboarding, b);
+export const logoutRemote = () => api.post(endpoints.logout);
+export const getReferral = () => api.get<{code: string; joined: number; links: {title: string; url: string}[]}>(endpoints.referral);

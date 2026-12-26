@@ -2,7 +2,7 @@ import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {loadHome} from './thunks';
 import {HomeState} from './types';
 
-const initial: HomeState = {status: 'loading', error: null, search: '', mart: 'Electronics', shopMode: 'online', shopCat: 'Hot', shopQuery: ''};
+const initial: HomeState = {status: 'loading', error: null, catalogAt: 0, search: '', mart: 'Electronics', shopMode: 'online', shopCat: 'Hot', shopQuery: ''};
 const slice = createSlice({
   name: 'home',
   initialState: initial,
@@ -15,7 +15,7 @@ const slice = createSlice({
   },
   extraReducers: b => {
     b.addCase(loadHome.pending, s => {s.status = 'loading'; s.error = null;});
-    b.addCase(loadHome.fulfilled, s => {s.status = 'ready';});
+    b.addCase(loadHome.fulfilled, (s, a) => {s.status = 'ready'; s.catalogAt = a.payload;});
     b.addCase(loadHome.rejected, (s, a) => {s.status = 'error'; s.error = a.error.message ?? 'Could not load offers';});
   },
 });

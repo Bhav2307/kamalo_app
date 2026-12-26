@@ -1,6 +1,22 @@
 import {api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
+import type {CatalogPayload} from './catalog';
 
-export const fetchHome = () => Promise.all([
-  api.get(endpoints.banners), api.get(endpoints.hotOffers), api.get(endpoints.boosters), api.get(endpoints.rewards), api.get(endpoints.giftcards),
-]);
+type List<T> = {items: T[]};
+const items = <T>(p: Promise<List<T>>) => p.then(r => r.items);
+
+/** The first four decide whether the home screen can be drawn. The rest only add to the catalogue and may fail. */
+export const fetchHome = async (): Promise<CatalogPayload> => {
+  const [banners, , boosters, giftcards] = await Promise.all([
+    items<NonNullable<CatalogPayload['banners']>[number]>(api.get(endpoints.banners)), api.get(endpoints.hotOffers),
+    items<NonNullable<CatalogPayload['boosters']>[number]>(api.get(endpoints.boosters)), items<NonNullable<CatalogPayload['giftcards']>[number]>(api.get(endpoints.giftcards)),
+  ]);
+  const [offers, products, merchants, billers, plans, autoItems, faqs] = await Promise.allSettled([
+    items<NonNullable<CatalogPayload['offers']>[number]>(api.get(endpoints.offers)), items<NonNullable<CatalogPayload['products']>[number]>(api.get(endpoints.products)),
+    items<NonNullable<CatalogPayload['merchants']>[number]>(api.get(endpoints.catalogMerchants)), api.get<NonNullable<CatalogPayload['billers']>>(endpoints.billers),
+    api.get<NonNullable<CatalogPayload['plans']>>(endpoints.plans), items<NonNullable<CatalogPayload['autoItems']>[number]>(api.get(endpoints.autoItems)),
+    api.get<NonNullable<CatalogPayload['faqs']>>(endpoints.faqs),
+  ]);
+  const ok = <T>(r: PromiseSettledResult<T>): T | undefined => (r.status === 'fulfilled' ? r.value : undefined);
+  return {banners, boosters, giftcards, offers: ok(offers), products: ok(products), merchants: ok(merchants), billers: ok(billers), plans: ok(plans), autoItems: ok(autoItems), faqs: ok(faqs)};
+};

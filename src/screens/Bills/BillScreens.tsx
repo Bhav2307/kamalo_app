@@ -7,8 +7,7 @@ import {BILLERS, PLANS} from '../../data/catalog';
 import {selectOrders} from '../../features/orders/selectors';
 import {useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
-import {api} from '../../services/apiClient';
-import {endpoints} from '../../services/endpoints';
+import {fetchBill as loadBill, ServerBill} from '../../features/bills/api';
 import {fmt, fmtDate, inr, randomDigits} from '../../utils/format';
 import {DAY} from '../../utils/rules';
 import {isMobile, messages} from '../../utils/validators';
@@ -35,12 +34,12 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [plans, setPlans] = useState(false);
-  const [bill, setBill] = useState<{amount: number; due_in_days: number; customer: string} | null>(null);
+  const [bill, setBill] = useState<ServerBill | null>(null);
   const list = BILLERS[category].filter(b => b.toLowerCase().includes(q.toLowerCase()));
   const fetchBill = async () => {
     if (num.length < 6) {setError(messages.consumer); return;}
     setBusy(true);
-    try {setBill(await api.get(endpoints.bills(biller!, num))); setError(null);} catch (e) {setError((e as Error).message);}
+    try {setBill(await loadBill(biller!, num)); setError(null);} catch (e) {setError((e as Error).message);}
     setBusy(false);
   };
   const reset = () => {setBiller(null); setBill(null); setPlans(false); setNum(''); setError(null);};
@@ -58,7 +57,7 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
           {mobile ? (
             plans ? (
               <Card>{PLANS.map(p => <ListItem key={p.price} icon="phone" tone="sky" title={`${inr(p.price)}${p.popular ? ' · Popular' : ''}`} sub={p.text}
-                onPress={() => navigation.navigate('Payment', {request: {kind: 'bill', title: `${biller} recharge · ${num}`, brand: 'jio', amount: p.price, coins: p.price, ref: `BBPS${randomDigits(10)}`}})} />)}</Card>
+                onPress={() => navigation.navigate('Payment', {request: {kind: 'bill', title: `${biller} recharge · ${num}`, brand: 'jio', amount: p.price, coins: p.price, ref: `BBPS${randomDigits(10)}`, server: {purpose: 'recharge', number: num, operatorName: biller, planPrice: p.price}}})} />)}</Card>
             ) : (
               <>
                 <FormField label="Mobile number" keyboardType="number-pad" maxLength={10} value={num} error={error} onChangeText={v => {setNum(v.replace(/\D/g, '')); setError(null);}} />
@@ -72,8 +71,8 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
               {bill ? (
                 <Card>
                   <Row label="Customer" value={bill.customer} /><Row label="Due date" value={fmtDate(Date.now() + bill.due_in_days * DAY)} /><Row label="Amount" value={inr(bill.amount)} />
-                  <Text color="copperHi">You will earn {fmt(Math.round(bill.amount / 2))} Coins</Text>
-                  <Button label={`PAY ${inr(bill.amount)}`} onPress={() => navigation.navigate('Payment', {request: {kind: 'bill', title: `${category} bill · ${biller}`, brand: 'ele', amount: bill.amount, coins: Math.round(bill.amount / 2), ref: `BBPS${randomDigits(10)}`}})} />
+                  <Text color="copperHi">You will earn {fmt(bill.coins ?? Math.round(bill.amount / 2))} Coins</Text>
+                  <Button label={`PAY ${inr(bill.amount)}`} onPress={() => navigation.navigate('Payment', {request: {kind: 'bill', title: `${category} bill · ${biller}`, brand: 'ele', amount: bill.amount, coins: bill.coins ?? Math.round(bill.amount / 2), ref: `BBPS${randomDigits(10)}`, ...(bill.bill_id ? {server: {purpose: 'bill', bill_id: bill.bill_id}} : {})}})} />
                   <Button variant="link" label="Auto-pay this bill every month" onPress={() => navigation.navigate('AutoApprove', {purpose: category, amount: bill.amount})} />
                 </Card>
               ) : <Button label="Fetch bill" loading={busy} onPress={fetchBill} />}

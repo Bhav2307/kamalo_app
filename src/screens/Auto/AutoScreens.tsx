@@ -7,8 +7,7 @@ import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {AUTO_CATEGORIES} from '../../data/catalog';
 import {selectAutoTotals, selectMandates} from '../../features/auto/selectors';
-import {autoActions} from '../../features/auto/slice';
-import {createMandate} from '../../features/auto/thunks';
+import {createMandate, removeMandate, sendPreDebitAlert, toggleMandate} from '../../features/auto/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
@@ -40,7 +39,7 @@ export const AutoScreen = () => {
           <Card>
             {list.map(m => (
               <ListItem key={m.id} icon="auto" tone="sky" title={m.n} sub={`${inr(m.amt)} · next ${m.next}`} onPress={() => nav.navigate('MandateDetails', {id: m.id})}
-                right={<Toggle label={`${m.n} on or off`} on={m.on} onPress={() => {dispatch(autoActions.toggle(m.id)); toast(m.on ? `${m.n} paused` : `${m.n} resumed`);}} />} />
+                right={<Toggle label={`${m.n} on or off`} on={m.on} onPress={() => {dispatch(toggleMandate(m.id)); toast(m.on ? `${m.n} paused` : `${m.n} resumed`);}} />} />
             ))}
           </Card>
         ) : <EmptyState text="No automatic payments yet." action="+ Add" onAction={() => nav.navigate('AutoAdd')} />}
@@ -149,13 +148,13 @@ export const MandateDetailsScreen = ({navigation, route}: ScreenProps<'MandateDe
       <Section title="Past debits">
         {m.history.length ? <Card>{m.history.map(h => <Row key={h.ts} label={fmtDate(h.ts)} value={`${inr(h.amt)} · ${h.ok ? 'Paid' : 'Failed'}`} />)}</Card> : <Text color="muted">No debits yet.</Text>}
       </Section>
-      <Button variant="ghost" label="Test: send pre-debit alert" onPress={() => dispatch(notify({cat: 'auto', title: `${m.n} debit tomorrow`, body: `${inr(m.amt)} will be auto-paid.`}))} />
-      <Button label={m.on ? 'Pause' : 'Resume'} onPress={() => dispatch(autoActions.toggle(m.id))} />
+      <Button variant="ghost" label="Test: send pre-debit alert" onPress={() => dispatch(sendPreDebitAlert(m.id))} />
+      <Button label={m.on ? 'Pause' : 'Resume'} onPress={() => dispatch(toggleMandate(m.id))} />
       {confirm ? (
         <Card style={styles.danger}>
           <Text variant="title">Cancel AutoPay?</Text>
           <Button variant="ghost" label="Keep it" onPress={() => setConfirm(false)} />
-          <Button label="Cancel AutoPay" onPress={() => {navigation.goBack(); dispatch(autoActions.cancel(m.id)); toast('AutoPay cancelled');}} />
+          <Button label="Cancel AutoPay" onPress={() => {navigation.goBack(); dispatch(removeMandate(m.id)); toast('AutoPay cancelled');}} />
         </Card>
       ) : <Button variant="ghost" label="Cancel" onPress={() => setConfirm(true)} />}
     </ScreenLayout>

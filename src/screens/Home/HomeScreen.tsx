@@ -9,6 +9,7 @@ import {BOOSTERS, BRANDS, HERO, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SY
 import {homeActions} from '../../features/home/slice';
 import {loadHome} from '../../features/home/thunks';
 import {selectCoins, selectExpiry} from '../../features/rewards/selectors';
+import {env} from '../../services/env';
 import {rewardsActions} from '../../features/rewards/slice';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import {colors, radius, size, space, Tone} from '../../theme';
@@ -151,7 +152,7 @@ export const HomeScreen = () => {
       <Section title={t('KAMALO Treasure Hunt')}>
         <Card>
           <Text color="muted">{rewards.mission.filter(Boolean).length}/4 done · complete all for 1,000 Coins</Text>
-          {HUNT.map((h, i) => <ListItem key={h} icon={rewards.mission[i] ? 'check' : 'target'} tone={rewards.mission[i] ? 'good' : 'muted'} title={h} onPress={() => dispatch(rewardsActions.tickMission(i))} />)}
+          {HUNT.map((h, i) => <ListItem key={h} icon={rewards.mission[i] ? 'check' : 'target'} tone={rewards.mission[i] ? 'good' : 'muted'} title={h} onPress={() => {if (env.useMock) {dispatch(rewardsActions.tickMission(i));}}} />)}
         </Card>
       </Section>
     ),

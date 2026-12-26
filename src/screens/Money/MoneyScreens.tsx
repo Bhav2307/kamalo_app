@@ -5,7 +5,9 @@ import {Band, Card, ChipRow, FormField, ListItem, OtpBoxes, Row} from '../../com
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {LENDERS, LOANS} from '../../data/catalog';
 import {selectLoans} from '../../features/loans/selectors';
-import {acceptLoan} from '../../features/loans/thunks';
+import {lendingKfs, lendingOffers} from '../../features/loans/api';
+import {acceptLoan, submitFunding} from '../../features/loans/thunks';
+import {env} from '../../services/env';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {size, space} from '../../theme';
@@ -48,11 +50,14 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [ref, setRef] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [kfs, setKfs] = useState<{emi: number; fee: number; interest: number; total: number; rate: number} | null>(null);
+  const lenderId = lender === 0 ? 'A' : 'B';
   const q = loanQuote(p, lender, amount, tenure);
   const sign = async (v: string) => {
     setCode(v);
     if (v.length !== 6 || status === 'loading') {return;}
-    const res = await dispatch(acceptLoan({key: p.key, loan: {name: p.name, amt: amount, lender: LENDERS[lender], emi: q.emi, tenure, ts: Date.now()}}));
+    const res = await dispatch(acceptLoan({key: p.key, loan: {name: p.name, amt: amount, lender: LENDERS[lender], emi: q.emi, tenure, ts: Date.now()}, app: {income, employment: job, lender: lenderId, otp: v}}));
     if (acceptLoan.fulfilled.match(res)) {setRef(uid('LN')); setStep('done');} else {setCode('');}
   };
   if (!allowed(p, kyc)) {
@@ -78,7 +83,18 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
             </View>
           </Card>
           {p.key === 'salary' ? <><FormField label="Employer" value={employer} onChangeText={setEmployer} /><Text variant="small" color="muted">Salary date</Text><ChipRow options={['1', '5', '7', '10']} value={day} onChange={setDay} /></> : null}
-          <Button label="Check offers" onPress={() => {setAmount(Math.max(p.min, loanStart(p, income))); setStep('offers');}} />
+          {error ? <Text color="bad">{error}</Text> : null}
+          <Button label="Check offers" loading={checking} onPress={async () => {
+            setError(null);
+            let start = loanStart(p, income);
+            if (!env.useMock) {
+              // The server decides who may borrow and how much. Its message is shown as it is.
+              setChecking(true);
+              try {start = (await lendingOffers(p.key, income)).initial_amount || start;} catch (e) {setError((e as Error).message); setChecking(false); return;}
+              setChecking(false);
+            }
+            setAmount(Math.max(p.min, start)); setStep('offers');
+          }} />
         </>
       ) : step === 'offers' ? (
         <>
@@ -93,14 +109,22 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
             {p.tenures.length > 1 ? <ChipRow options={p.tenures.map(x => `${x} months`)} value={`${tenure} months`} onChange={v => setTenure(parseInt(v, 10))} /> : null}
           </Card>
           <Card><Row label={p.flat ? 'Repay on salary date' : 'EMI'} value={inr(q.emi)} tone="copperHi" /><Row label="Total payable" value={inr(q.total)} /></Card>
-          <Button label="Continue" onPress={() => setStep('kfs')} />
+          <Button label="Continue" loading={checking} onPress={async () => {
+            setKfs(null);
+            if (!env.useMock) {
+              setChecking(true);
+              try {setKfs(await lendingKfs({type: p.key, income, lender: lenderId, amount, tenure}));} catch (e) {setError((e as Error).message); setChecking(false); return;}
+              setChecking(false);
+            }
+            setStep('kfs');
+          }} />
         </>
       ) : step === 'kfs' ? (
         <>
           <Card>
             <Text variant="title">Key Fact Statement</Text>
-            <Row label="Lender" value={LENDERS[lender]} /><Row label="Loan amount" value={inr(amount)} /><Row label="Interest rate" value={p.flat ? 'Flat fee' : `${p.rate[lender]}% a year`} />
-            <Row label="Processing fee" value={inr(q.fee)} /><Row label="Total interest" value={inr(q.interest)} /><Row label="Tenure" value={`${tenure} month${tenure > 1 ? 's' : ''}`} /><Row label="Total payable" value={inr(q.total)} />
+            <Row label="Lender" value={LENDERS[lender]} /><Row label="Loan amount" value={inr(amount)} /><Row label="Interest rate" value={p.flat ? 'Flat fee' : `${kfs?.rate ?? p.rate[lender]}% a year`} />
+            <Row label="Processing fee" value={inr(kfs?.fee ?? q.fee)} /><Row label="Total interest" value={inr(kfs?.interest ?? q.interest)} /><Row label="Tenure" value={`${tenure} month${tenure > 1 ? 's' : ''}`} /><Row label="Total payable" value={inr(kfs?.total ?? q.total)} />
           </Card>
           <ListItem title="I accept the Key Fact Statement" right={<Toggle label="Accept" on={consent} onPress={() => {setConsent(!consent); setError(null);}} />} />
           {error ? <Text color="bad">{error}</Text> : null}
@@ -129,6 +153,9 @@ export const RaiseFundsScreen = ({navigation}: ScreenProps<'RaiseFunds'>) => {
   const [pitch, setPitch] = useState('');
   const [missing, setMissing] = useState(false);
   const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const dispatch = useAppDispatch();
   return (
     <ScreenLayout title="Raise Funds" onBack={() => navigation.goBack()}>
       {done ? (
@@ -140,8 +167,14 @@ export const RaiseFundsScreen = ({navigation}: ScreenProps<'RaiseFunds'>) => {
           <ChipRow options={['Idea', 'Early revenue', 'Growing', 'Established']} value={stage} onChange={setStage} />
           <FormField label="Amount needed" keyboardType="number-pad" value={amount} onChangeText={setAmount} />
           <FormField label="Your pitch" multiline value={pitch} onChangeText={setPitch} />
-          <Text variant="small" color="muted">This request is not sent or saved anywhere.</Text>
-          <Button label="Submit" onPress={() => (name.trim() ? setDone(true) : setMissing(true))} />
+          {failure ? <Text color="bad">{failure}</Text> : null}
+          <Button label="Submit" loading={busy} onPress={async () => {
+            if (!name.trim()) {setMissing(true); return;}
+            setBusy(true); setFailure(null);
+            const res = await dispatch(submitFunding({name: name.trim(), stage, amount: Number(amount) || 0, pitch: pitch.trim()}));
+            setBusy(false);
+            if (submitFunding.fulfilled.match(res)) {setDone(true);} else {setFailure(res.error.message ?? 'Could not send the request');}
+          }} />
         </>
       )}
     </ScreenLayout>

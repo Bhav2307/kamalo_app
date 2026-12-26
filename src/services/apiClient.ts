@@ -2,7 +2,7 @@ import {mockFetch} from './mockServer';
 import {env} from './env';
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string, public retryable = false) {
+  constructor(public status: number, public code: string, message: string, public retryable = false, public data?: unknown) {
     super(message);
     this.name = 'ApiError';
   }
@@ -73,7 +73,8 @@ const request = async <T>(method: Method, path: string, body?: unknown, noRefres
     if (!response.ok || (isEnvelope(raw) && raw.status === 'F')) {
       const e = (isEnvelope(raw) ? raw : (raw ?? {})) as {error?: string; reason?: string; info?: string; message?: string; retryable?: boolean};
       const retryable = e.retryable ?? [429, 502, 503, 504].includes(response.status);
-      throw new ApiError(response.status, e.error ?? e.reason ?? e.info ?? 'HTTP_ERROR', e.message ?? `Request failed (${response.status})`, retryable);
+      const data = isEnvelope(raw) ? raw.data : (raw as {data?: unknown} | null)?.data;
+      throw new ApiError(response.status, e.error ?? e.reason ?? (typeof e.info === 'string' ? e.info : undefined) ?? 'HTTP_ERROR', e.message ?? `Request failed (${response.status})`, retryable, data);
     }
     return payload as T;
   } catch (error) {

@@ -13,17 +13,17 @@ export interface Ledger { lots: Lot[]; entries: LedgerEntry[] }
 
 export interface Transaction {
   id: string; ts: number; kind: TxKind; title: string; brand: string | null; amount: number; coins: number;
-  coinsUsed?: number; status: TxStatus; method: string; code?: string; pin?: string; revealed?: boolean; ref?: string; reason?: string;
+  coinsUsed?: number; status: TxStatus; method: string; code?: string; pin?: string; revealed?: boolean; ref?: string; reason?: string; refundDue?: number; hasCode?: boolean;
 }
 export interface LinkTarget { screen: string; params?: object }
 export interface Notice { id: string; ts: number; cat: NotifCat; title: string; body: string; read: boolean; link?: LinkTarget }
 export interface Mandate { id: string; n: string; amt: number; on: boolean; next: string; history: {ts: number; amt: number; ok: boolean}[] }
 export interface WalletTxn { id: string; ts: number; title: string; amt: number }
-export interface Card { status: 'none' | 'active'; frozen: boolean; online: boolean; pos: boolean; contactless: boolean; limit: number; num?: string; cvv?: string; exp?: string }
+export interface Card { status: 'none' | 'active'; frozen: boolean; online: boolean; pos: boolean; contactless: boolean; limit: number; num?: string; cvv?: string; exp?: string; last4?: string }
 export interface Loan { name: string; amt: number; lender: string; emi: number; tenure: number; ts: number }
 export interface Ticket { id: string; ts: number; cat: string; order: string; desc: string; status: 'Open' }
-export interface ShopOffer { prod: string; price: number; disc: number }
-export interface Business { name: string; cat: string; city: string; upi: string; offers: ShopOffer[]; views: number; orders: number; earn: number; ts: number }
+export interface ShopOffer { id?: string; prod: string; price: number; disc: number }
+export interface Business { name: string; cat: string; city: string; upi: string; offers: ShopOffer[]; views: number; orders: number; earn: number; ts: number; link?: string }
 export interface Payee { pa: string; pn: string; mc?: string }
 
 export interface Offer { id: string; spend: number; save: number; coins: number; cta: string; gc?: boolean; partner?: boolean }
@@ -36,4 +36,6 @@ export interface PayRequest {
   kind: TxKind | 'voucher' | 'walletAdd';
   title: string; brand: string | null; amount: number; coins: number;
   noCoins?: boolean; ref?: string; payee?: Payee;
+  /** What the server should sell. Without it the checkout sends only the amount, as the built-in mock expects. */
+  server?: {purpose: string; [key: string]: unknown};
 }

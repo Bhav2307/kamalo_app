@@ -1,1 +1,1 @@
-export interface HomeState {status: 'loading' | 'ready' | 'error'; error: string | null; search: string; mart: string; shopMode: 'online' | 'offline'; shopCat: string; shopQuery: string}
+export interface HomeState {status: 'loading' | 'ready' | 'error'; error: string | null; /** Changes when the catalogue is replaced, so that screens read it again. */ catalogAt: number; search: string; mart: string; shopMode: 'online' | 'offline'; shopCat: string; shopQuery: string}

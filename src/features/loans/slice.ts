@@ -1,11 +1,12 @@
-import {createSlice} from '@reduxjs/toolkit';
+import {createSlice, PayloadAction} from '@reduxjs/toolkit';
+import {Loan} from '../../types/models';
 import {acceptLoan} from './thunks';
 import {LoanState} from './types';
 
 const slice = createSlice({
   name: 'loans',
   initialState: {items: [], status: 'idle', error: null} as LoanState,
-  reducers: {reset: () => ({items: [], status: 'idle' as const, error: null})},
+  reducers: {applyServer: (s, a: PayloadAction<Loan[]>) => {s.items = a.payload;}, reset: () => ({items: [], status: 'idle' as const, error: null})},
   extraReducers: b => {
     b.addCase(acceptLoan.pending, s => {s.status = 'loading'; s.error = null;});
     b.addCase(acceptLoan.fulfilled, (s, a) => {s.status = 'idle'; s.items.unshift(a.payload);});

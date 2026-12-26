@@ -1,4 +1,5 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
+import {Ticket} from '../../types/models';
 import {raiseTicket} from './thunks';
 import {SupportState} from './types';
 
@@ -8,6 +9,7 @@ const slice = createSlice({
   initialState: initial,
   reducers: {
     reset: () => initial,
+    applyServer: (s, a: PayloadAction<Ticket[]>) => {s.tickets = a.payload;},
     say: (s, a: PayloadAction<{me: boolean; t: string}>) => {s.chat.push(a.payload);},
   },
   extraReducers: b => {

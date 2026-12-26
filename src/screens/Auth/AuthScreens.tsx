@@ -4,12 +4,15 @@ import {Button, Coin, Chip, Gap, Icon, IconBox, Input, ProgressBar, Text} from '
 import {FormField, ListItem, OtpBoxes} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {INTERESTS} from '../../data/catalog';
-import {applyUserState, loadDemoState} from '../../app/demo';
+import {applyUserState} from '../../app/demo';
 import {authActions} from '../../features/auth/slice';
-import {confirmOtp, requestOtp} from '../../features/auth/thunks';
+import {completeOnboarding, confirmOtp, requestOtp} from '../../features/auth/thunks';
+import {loadHome} from '../../features/home/thunks';
+import {syncFromServer} from '../../features/sync/thunks';
+import {env} from '../../services/env';
 import {noticeActions} from '../../features/notifications/slice';
 import {notify} from '../../features/notifications/thunks';
-import {useAppDispatch, useAppSelector} from '../../hooks';
+import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, radius, size, space} from '../../theme';
 import {isMobile, messages} from '../../utils/validators';
@@ -59,7 +62,12 @@ export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
     const res = await dispatch(confirmOtp({phone, code: v}));
     if (confirmOtp.rejected.match(res)) {setError(res.error.message ?? messages.otp); setCode(''); return;}
     const {user} = res.payload;
-    if (user) {applyUserState(dispatch, user, rewardsPreset);}
+    if (env.useMock) {
+      if (user) {applyUserState(dispatch, user, rewardsPreset);}
+    } else {
+      // Load this user's Coins, orders, wallet and the rest before the first screen is drawn.
+      await Promise.all([dispatch(syncFromServer()), dispatch(loadHome())]);
+    }
     if (user ? user.onboarded : onboarded) {
       const first = (user?.name ?? name).split(' ')[0];
       navigation.reset({index: 0, routes: [{name: 'Tabs'}]});
@@ -143,6 +151,7 @@ export const InterestsScreen = ({navigation}: ScreenProps<'Interests'>) => {
 
 export const WelcomeGiftScreen = ({navigation}: ScreenProps<'WelcomeGift'>) => {
   const dispatch = useAppDispatch();
+  const toast = useToast();
   return (
     <ScreenLayout>
       <View style={styles.centre}>
@@ -153,11 +162,12 @@ export const WelcomeGiftScreen = ({navigation}: ScreenProps<'WelcomeGift'>) => {
       <ListItem icon="money" tone="good" title="Worth ₹10" sub="100 Coins = ₹1" />
       <ListItem icon="clock" tone="amber" title="Valid for 90 days" sub="Oldest Coins are used first" />
       <ListItem icon="star" tone="violet" title="29,000 to Silver" sub="Earn Coins on every spend" />
-      <Button label="START MY FIRST KAMALO" onPress={() => {
-        loadDemoState(dispatch, 'new');
-        dispatch(authActions.finishOnboarding());
+      <Button label="START MY FIRST KAMALO" onPress={async () => {
+        const res = await dispatch(completeOnboarding());
+        if (completeOnboarding.rejected.match(res)) {toast(res.error.message ?? 'Could not finish setting up'); return;}
         navigation.reset({index: 0, routes: [{name: 'Tabs'}]});
-        dispatch(notify({cat: 'coins', title: 'Welcome bonus added', body: '1,000 Coins are in your account.', link: {screen: 'Ledger'}}));
+        // With the server, the welcome notice is already in its inbox.
+        if (env.useMock) {dispatch(notify({cat: 'coins', title: 'Welcome bonus added', body: '1,000 Coins are in your account.', link: {screen: 'Ledger'}}));}
       }} />
       <Gap />
     </ScreenLayout>

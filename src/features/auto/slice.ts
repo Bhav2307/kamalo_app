@@ -1,6 +1,6 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {seedMandates} from '../../data/seed';
-import {Preset} from '../../types/models';
+import {Mandate, Preset} from '../../types/models';
 import {createMandate} from './thunks';
 import {AutoState} from './types';
 
@@ -10,6 +10,8 @@ const slice = createSlice({
   initialState: autoFor('active'),
   reducers: {
     loadPreset: (_s, a: PayloadAction<Preset>) => autoFor(a.payload),
+    applyServer: (s, a: PayloadAction<Mandate[]>) => {s.mandates = a.payload;},
+    upsert: (s, a: PayloadAction<Mandate>) => {const i = s.mandates.findIndex(x => x.id === a.payload.id); if (i >= 0) {s.mandates[i] = a.payload;} else {s.mandates.unshift(a.payload);}},
     toggle: (s, a: PayloadAction<string>) => {const m = s.mandates.find(x => x.id === a.payload); if (m) {m.on = !m.on;}},
     cancel: (s, a: PayloadAction<string>) => {s.mandates = s.mandates.filter(x => x.id !== a.payload);},
   },

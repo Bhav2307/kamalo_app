@@ -1,16 +1,16 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {Avatar, Badge, Button, Text} from '../../components/atoms';
 import {Card, ChipRow, FormField, ListItem, Row, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {LANGUAGES, PRESETS} from '../../data/catalog';
-import {loadDemoState, resetDemoData} from '../../app/demo';
-import {authActions} from '../../features/auth/slice';
+import {getReferral} from '../../features/auth/api';
+import {env} from '../../services/env';
+import {changeLang, logoutUser, saveDetails} from '../../features/auth/thunks';
+import {moveTimeAhead, resetDemo, sendTestNotification, switchDemoState, toggleFailPayments} from '../../features/testing/thunks';
 import {noticeActions} from '../../features/notifications/slice';
-import {notify} from '../../features/notifications/thunks';
 import {selectCoins} from '../../features/rewards/selectors';
-import {rewardsActions} from '../../features/rewards/slice';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {RootParams, ScreenProps} from '../../navigation/types';
 import {mockControls} from '../../services/mockServer';
@@ -59,17 +59,17 @@ export const ProfileScreen = ({navigation}: ScreenProps<'Profile'>) => {
         <ListItem icon="clock" tone="teal" title="API activity" sub="Every call the app makes" onPress={() => navigation.navigate('ApiActivity')} />
         <ChipRow scroll={false} options={Object.values(PRESETS).map(p => p.label)} value={PRESETS[preset].label} onChange={label => {
           const key = (Object.keys(PRESETS) as Preset[]).find(k => PRESETS[k].label === label)!;
-          loadDemoState(dispatch, key);
+          dispatch(switchDemoState(key));
           toast(`${label} view`);
           navigation.popTo('Tabs', {screen: 'Home'});
         }} />
-        <ListItem icon="close" tone="rose" title="Fail all payments" sub="Test failure and refund screens" toggle={auth.failNext} onPress={() => dispatch(authActions.toggleFail())} />
-        <ListItem icon="clock" tone="amber" title="Move time 30 days ahead" onPress={() => {dispatch(rewardsActions.timeTravel(30)); toast('30 days later');}} />
-        <ListItem icon="bell" tone="pink" title="Send a test notification" onPress={() => dispatch(notify({cat: 'offers', title: 'Test notification', body: 'Notifications are working.'}))} />
-        <ListItem icon="trash" tone="rose" title="Reset demo data" onPress={() => {resetDemoData(dispatch); toast('Demo data reset');}} />
+        <ListItem icon="close" tone="rose" title="Fail all payments" sub="Test failure and refund screens" toggle={auth.failNext} onPress={() => dispatch(toggleFailPayments())} />
+        <ListItem icon="clock" tone="amber" title="Move time 30 days ahead" onPress={() => dispatch(moveTimeAhead())} />
+        <ListItem icon="bell" tone="pink" title="Send a test notification" onPress={() => dispatch(sendTestNotification())} />
+        <ListItem icon="trash" tone="rose" title="Reset demo data" onPress={() => dispatch(resetDemo())} />
       </Card>
       <Button variant="ghost" label={t('Log out')} onPress={() => {
-        dispatch(authActions.logout());
+        dispatch(logoutUser());
         dispatch(noticeActions.hideBanner());
         navigation.reset({index: 0, routes: [{name: 'Login'}]});
       }} />
@@ -91,7 +91,7 @@ export const PersonalDetailsScreen = ({navigation}: ScreenProps<'PersonalDetails
       <FormField label="Email" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
       <FormField label="Mobile" editable={false} value={`+91 ${auth.phone}`} />
       {auth.panMasked ? <FormField label="PAN" editable={false} value={auth.panMasked} /> : null}
-      <Button label="Save" onPress={() => {dispatch(authActions.saveDetails({name, email})); toast('Details saved'); navigation.goBack();}} />
+      <Button label="Save" onPress={() => {dispatch(saveDetails({name, email})); toast('Details saved'); navigation.goBack();}} />
     </ScreenLayout>
   );
 };
@@ -106,7 +106,7 @@ export const LanguageScreen = ({navigation}: ScreenProps<'Language'>) => {
       <Text color="muted">Choose the language for KAMALO.</Text>
       <Card>{LANGUAGES.map(([code, name, sub]) => (
         <ListItem key={code} icon={lang === code ? 'check' : 'globe'} tone={lang === code ? 'good' : 'muted'} title={name} sub={sub}
-          onPress={code === 'en' || code === 'hi' ? () => {dispatch(authActions.setLang(code as Lang)); toast(code === 'hi' ? 'भाषा बदलकर हिन्दी कर दी गई' : 'Language set to English'); navigation.goBack();} : undefined} />
+          onPress={code === 'en' || code === 'hi' ? () => {dispatch(changeLang(code as Lang)); toast(code === 'hi' ? 'भाषा बदलकर हिन्दी कर दी गई' : 'Language set to English'); navigation.goBack();} : undefined} />
       ))}</Card>
     </ScreenLayout>
   );
@@ -139,11 +139,16 @@ export const ApiActivityScreen = ({navigation}: ScreenProps<'ApiActivity'>) => {
 export const ReferSheet = ({navigation}: ScreenProps<'ReferSheet'>) => {
   const toast = useToast();
   const code = useAppSelector(s => s.auth.referralCode);
-  const link = `kamalo.app/j/${code}`;
+  const [server, setServer] = useState<{url: string; joined: number} | null>(null);
+  useEffect(() => {
+    if (env.useMock) {return;}
+    getReferral().then(r => setServer({url: r.links[0]?.url ?? '', joined: r.joined})).catch(() => {});
+  }, []);
+  const link = server?.url || `kamalo.app/j/${code}`;
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       <Text variant="h3">Refer & Earn</Text>
-      <Card><Text variant="title">{code ? link : 'Your link is not ready yet'}</Text></Card>
+      <Card><Text variant="title">{code ? link : 'Your link is not ready yet'}</Text>{server ? <Text color="muted">{server.joined} joined with your link</Text> : null}</Card>
       <Button label="Copy" disabled={!code} onPress={() => {copy(link); toast('Link copied');}} />
       <ListItem icon="send" title="1. Share your link" /><ListItem icon="user" title="2. Your friend joins" /><ListItem icon="star" title="3. You both earn Coins" />
     </SheetLayout>

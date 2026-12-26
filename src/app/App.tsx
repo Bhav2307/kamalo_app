@@ -6,7 +6,8 @@ import {Provider} from 'react-redux';
 import {Overlays} from '../components/organisms/Overlays';
 import {selectBanner, selectToast} from '../features/notifications/selectors';
 import {noticeActions} from '../features/notifications/slice';
-import {notify} from '../features/notifications/thunks';
+import {notify, readNotice} from '../features/notifications/thunks';
+import {syncFromServer} from '../features/sync/thunks';
 import {rewardsActions} from '../features/rewards/slice';
 import {loadHome} from '../features/home/thunks';
 import {useAppDispatch, useAppSelector} from '../hooks';
@@ -38,7 +39,7 @@ const Banners = () => {
   const hideToast = React.useCallback(() => {dispatch(noticeActions.toast(null));}, [dispatch]);
   return (
     <Overlays banner={banner} toast={toast} top={insets.top} onHideBanner={hideBanner} onHideToast={hideToast}
-      onBanner={n => {dispatch(noticeActions.markRead(n.id)); hideBanner(); if (n.link) {openLink(n.link);}}} />
+      onBanner={n => {dispatch(readNotice(n.id)); hideBanner(); if (n.link) {openLink(n.link);}}} />
   );
 };
 
@@ -61,6 +62,7 @@ const Boot = () => {
       expiry = setInterval(() => dispatch(rewardsActions.expireJob()), 60000);
       dispatch(loadHome());
       const loggedIn = store.getState().auth.loggedIn;
+      if (loggedIn) {dispatch(syncFromServer());}
       setInitial(loggedIn ? 'Tabs' : 'Login');
       // Unlike the original, this does not add a new inbox item on every start.
       if (loggedIn && !store.getState().notifications.items.some(n => n.title === 'Grocery Booster is live')) {

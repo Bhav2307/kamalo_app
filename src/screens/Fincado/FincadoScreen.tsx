@@ -3,6 +3,7 @@ import {useNavigation} from '@react-navigation/native';
 import {Button, ProgressBar, Text} from '../../components/atoms';
 import {Card, ListItem, Row, Section, Stat, StatRow} from '../../components/molecules';
 import {selectCoins, selectExpiry, selectTotals} from '../../features/rewards/selectors';
+import {env} from '../../services/env';
 import {rewardsActions} from '../../features/rewards/slice';
 import {noticeActions} from '../../features/notifications/slice';
 import {useAppDispatch, useAppSelector} from '../../hooks';
@@ -17,6 +18,7 @@ export const FincadoScreen = () => {
   const nav = useNavigation();
   const dispatch = useAppDispatch();
   const rewards = useAppSelector(s => s.rewards);
+  const referralCode = useAppSelector(s => s.auth.referralCode);
   const coins = useAppSelector(selectCoins);
   const expiry = useAppSelector(selectExpiry);
   const totals = useAppSelector(selectTotals);
@@ -62,7 +64,7 @@ export const FincadoScreen = () => {
       <Section title="Today's Drive">
         <Card>
           <Text color="muted">{rewards.drive.filter(Boolean).length}/4 · finish all for 2,000 Coins</Text>
-          {DRIVE.map((d, i) => <ListItem key={d} icon={rewards.drive[i] ? 'check' : 'target'} tone={rewards.drive[i] ? 'good' : 'muted'} title={d} onPress={() => dispatch(rewardsActions.tickDrive(i))} />)}
+          {DRIVE.map((d, i) => <ListItem key={d} icon={rewards.drive[i] ? 'check' : 'target'} tone={rewards.drive[i] ? 'good' : 'muted'} title={d} onPress={() => {if (env.useMock) {dispatch(rewardsActions.tickDrive(i));}}} />)}
         </Card>
       </Section>
       <Card><Text variant="title">Your weekly streak</Text><Text variant="h2" color="amber">{rewards.streak} weeks</Text></Card>
@@ -70,7 +72,7 @@ export const FincadoScreen = () => {
       <Card>
         <Text variant="title">My Community</Text><Row label="Active members" value="87" /><Row label="Community Coins" value="15,000" />
         <Button variant="ghost" label="SHARE WITH COMMUNITY" onPress={refer} />
-        <Button variant="link" label="Copy link" onPress={() => {copy('kamalo.app/j/VIVEK24'); dispatch(noticeActions.toast('Link copied'));}} />
+        <Button variant="link" label="Copy link" onPress={() => {copy(`kamalo.app/j/${referralCode}`); dispatch(noticeActions.toast('Link copied'));}} />
       </Card>
       <Card>
         <ListItem icon="clock" tone="teal" title="Coin ledger" onPress={() => nav.navigate('Ledger')} />

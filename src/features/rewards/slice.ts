@@ -17,6 +17,8 @@ const slice = createSlice({
   name: 'rewards',
   initialState: rewardsFor('active'),
   reducers: {
+    /** Replaces the local Coin data with what the server holds. Fields the server did not send stay as they are. */
+    applyServer: (s, a: PayloadAction<Partial<Pick<RewardsState, 'ledger' | 'goldEarn' | 'community' | 'streak' | 'mission' | 'drive'>>>) => {Object.assign(s, a.payload);},
     setRecent: (s, a: PayloadAction<string[]>) => {s.recent = a.payload.slice(0, 6);},
     loadPreset: (_s, a: PayloadAction<Preset>) => rewardsFor(a.payload),
     earn: (s, a: PayloadAction<{coins: number; desc: string}>) => {
