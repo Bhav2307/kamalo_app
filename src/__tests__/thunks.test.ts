@@ -22,6 +22,23 @@ beforeEach(() => {
   setFetch(jest.fn(mockFetch));
 });
 
+describe('login user', () => {
+  it('stores the user the server returns when the OTP is verified', async () => {
+    setFetch(async () => ({ok: true, status: 200, json: async () => ({code: 200, status: 'T', data: {
+      access_token: 'a', refresh_token: 'r', is_new: false,
+      user: {id: 'u1', phone: '9100000009', name: 'Arjun Reddy', email: 'arjun.reddy@example.com', onboarded: true, lang: 'en', interests: ['Fuel'],
+        prefs: {offers: true, coins: false, payments: true, auto: true}, kyc: 'full', pan_masked: 'AB•••••08F', referral_code: 'VAGDMTT', recent_brands: ['ele'], demo_state: 'silver', fail_payments: false, test_mode: true},
+    }})}));
+    const store = makeStore();
+    await store.dispatch(confirmOtp({phone: '9100000009', code: '123456'}));
+    expect(store.getState().auth).toMatchObject({
+      loggedIn: true, token: 'a', userId: 'u1', name: 'Arjun Reddy', email: 'arjun.reddy@example.com', onboarded: true, kyc: 'full',
+      panMasked: 'AB•••••08F', referralCode: 'VAGDMTT', interests: ['Fuel'], testMode: true,
+    });
+    expect(store.getState().auth.prefs.coins).toBe(false);
+  });
+});
+
 describe('thunks with a mocked fetch', () => {
   it('logs in and keeps the token; refuses 000000', async () => {
     const store = makeStore();

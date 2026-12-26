@@ -17,6 +17,7 @@ const slice = createSlice({
   name: 'rewards',
   initialState: rewardsFor('active'),
   reducers: {
+    setRecent: (s, a: PayloadAction<string[]>) => {s.recent = a.payload.slice(0, 6);},
     loadPreset: (_s, a: PayloadAction<Preset>) => rewardsFor(a.payload),
     earn: (s, a: PayloadAction<{coins: number; desc: string}>) => {
       if (a.payload.coins > 0) {s.ledger = addLot(s.ledger, a.payload.coins, a.payload.desc);}

@@ -4,7 +4,7 @@ import {Button, Coin, Chip, Gap, Icon, IconBox, Input, ProgressBar, Text} from '
 import {FormField, ListItem, OtpBoxes} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {INTERESTS} from '../../data/catalog';
-import {loadDemoState} from '../../app/demo';
+import {applyUserState, loadDemoState} from '../../app/demo';
 import {authActions} from '../../features/auth/slice';
 import {confirmOtp, requestOtp} from '../../features/auth/thunks';
 import {noticeActions} from '../../features/notifications/slice';
@@ -43,6 +43,7 @@ export const LoginScreen = ({navigation}: ScreenProps<'Login'>) => {
 export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
   const dispatch = useAppDispatch();
   const {phone, onboarded, name, status} = useAppSelector(s => s.auth);
+  const rewardsPreset = useAppSelector(s => s.rewards.preset);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [left, setLeft] = useState(30);
@@ -57,9 +58,12 @@ export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
     if (v.length !== 6 || status === 'loading') {return;}
     const res = await dispatch(confirmOtp({phone, code: v}));
     if (confirmOtp.rejected.match(res)) {setError(res.error.message ?? messages.otp); setCode(''); return;}
-    if (onboarded) {
+    const {user} = res.payload;
+    if (user) {applyUserState(dispatch, user, rewardsPreset);}
+    if (user ? user.onboarded : onboarded) {
+      const first = (user?.name ?? name).split(' ')[0];
       navigation.reset({index: 0, routes: [{name: 'Tabs'}]});
-      dispatch(notify({cat: 'coins', title: `Welcome back${name ? `, ${name.split(' ')[0]}` : ''}`, body: 'Your Coins and offers are ready.'}));
+      dispatch(notify({cat: 'coins', title: `Welcome back${first ? `, ${first}` : ''}`, body: 'Your Coins and offers are ready.'}));
     } else {
       navigation.reset({index: 0, routes: [{name: 'Intro'}]});
     }

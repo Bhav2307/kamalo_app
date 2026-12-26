@@ -1,14 +1,26 @@
 import {api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
+import type {AuthUser, LoginResult} from './types';
 
 /** Values the Aadhaar and selfie steps pass to each other. They are short-lived and need not survive a restart. */
 const kycSession: {txnId: string | null; livenessToken: string | null} = {txnId: null, livenessToken: null};
 
 export const sendOtp = (phone: string) => api.post<{request_id: string; expires_in: number}>(endpoints.otpSend, {phone});
-interface VerifyResult {access_token?: string; refresh_token?: string; token?: string}
-export const verifyOtp = async (phone: string, code: string, requestId: string | null) => {
+interface ApiUser {
+  id?: string; phone?: string; name?: string; email?: string; onboarded?: boolean; lang?: string; interests?: string[];
+  prefs?: Partial<AuthUser['prefs']>; kyc?: string; pan_masked?: string; referral_code?: string; recent_brands?: string[];
+  demo_state?: string; fail_payments?: boolean; test_mode?: boolean;
+}
+interface VerifyResult {access_token?: string; refresh_token?: string; token?: string; is_new?: boolean; user?: ApiUser}
+const toUser = (u: ApiUser): AuthUser => ({
+  id: u.id ?? '', phone: u.phone ?? '', name: u.name ?? '', email: u.email ?? '', onboarded: !!u.onboarded, lang: u.lang === 'hi' ? 'hi' : 'en',
+  interests: u.interests ?? [], prefs: {offers: true, coins: true, payments: true, auto: true, ...u.prefs},
+  kyc: u.kyc === 'full' || u.kyc === 'min' ? u.kyc : 'none', panMasked: u.pan_masked ?? '', referralCode: u.referral_code ?? '',
+  recentBrands: u.recent_brands ?? [], demoState: u.demo_state ?? null, failPayments: !!u.fail_payments, testMode: !!u.test_mode,
+});
+export const verifyOtp = async (phone: string, code: string, requestId: string | null): Promise<LoginResult> => {
   const res = await api.post<VerifyResult>(endpoints.otpVerify, {phone, otp: code, request_id: requestId});
-  return {token: res.access_token ?? res.token ?? '', refreshToken: res.refresh_token ?? null};
+  return {token: res.access_token ?? res.token ?? '', refreshToken: res.refresh_token ?? null, isNew: !!res.is_new, user: res.user ? toUser(res.user) : null};
 };
 export const verifyPan = (pan: string, dob: string) => api.post(endpoints.panVerify, {pan, dob});
 /** Needs the full 12 digits. The server keeps only the last 4. */

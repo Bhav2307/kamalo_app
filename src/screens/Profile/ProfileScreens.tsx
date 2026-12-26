@@ -90,6 +90,7 @@ export const PersonalDetailsScreen = ({navigation}: ScreenProps<'PersonalDetails
       <FormField label="Full name" value={name} onChangeText={setName} />
       <FormField label="Email" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
       <FormField label="Mobile" editable={false} value={`+91 ${auth.phone}`} />
+      {auth.panMasked ? <FormField label="PAN" editable={false} value={auth.panMasked} /> : null}
       <Button label="Save" onPress={() => {dispatch(authActions.saveDetails({name, email})); toast('Details saved'); navigation.goBack();}} />
     </ScreenLayout>
   );
@@ -137,11 +138,13 @@ export const ApiActivityScreen = ({navigation}: ScreenProps<'ApiActivity'>) => {
 
 export const ReferSheet = ({navigation}: ScreenProps<'ReferSheet'>) => {
   const toast = useToast();
+  const code = useAppSelector(s => s.auth.referralCode);
+  const link = `kamalo.app/j/${code}`;
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       <Text variant="h3">Refer & Earn</Text>
-      <Card><Text variant="title">kamalo.app/j/VIVEK24</Text></Card>
-      <Button label="Copy" onPress={() => {copy('kamalo.app/j/VIVEK24'); toast('Link copied');}} />
+      <Card><Text variant="title">{code ? link : 'Your link is not ready yet'}</Text></Card>
+      <Button label="Copy" disabled={!code} onPress={() => {copy(link); toast('Link copied');}} />
       <ListItem icon="send" title="1. Share your link" /><ListItem icon="user" title="2. Your friend joins" /><ListItem icon="star" title="3. You both earn Coins" />
     </SheetLayout>
   );
