@@ -13,7 +13,8 @@ import {supportActions} from '../support/slice';
 import {walletActions} from '../wallet/slice';
 import * as server from './api';
 import {applyPayMethods} from '../home/catalog';
-import {toBusiness, toCommunity, toCard, toLedger, toLoan, toMandate, toNotice, toTicket, toTransaction, toUser, toWalletTxn} from './mappers';
+import {balance as coinBalance, expiryInfo, SILVER} from '../../utils/rules';
+import {toBreakdown, toJourney, toSegment, toBusiness, toCommunity, toCard, toLedger, toLoan, toMandate, toNotice, toTicket, toTransaction, toUser, toWalletTxn} from './mappers';
 
 const done = (r: PromiseSettledResult<unknown>): boolean => r.status === 'fulfilled';
 const flags = (items?: {done: boolean}[]) => (items && items.length === 4 ? items.map(i => i.done) : undefined);
@@ -25,11 +26,13 @@ const flags = (items?: {done: boolean}[]) => (items && items.length === 4 ? item
  */
 export const syncFromServer = createAsyncThunk<number, void, {state: RootState}>('sync/all', async (_, {dispatch, getState}) => {
   if (env.useMock || !getState().auth.token) {return 0;}
-  const [profile, balance, lots, ledger, missions, orders, wallet, passbook, mandates, card, loans, shop, notices, tickets, community, methods] = await Promise.allSettled([
+  const [profile, balance, lots, ledger, missions, orders, wallet, passbook, mandates, card, loans, shop, notices, tickets, community, methods, breakdown, journey] = await Promise.allSettled([
     server.getProfile(), server.getBalance(), server.getLots(), server.getLedger(), server.getMissions(), server.getOrders(), server.getWallet(),
     server.getPassbook(), server.getMandates(), server.getCard(), server.getLoans(), server.getShop(), server.getNotifications(), server.getTickets(),
-    server.getCommunity(), server.getPayMethods(),
+    server.getCommunity(), server.getPayMethods(), server.getBreakdown(), server.getJourney(),
   ]);
+  // The user may have logged out while the calls were running. Their data must not come back.
+  if (!getState().auth.token) {return 0;}
   if (profile.status === 'fulfilled') {
     dispatch(authActions.applyUser(toUser(profile.value.user)));
   }
@@ -45,6 +48,8 @@ export const syncFromServer = createAsyncThunk<number, void, {state: RootState}>
     }
     dispatch(rewardsActions.applyServer(patch));
   }
+  if (breakdown.status === 'fulfilled') {dispatch(rewardsActions.applyServer({breakdown: toBreakdown(breakdown.value)}));}
+  if (journey.status === 'fulfilled') {dispatch(rewardsActions.applyServer({journey: toJourney(journey.value)}));}
   if (orders.status === 'fulfilled') {dispatch(ordersActions.applyServer(orders.value.map(toTransaction)));}
   if (wallet.status === 'fulfilled') {
     dispatch(walletActions.applyServer({bal: wallet.value.balance, txns: passbook.status === 'fulfilled' ? passbook.value.map(toWalletTxn) : getState().wallet.txns, people: wallet.value.people ?? []}));
@@ -57,5 +62,15 @@ export const syncFromServer = createAsyncThunk<number, void, {state: RootState}>
   if (tickets.status === 'fulfilled') {dispatch(supportActions.applyServer(tickets.value.map(toTicket)));}
   if (community.status === 'fulfilled') {dispatch(autoActions.applyCommunity(toCommunity(community.value)));}
   if (methods.status === 'fulfilled') {applyPayMethods(methods.value.items);}
+  if (profile.status === 'fulfilled') {
+    const {rewards, orders: mine} = getState();
+    const sent = profile.value.user;
+    dispatch(rewardsActions.setRecent(sent.recent_brands ?? []));
+    dispatch(rewardsActions.applyServer({preset: toSegment(sent.segment, {
+      coins: coinBalance(rewards.ledger), silver: SILVER, soonCoins: expiryInfo(rewards.ledger).soonCoins, paid: mine.items.some(o => o.status === 'success'),
+    })}));
+  }
+  // Without these the screens would show zeros as if they were the user's real numbers.
+  if (![profile, lots, ledger, orders, wallet].every(done)) {dispatch(noticeActions.toast('Some of your data could not be loaded. Pull down to try again.'));}
   return [profile, balance, lots, ledger, orders, wallet, mandates, card, loans, shop, notices, tickets].filter(done).length;
 });

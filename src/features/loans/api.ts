@@ -2,7 +2,7 @@ import {api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
 import {uid} from '../../utils/format';
 
-export interface LoanOffers {max_amount: number; min_amount: number; initial_amount: number; tenures: number[]; initial_tenure: number}
+export interface LoanOffers {max_amount: number; min_amount: number; initial_amount: number; tenures: number[]; initial_tenure: number; lenders?: {id: string; name: string; rate: number; fee: number}[]}
 export interface LoanKfs {lender: string; amount: number; rate: number; tenure: number; emi: number; fee: number; interest: number; total: number}
 export interface ApplyBody {type: string; income: number; lender: string; amount: number; tenure: number; employment: string; otp: string}
 

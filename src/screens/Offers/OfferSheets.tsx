@@ -1,17 +1,18 @@
 import React, {useState} from 'react';
 import {BrandTile, Button, Coin, Gradient, ProgressBar, Text} from '../../components/atoms';
-import {FormField, ListItem, Row} from '../../components/molecules';
+import {EmptyState, FormField, ListItem, Row} from '../../components/molecules';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {BOOSTERS, BRANDS, MERCHANTS, OFFERS, PRODUCTS} from '../../data/catalog';
+import {APP_SETTINGS, BOOSTERS, BRANDS, MERCHANTS, OFFERS, PRODUCTS, VOUCHER_BRANDS} from '../../data/catalog';
 import {selectCoins, selectExpiry} from '../../features/rewards/selectors';
 import {useAppSelector} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {size} from '../../theme';
-import {coinValue, fmt, inr} from '../../utils/format';
+import {demoValue} from '../../utils/demo';
+import {coinValue, fmt, fmtDate, inr} from '../../utils/format';
 import {RULES, SILVER, silverPct} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 
-/** The app names a booster by its offer (blk). The server names it by its theme (grocery). */
+/** Only for the demo's own boosters. The server's boosters carry their id (sid). */
 const BOOSTER_IDS: Record<string, string> = {blk: 'grocery', htl: 'travel', hp: 'fuel'};
 
 const Journey = ({coins, add}: {coins: number; add: number}) => (
@@ -25,16 +26,20 @@ const Journey = ({coins, add}: {coins: number; add: number}) => (
   </>
 );
 
+const Gone = ({onClose}: {onClose: () => void}) => <SheetLayout onClose={onClose}><EmptyState text="This is not available any more." action="Close" onAction={onClose} /></SheetLayout>;
+
 export const OfferSheet = ({navigation, route}: ScreenProps<'OfferSheet'>) => {
   const coins = useAppSelector(selectCoins);
   const {id, booster, first} = route.params;
-  const base = OFFERS.find(o => o.id === id)!;
+  const base = OFFERS.find(o => o.id === id);
   const boost = booster ? BOOSTERS.find(b => b.id === id) : undefined;
-  const spend = boost?.spend ?? base.spend;
-  const save = first ? 10 : boost?.save ?? base.save;
-  const earn = first ? 1000 : boost?.coins ?? base.coins;
+  if (!base) {return <Gone onClose={() => navigation.goBack()} />;}
+  const welcome = APP_SETTINGS.welcomeOffer;
+  const spend = first ? welcome.denomination : boost?.spend ?? base.spend;
+  const save = first ? welcome.save : boost?.save ?? base.save;
+  const earn = first ? welcome.coins : boost?.coins ?? base.coins;
   const title = `${boost?.title ?? BRANDS[id].n} ${inr(spend)}`;
-  const bill = id === 'ele' || id === 'jio';
+  const bill = BRANDS[id].c === 'Bills';
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       {base.gc ? <Gradient name="night" decorated><Text variant="h2" color="white">  {BRANDS[id].n}</Text><Text color="white">  GIFT CARD</Text></Gradient> : null}
@@ -42,11 +47,11 @@ export const OfferSheet = ({navigation, route}: ScreenProps<'OfferSheet'>) => {
       <Row label="Partner value" value={inr(spend)} /><Row label="Your saving" value={inr(save)} tone="good" />
       <Row label="You pay" value={inr(spend - save)} /><Row label="Coins you can earn" value={fmt(earn)} tone="copperHi" />
       <Journey coins={coins} add={earn} />
-      <Text variant="small" color="muted">{base.gc ? 'Gift card code arrives instantly in My Orders. ' : ''}Coins credit once the partner confirms your payment. Valid till today, 11:59 PM.</Text>
+      <Text variant="small" color="muted">{base.gc ? 'Gift card code arrives instantly in My Orders. ' : ''}Coins credit once the partner confirms your payment.{base.validTill ? ` Valid till ${fmtDate(Date.parse(base.validTill))}.` : ''}</Text>
       <Button label={`BUY NOW · ${inr(spend - save)}`} onPress={() => {
         if (bill) {navigation.replace('Bills'); return;}
         navigation.replace('Payment', {request: {kind: base.gc ? 'giftcard' : 'offer', title: base.gc ? `${BRANDS[id].n} Gift Card ${inr(spend)}` : title, brand: id, amount: spend - save, coins: earn,
-          server: first ? {purpose: 'first_transaction'} : booster ? {purpose: 'booster', booster: BOOSTER_IDS[id] ?? id} : {purpose: 'offer', offer: id}}});
+          server: first ? {purpose: 'first_transaction'} : booster ? {purpose: 'booster', booster: boost?.sid ?? BOOSTER_IDS[id] ?? id} : {purpose: 'offer', offer: id}}});
       }} />
     </SheetLayout>
   );
@@ -54,7 +59,8 @@ export const OfferSheet = ({navigation, route}: ScreenProps<'OfferSheet'>) => {
 
 export const ProductSheet = ({navigation, route}: ScreenProps<'ProductSheet'>) => {
   const coins = useAppSelector(selectCoins);
-  const p = PRODUCTS.find(x => x.n === route.params.name)!;
+  const p = PRODUCTS.find(x => x.n === route.params.name);
+  if (!p) {return <Gone onClose={() => navigation.goBack()} />;}
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       <Text variant="h3">{p.n}</Text>
@@ -67,14 +73,15 @@ export const ProductSheet = ({navigation, route}: ScreenProps<'ProductSheet'>) =
 };
 
 export const MerchantSheet = ({navigation, route}: ScreenProps<'MerchantSheet'>) => {
-  const m = MERCHANTS.find(x => x.n === route.params.name)!;
-  const [amount, setAmount] = useState('1000');
+  const m = MERCHANTS.find(x => x.n === route.params.name);
+  const [amount, setAmount] = useState(demoValue('1000'));
   const [error, setError] = useState<string | null>(null);
+  if (!m) {return <Gone onClose={() => navigation.goBack()} />;}
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       <Text variant="h3">{m.n}</Text>
       <Text color="muted">{m.c} · {m.d}</Text>
-      <Row label={`Saving on ${inr(m.minSpend ?? 1000)}+`} value={inr(m.save)} tone="good" /><Row label="Coins you earn" value={fmt(m.coins)} tone="copperHi" />
+      <Row label={m.minSpend ? `Saving on ${inr(m.minSpend)}+` : 'You save'} value={inr(m.save)} tone="good" /><Row label="Coins you earn" value={fmt(m.coins)} tone="copperHi" />
       <FormField label="Amount to pay" keyboardType="number-pad" value={amount} error={error} onChangeText={v => {setAmount(v.replace(/\D/g, '')); setError(null);}} />
       <Button label="PAY AT STORE" onPress={() => {
         if (!(Number(amount) >= 1)) {setError(messages.amount); return;}
@@ -90,8 +97,8 @@ export const RedeemSheet = ({navigation}: ScreenProps<'RedeemSheet'>) => {
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       <ListItem left={<Coin s={size.coinLg} />} title={`${fmt(coins)} Coins`} sub={`${inr(coinValue(coins))} value · ${RULES.coinsPerRupee} Coins = ₹1`} />
-      <Text color="amber">{fmt(expiry.next.coins)} Coins expire in {expiry.next.days} days. Oldest Coins are used first.</Text>
-      <ListItem icon="gift" tone="pink" title="Gift vouchers" sub="Amazon, Flipkart, Swiggy and more" onPress={() => navigation.replace('Vouchers')} />
+      {expiry.next.coins ? <Text color="amber">{fmt(expiry.next.coins)} Coins expire in {expiry.next.days} days. Oldest Coins are used first.</Text> : null}
+      <ListItem icon="gift" tone="pink" title="Gift vouchers" sub={VOUCHER_BRANDS.slice(0, 3).map(b => BRANDS[b].n).join(', ')} onPress={() => navigation.replace('Vouchers')} />
       <ListItem icon="shop" tone="teal" title="Use at checkout" sub={`Pay up to ${RULES.coinCapPct}% of any order with Coins`} onPress={() => navigation.popTo('Tabs', {screen: 'Shop'})} />
       <ListItem icon="receipt" tone="amber" title="Coin ledger" sub="See every Coin earned, used and expiring" onPress={() => navigation.replace('Ledger')} />
       <ListItem icon="target" tone="violet" title="Save for Silver and Gold" sub="Keep building toward your KAMALO Coin" onPress={() => navigation.popTo('Tabs', {screen: 'Fincado'})} />

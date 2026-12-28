@@ -11,7 +11,8 @@ import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, size, space} from '../../theme';
 import {inr} from '../../utils/format';
-import {isAadhaar, isPan, messages} from '../../utils/validators';
+import {demoValue} from '../../utils/demo';
+import {isAadhaar, isDob, isPan, messages} from '../../utils/validators';
 
 type Step = 'intro' | 'pan' | 'min' | 'aadhaar' | 'otp' | 'selfie' | 'done';
 
@@ -21,7 +22,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   const {kyc, status} = useAppSelector(s => s.auth);
   const [step, setStep] = useState<Step>(kyc === 'full' ? 'done' : kyc === 'min' ? 'min' : 'intro');
   const [pan, setPan] = useState('');
-  const [dob, setDob] = useState('1990-01-15');
+  const [dob, setDob] = useState(demoValue('1990-01-15'));
   const [aadhaar, setAadhaar] = useState('');
   const [consent, setConsent] = useState(false);
   const [code, setCode] = useState('');
@@ -31,6 +32,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
 
   const verifyPan = async () => {
     if (!isPan(pan)) {setError(messages.pan); return;}
+    if (!isDob(dob)) {setError(messages.dob); return;}
     const res = await dispatch(submitPan({pan, dob}));
     if (submitPan.fulfilled.match(res)) {
       setStep('min'); setError(null);

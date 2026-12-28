@@ -4,6 +4,7 @@ import {Button, Icon, ProgressBar, Text} from '../../components/atoms';
 import {ChipRow, ListItem, OtpBoxes, PinPad, Row} from '../../components/molecules';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {BANKS, PAY_METHODS, PayMethodId} from '../../data/catalog';
+import {selectTestTools} from '../../features/auth/selectors';
 import {pay} from '../../features/orders/thunks';
 import {PayResult} from '../../features/orders/types';
 import {selectCoins} from '../../features/rewards/selectors';
@@ -12,11 +13,11 @@ import type {ScreenProps} from '../../navigation/types';
 import {colors, size, space} from '../../theme';
 import {PayMethod} from '../../types/models';
 import {fmt, inr} from '../../utils/format';
-import {coinDiscount, silverPct} from '../../utils/rules';
+import {coinDiscount, RULES, silverPct} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 
 /** The app keeps the payment method as its display name. The server knows it by id. */
-const METHOD_VALUE: Record<PayMethodId, PayMethod> = {upi: 'UPI', wallet: 'KAMALO Wallet', card: 'Visa •• 4417', netbanking: 'Netbanking'};
+const METHOD_VALUE: Record<PayMethodId, PayMethod> = {upi: 'UPI', wallet: 'KAMALO Wallet', card: 'Card', netbanking: 'Netbanking'};
 const METHOD_ICON: Record<PayMethodId, 'bolt' | 'wallet' | 'globe' | 'card'> = {upi: 'bolt', wallet: 'wallet', netbanking: 'globe', card: 'card'};
 
 type Step = 'choose' | 'pin' | 'otp' | 'bank' | 'processing' | 'result';
@@ -39,6 +40,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   const [result, setResult] = useState<PayResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const testTools = useAppSelector(selectTestTools);
   const topUp = request.kind === 'walletAdd';
   const discount = useCoins && !request.noCoins ? coinDiscount(request.amount, coins) : 0;
   const due = request.amount - discount;
@@ -53,7 +55,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   const start = () => {
     if (method === 'KAMALO Wallet' && wallet < due) {toast(messages.walletLow); return;}
     setCode('');
-    setStep(method === 'Visa •• 4417' ? 'otp' : method === 'Netbanking' ? 'bank' : 'pin');
+    setStep(method === 'Card' ? 'otp' : method === 'Netbanking' ? 'bank' : 'pin');
   };
   // Closing is blocked while a payment is running.
   const close = () => {if (step !== 'processing') {navigation.goBack();}};
@@ -66,7 +68,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
           <Text variant="big">{inr(due)}</Text>
           {request.coins ? <Text color="copperHi">You will earn {fmt(request.coins)} Coins</Text> : null}
           {!request.noCoins && !topUp && coinDiscount(request.amount, coins) > 0 ? (
-            <ListItem icon="star" tone="amber" title="Use Coins" sub={`${inr(coinDiscount(request.amount, coins))} off · ${fmt(coinDiscount(request.amount, coins) * 100)} Coins`}
+            <ListItem icon="star" tone="amber" title="Use Coins" sub={`${inr(coinDiscount(request.amount, coins))} off · ${fmt(coinDiscount(request.amount, coins) * RULES.coinsPerRupee)} Coins`}
               toggle={useCoins} onPress={() => setUseCoins(!useCoins)} />
           ) : null}
           <Text variant="small" color="muted">Pay with</Text>
@@ -78,10 +80,9 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
             return <ListItem key={m.id} icon={METHOD_ICON[m.id]} title={m.label} sub={sub}
               right={method === value ? <Icon name="check" color="good" /> : <View />} onPress={off ? undefined : () => setMethod(value)} />;
           })}
-          <Text variant="small" color="muted">Test outcome</Text>
-          <ChipRow options={['Success', 'Failure']} value={outcome} onChange={setOutcome} />
+          {testTools ? <><Text variant="small" color="muted">Test outcome</Text><ChipRow options={['Success', 'Failure']} value={outcome} onChange={setOutcome} /></> : null}
           <Button label={`PAY ${inr(due)}`} onPress={start} />
-          <Text variant="small" color="faint" center>Test mode · no real money moves</Text>
+          {testTools ? <Text variant="small" color="faint" center>Test mode · no real money moves</Text> : null}
         </>
       ) : step === 'pin' ? (
         <>

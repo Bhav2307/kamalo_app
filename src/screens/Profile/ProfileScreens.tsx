@@ -7,6 +7,7 @@ import {SheetLayout} from '../../components/templates/SheetLayout';
 import {APP_SETTINGS, LANGUAGES, PRESETS} from '../../data/catalog';
 import {getReferral} from '../../features/auth/api';
 import {env} from '../../services/env';
+import {selectTestTools} from '../../features/auth/selectors';
 import {changeLang, logoutUser, saveDetails} from '../../features/auth/thunks';
 import {moveTimeAhead, resetDemo, sendTestNotification, switchDemoState, toggleFailPayments} from '../../features/testing/thunks';
 import {noticeActions} from '../../features/notifications/slice';
@@ -31,6 +32,7 @@ export const ProfileScreen = ({navigation}: ScreenProps<'Profile'>) => {
   const preset = useAppSelector(s => s.rewards.preset);
   const orders = useAppSelector(s => s.orders.items.length);
   const coins = useAppSelector(selectCoins);
+  const testTools = useAppSelector(selectTestTools);
   const groups: [string, [Link & keyof RootParams, string, string][]][] = [
     ['Account', [['PersonalDetails', 'Personal details', 'Name, email'], ['Kyc', 'KYC', auth.kyc === 'none' ? 'Not started' : auth.kyc === 'min' ? 'Minimum done' : 'Full'], ['Language', 'Language', auth.lang === 'hi' ? 'हिन्दी' : 'English'], ['NotificationSettings', 'Notifications', 'Choose what we send you']]],
     ['Activity', [['Orders', 'My Orders', 'Gift cards, bills, products'], ['Transactions', 'Transactions', 'Every payment and refund'], ['Ledger', 'Coin ledger', 'Earned, used and expiring Coins'], ['Tickets', 'My tickets', 'Your support requests']]],
@@ -54,7 +56,7 @@ export const ProfileScreen = ({navigation}: ScreenProps<'Profile'>) => {
           {items.map(([screen, title, sub]) => <ListItem key={screen} icon="right" title={t(title)} sub={sub} onPress={() => navigation.navigate(screen as never)} />)}
         </View>
       ))}
-      <Card>
+      {testTools ? <Card>
         <Text variant="title">Testing tools</Text>
         <ListItem icon="clock" tone="teal" title="API activity" sub="Every call the app makes" onPress={() => navigation.navigate('ApiActivity')} />
         <ChipRow scroll={false} options={Object.values(PRESETS).map(p => p.label)} value={PRESETS[preset].label} onChange={label => {
@@ -67,7 +69,7 @@ export const ProfileScreen = ({navigation}: ScreenProps<'Profile'>) => {
         <ListItem icon="clock" tone="amber" title="Move time 30 days ahead" onPress={() => dispatch(moveTimeAhead())} />
         <ListItem icon="bell" tone="pink" title="Send a test notification" onPress={() => dispatch(sendTestNotification())} />
         <ListItem icon="trash" tone="rose" title="Reset demo data" onPress={() => dispatch(resetDemo())} />
-      </Card>
+      </Card> : null}
       <Button variant="ghost" label={t('Log out')} onPress={() => {
         dispatch(logoutUser());
         dispatch(noticeActions.hideBanner());
@@ -142,7 +144,7 @@ export const ReferSheet = ({navigation}: ScreenProps<'ReferSheet'>) => {
   const [server, setServer] = useState<{url: string; joined: number} | null>(null);
   useEffect(() => {
     if (env.useMock) {return;}
-    getReferral().then(r => setServer({url: r.links[0]?.url ?? '', joined: r.joined})).catch(() => {});
+    getReferral().then(r => setServer({url: r.links?.[0]?.url ?? '', joined: r.joined})).catch(() => {});
   }, []);
   const link = server?.url || `${APP_SETTINGS.links.referralBase}/${code}`;
   return (

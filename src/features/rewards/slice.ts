@@ -2,7 +2,8 @@ import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {PRESETS} from '../../data/catalog';
 import {seedLedger} from '../../data/seed';
 import {Preset} from '../../types/models';
-import {addLot, burn, DAY, expire} from '../../utils/rules';
+import {env} from '../../services/env';
+import {addLot, burn, DAY, emptyLedger, expire} from '../../utils/rules';
 import {RewardsState} from './types';
 
 export const rewardsFor = (preset: Preset): RewardsState => {
@@ -10,15 +11,25 @@ export const rewardsFor = (preset: Preset): RewardsState => {
   return {
     preset, ledger: seedLedger(preset), goldEarn: p.goldEarn, community: p.community, streak: p.streak, recent: [...p.recent],
     mission: [true, false, false, false], drive: [true, false, false, false], status: 'idle', error: null,
+    breakdown: preset === 'new' ? [] : [{key: 'shopping', label: 'Shopping', percent: 59}, {key: 'bills', label: 'Bills', percent: 35}, {key: 'other', label: 'Other', percent: 6}],
+    journey: {
+      milestones: [{id: 'silver', title: 'Silver', status: preset === 'silver' ? 'done' : 'in_progress'}, {id: 'gold', title: 'Gold', status: preset === 'silver' ? 'in_progress' : 'locked'}],
+      rollover: {title: 'Rollover', text: 'Unused progress rolls over to next month.'}, goldTarget: 100,
+    },
   };
+};
+/** A real user starts with nothing. The numbers come from the server. */
+const nothingYet: RewardsState = {
+  preset: 'new', ledger: emptyLedger(), goldEarn: 0, community: 0, streak: 0, recent: [], mission: [false, false, false, false], drive: [false, false, false, false],
+  breakdown: null, journey: null, status: 'idle', error: null,
 };
 
 const slice = createSlice({
   name: 'rewards',
-  initialState: rewardsFor('active'),
+  initialState: env.useMock ? rewardsFor('active') : nothingYet,
   reducers: {
     /** Replaces the local Coin data with what the server holds. Fields the server did not send stay as they are. */
-    applyServer: (s, a: PayloadAction<Partial<Pick<RewardsState, 'ledger' | 'goldEarn' | 'community' | 'streak' | 'mission' | 'drive'>>>) => {Object.assign(s, a.payload);},
+    applyServer: (s, a: PayloadAction<Partial<Pick<RewardsState, 'ledger' | 'goldEarn' | 'community' | 'streak' | 'mission' | 'drive' | 'preset' | 'breakdown' | 'journey'>>>) => {Object.assign(s, a.payload);},
     setRecent: (s, a: PayloadAction<string[]>) => {s.recent = a.payload.slice(0, 6);},
     loadPreset: (_s, a: PayloadAction<Preset>) => rewardsFor(a.payload),
     earn: (s, a: PayloadAction<{coins: number; desc: string}>) => {

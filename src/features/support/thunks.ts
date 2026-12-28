@@ -31,7 +31,7 @@ export const askAssistant = (q: string) => async (dispatch: AppDispatch, getStat
   dispatch(supportActions.say({me: true, t: q}));
   let reply: string | null = null;
   if (!env.useMock) {
-    try {reply = (await api.post<{reply: string}>(endpoints.chat, {message: q})).reply;} catch {reply = null;}
+    try {reply = (await api.post<{reply: string}>(endpoints.chat, {message: q})).reply;} catch (e) {reply = `I could not answer that: ${(e as Error).message}. Please try again or raise a ticket.`;}
   } else {
     await new Promise<void>(r => setTimeout(() => r(), 1100));
   }

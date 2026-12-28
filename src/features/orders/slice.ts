@@ -1,12 +1,13 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {seedTransactions} from '../../data/seed';
 import {Preset, Transaction} from '../../types/models';
+import {env} from '../../services/env';
 import {OrdersState} from './types';
 
 export const ordersFor = (preset: Preset): OrdersState => ({items: seedTransactions(preset), status: 'idle', error: null});
 const slice = createSlice({
   name: 'orders',
-  initialState: ordersFor('active'),
+  initialState: ordersFor(env.useMock ? 'active' : 'new'),
   reducers: {
     loadPreset: (_s, a: PayloadAction<Preset>) => ordersFor(a.payload),
     applyServer: (s, a: PayloadAction<Transaction[]>) => {s.items = a.payload;},

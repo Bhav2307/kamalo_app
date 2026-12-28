@@ -14,8 +14,8 @@ export const Avatar = ({name}: {name: string}) => (
 );
 export const Divider = () => <View style={styles.divider} />;
 export const BrandTile = ({id, s = size.iconBox}: {id: string | null; s?: number}) => (
-  <View style={[styles.brand, {width: s, height: s, backgroundColor: id ? brandColors[id] : colors.surfaceRaised}]}>
-    {id ? <Text variant="title" color="white">{BRANDS[id].i}</Text> : <Icon name="box" color="pink" />}
+  <View style={[styles.brand, {width: s, height: s, backgroundColor: (id && brandColors[id]) || colors.surfaceRaised}]}>
+    {id && BRANDS[id] ? <Text variant="title" color="white">{BRANDS[id].i}</Text> : <Icon name="box" color="pink" />}
   </View>
 );
 export const IconBox = ({name, tone}: {name: IconName; tone: Tone}) => (

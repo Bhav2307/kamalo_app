@@ -15,9 +15,10 @@ export const openShop = createAsyncThunk('business/open', async (d: ShopDraft): 
   if (isShop(res)) {return toBusiness(res);}
   return {name: d.name, cat: d.cat, city: d.city, upi: d.upi, offers: [{prod: d.prod, price: d.price, disc: d.disc}], views: 0, orders: 0, earn: 0, ts: Date.now()};
 });
-export const addOffer = createAsyncThunk('business/addOffer', async (o: {prod: string; price: number}): Promise<{offer: ShopOffer; shop?: Business}> => {
+export const addOffer = createAsyncThunk('business/addOffer', async (o: {prod: string; price: number}, {dispatch}): Promise<{offer: ShopOffer; shop?: Business}> => {
   const res = await publishOffer(o.prod, o.price);
-  return {offer: {...o, disc: 10}, ...(isShop(res?.shop) ? {shop: toBusiness(res.shop)} : {})};
+  if (!isShop(res?.shop)) {dispatch(refreshShop());} // the server sets the discount, so read it back
+  return {offer: {...o, disc: env.useMock ? 10 : 0}, ...(isShop(res?.shop) ? {shop: toBusiness(res.shop)} : {})};
 });
 export const removeOffer = createAsyncThunk('business/removeOffer', async (id: string): Promise<Business | null> => {
   const res = await deleteOffer(id);

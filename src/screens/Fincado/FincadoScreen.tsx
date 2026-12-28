@@ -2,7 +2,8 @@ import React from 'react';
 import {useNavigation} from '@react-navigation/native';
 import {Button, ProgressBar, Text} from '../../components/atoms';
 import {Card, ListItem, Row, Section, Stat, StatRow} from '../../components/molecules';
-import {APP_SETTINGS, BOOSTERS, HOME_CONTENT} from '../../data/catalog';
+import {APP_SETTINGS, BOOSTERS, COMMUNITY_EMPTY, HOME_CONTENT} from '../../data/catalog';
+import {selectCommunity} from '../../features/auto/selectors';
 import {selectCoins, selectExpiry, selectTotals} from '../../features/rewards/selectors';
 import {env} from '../../services/env';
 import {rewardsActions} from '../../features/rewards/slice';
@@ -13,6 +14,8 @@ import {coinValue, fmt, inr} from '../../utils/format';
 import {GOLD, hasSilver, SILVER, silverPct, toSilver} from '../../utils/rules';
 import {TabShell} from '../shared/TabShell';
 
+const STAGE = {locked: 'Next', in_progress: 'In progress', done: 'Done'} as const;
+
 export const FincadoScreen = () => {
   const nav = useNavigation();
   const dispatch = useAppDispatch();
@@ -22,6 +25,8 @@ export const FincadoScreen = () => {
   const coins = useAppSelector(selectCoins);
   const expiry = useAppSelector(selectExpiry);
   const totals = useAppSelector(selectTotals);
+  const community = useAppSelector(selectCommunity) ?? COMMUNITY_EMPTY;
+  const {breakdown, journey} = rewards;
   const silver = hasSilver(coins);
   const shop = () => nav.navigate('Tabs', {screen: 'Shop'});
   const refer = () => nav.navigate('ReferSheet');
@@ -33,7 +38,7 @@ export const FincadoScreen = () => {
         <Text variant="tiny" color="copperHi">CURRENT COINS</Text>
         <Text variant="big">{fmt(coins)}</Text>
         <Text color="muted">{inr(coinValue(coins))} tentative value</Text>
-        <Text color="amber">{fmt(expiry.next.coins)} Coins expire in {expiry.next.days} days</Text>
+        {expiry.next.coins ? <Text color="amber">{fmt(expiry.next.coins)} Coins expire in {expiry.next.days} days</Text> : null}
         <Button label="REDEEM NOW" onPress={() => nav.navigate('RedeemSheet')} />
       </Card>
       <Card>
@@ -48,7 +53,7 @@ export const FincadoScreen = () => {
         <Text variant="h3">Gold KAMALO Coin</Text>
         <Row label="Earning value" value={`${inr(rewards.goldEarn)} / ${inr(GOLD)}`} />
         <ProgressBar pct={(rewards.goldEarn / GOLD) * 100} tone="amber" />
-        <Row label="Silver Achievers" value={`${rewards.community} / 100`} />
+        <Row label="Silver Achievers" value={journey?.goldTarget ? `${rewards.community} / ${journey.goldTarget}` : String(rewards.community)} />
         <Button variant="ghost" label={silver ? 'Build Community' : 'Reach Silver'} onPress={silver ? refer : () => nav.navigate('Tabs', {screen: 'Home'})} />
       </Card>
       <Section title="Your next best action">
@@ -60,19 +65,19 @@ export const FincadoScreen = () => {
       </Section>
       <StatRow><Stat label="Earned" value={fmt(totals.earned)} tone="good" /><Stat label="Used" value={fmt(totals.used)} tone="rose" /></StatRow>
       <StatRow><Stat label="Expired" value={fmt(totals.expired)} tone="faint" /><Stat label="Expiring in 30 days" value={fmt(expiry.within30)} tone="amber" /></StatRow>
-      <Card><Text variant="title">Coin split</Text><Row label="Shopping" value="59%" /><Row label="Bills" value="35%" /><Row label="Other" value="6%" /></Card>
-      <Section title="Today's Drive">
+      {breakdown?.length ? <Card><Text variant="title">Coin split</Text>{breakdown.map(b => <Row key={b.key} label={b.label} value={`${b.percent}%`} />)}</Card> : null}
+      {HOME_CONTENT.drive.steps.length ? <Section title="Today's Drive">
         <Card>
-          <Text color="muted">{rewards.drive.filter(Boolean).length}/4 · finish all for {fmt(HOME_CONTENT.drive.reward)} Coins</Text>
+          <Text color="muted">{rewards.drive.filter(Boolean).length}/{HOME_CONTENT.drive.steps.length} · finish all for {fmt(HOME_CONTENT.drive.reward)} Coins</Text>
           {HOME_CONTENT.drive.steps.map((d, i) => <ListItem key={d} icon={rewards.drive[i] ? 'check' : 'target'} tone={rewards.drive[i] ? 'good' : 'muted'} title={d} onPress={() => {if (env.useMock) {dispatch(rewardsActions.tickDrive(i));}}} />)}
         </Card>
-      </Section>
+      </Section> : null}
       <Card><Text variant="title">Your weekly streak</Text><Text variant="h2" color="amber">{rewards.streak} weeks</Text></Card>
       {HOME_CONTENT.deal ? (
         <Card><Text variant="title">{HOME_CONTENT.deal.title}</Text><Text color="muted">{HOME_CONTENT.deal.text}</Text><Button label={HOME_CONTENT.deal.cta} onPress={() => nav.navigate('OfferSheet', {id: HOME_CONTENT.deal?.offerId ?? 'hp'})} /></Card>
       ) : null}
       <Card>
-        <Text variant="title">My Community</Text><Row label="Active members" value="87" /><Row label="Community Coins" value="15,000" />
+        <Text variant="title">My Community</Text><Row label="Active members" value={fmt(community.active)} /><Row label="Community Coins" value={fmt(community.coins)} />
         <Button variant="ghost" label="SHARE WITH COMMUNITY" onPress={refer} />
         <Button variant="link" label="Copy link" onPress={() => {copy(`${APP_SETTINGS.links.referralBase}/${referralCode}`); dispatch(noticeActions.toast('Link copied'));}} />
       </Card>
@@ -83,8 +88,8 @@ export const FincadoScreen = () => {
         <ListItem icon="star" tone="amber" title="How Coins work" onPress={() => nav.navigate('HowCoins')} />
         <ListItem icon="shop" tone="sky" title="Earn Coins" onPress={shop} />
       </Card>
-      <Card><Text variant="title">Rollover</Text><Text color="muted">Unused progress rolls over to next month.</Text></Card>
-      <Card><Text variant="title">12-month journey</Text><Row label="Silver" value={silver ? 'Done' : 'In progress'} /><Row label="Gold" value="Next" /></Card>
+      {journey?.rollover ? <Card><Text variant="title">{journey.rollover.title}</Text><Text color="muted">{journey.rollover.text}</Text></Card> : null}
+      {journey?.milestones.length ? <Card><Text variant="title">12-month journey</Text>{journey.milestones.map(m => <Row key={m.id} label={m.title} value={STAGE[m.status]} />)}</Card> : null}
       <Button label="CONTINUE" onPress={shop} />
     </TabShell>
   );

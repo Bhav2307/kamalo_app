@@ -4,6 +4,8 @@ import {Badge, Button, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, Row, Stat, StatRow} from '../../components/molecules';
 import {statusLabel, TransactionList} from '../../components/organisms/TransactionList';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
+import {selectTestTools} from '../../features/auth/selectors';
+import {env} from '../../services/env';
 import {selectOrder, selectOrders} from '../../features/orders/selectors';
 import {creditRefund, loadOrder, revealOrder} from '../../features/orders/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
@@ -85,10 +87,13 @@ export const OrderDetailsScreen = ({navigation, route}: ScreenProps<'OrderDetail
 export const RefundStatusScreen = ({navigation, route}: ScreenProps<'RefundStatus'>) => {
   const dispatch = useAppDispatch();
   const t = useT();
+  const testTools = useAppSelector(selectTestTools);
+  useEffect(() => {dispatch(loadOrder(route.params.id));}, [dispatch, route.params.id]); // brings the refund date
   const tx = useAppSelector(selectOrder(route.params.id));
   if (!tx) {return <ScreenLayout title="Refund" onBack={() => navigation.goBack()}><EmptyState text="Order not found." /></ScreenLayout>;}
   const done = tx.status === 'refunded';
-  const steps = ['Payment failed', 'Refund initiated', 'Bank processing', `Credited by ${fmtDate(tx.refundDue ?? tx.ts + 5 * DAY)}`];
+  const due = tx.refundDue ?? (env.useMock ? tx.ts + 5 * DAY : null);
+  const steps = ['Payment failed', 'Refund initiated', 'Bank processing', due ? `Credited by ${fmtDate(due)}` : 'Credited to your account'];
   return (
     <ScreenLayout title={t('Refund status')} onBack={() => navigation.goBack()}>
       <Card><Text variant="h2" color={done ? 'good' : 'warn'}>{done ? 'Refund credited' : 'Refund on the way'}</Text><Text variant="big">{inr(tx.amount)}</Text></Card>
@@ -98,7 +103,7 @@ export const RefundStatusScreen = ({navigation, route}: ScreenProps<'RefundStatu
         ))}
       </Card>
       <Card><Row label="For" value={tx.title} /><Row label="To" value={tx.method} /><Row label="Transaction ID" value={tx.id} /></Card>
-      {done ? null : <Button variant="ghost" label="Test: mark refund credited" onPress={() => dispatch(creditRefund(tx.id))} />}
+      {done || !testTools ? null : <Button variant="ghost" label="Test: mark refund credited" onPress={() => dispatch(creditRefund(tx.id))} />}
       <Button label="Contact support" onPress={() => navigation.navigate('Help')} />
     </ScreenLayout>
   );

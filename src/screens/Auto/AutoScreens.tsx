@@ -5,8 +5,9 @@ import {Button, Icon, ProgressBar, Text, Toggle} from '../../components/atoms';
 import {Card, EmptyState, ListItem, PinPad, Row, SearchBar, Section, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {AUTO_CATEGORIES, COMMUNITY_EMPTY} from '../../data/catalog';
+import {APP_SETTINGS, AUTO_CATEGORIES, COMMUNITY_EMPTY} from '../../data/catalog';
 import {selectAutoTotals, selectCommunity, selectMandates} from '../../features/auto/selectors';
+import {selectTestTools} from '../../features/auth/selectors';
 import {createMandate, removeMandate, sendPreDebitAlert, toggleMandate} from '../../features/auto/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
@@ -60,7 +61,7 @@ export const AutoAddSheet = ({navigation}: ScreenProps<'AutoAdd'>) => {
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<{n: string; amt: number} | null>(null);
   const groups = AUTO_CATEGORIES.map(g => ({...g, items: g.items.filter(([n]) => `${g.g} ${n}`.toLowerCase().includes(q.toLowerCase()))})).filter(g => g.items.length);
-  const step = (d: number) => picked && setPicked({...picked, amt: Math.min(20000, Math.max(200, picked.amt + d))});
+  const step = (d: number) => picked && setPicked({...picked, amt: Math.min(APP_SETTINGS.autoLimits.max, Math.max(APP_SETTINGS.autoLimits.min, picked.amt + d))});
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       {picked ? (
@@ -86,7 +87,7 @@ export const AutoAddSheet = ({navigation}: ScreenProps<'AutoAdd'>) => {
               <Text variant="small" color="muted">{g.g}</Text>
               {g.items.map(([n, amt]) => <ListItem key={n} icon="auto" tone="sky" title={n} sub={`${inr(amt)} a month`} right={<Button small label="ADD" onPress={() => setPicked({n, amt})} />} />)}
             </View>
-          )) : <EmptyState text="Nothing matches. Try bills, fuel or OTT." />}
+          )) : <EmptyState text="Nothing matches." />}
         </>
       )}
     </SheetLayout>
@@ -114,7 +115,7 @@ export const AutoApproveScreen = ({navigation, route}: ScreenProps<'AutoApprove'
         <>
           <Card>
             <Row label="Merchant" value="KAMALO" /><Row label="Purpose" value={purpose} /><Row label="Maximum per debit" value={inr(mandateMax(amount))} />
-            <Row label="Frequency" value="Monthly" /><Row label="Starts" value={fmtDate(Date.now() + 5 * DAY)} /><Row label="Valid until" value={fmtDate(Date.now() + 365 * DAY)} />
+            <Row label="Frequency" value="Monthly" /><Row label="Starts" value={fmtDate(Date.now() + APP_SETTINGS.autoLimits.startAfterDays * DAY)} /><Row label="Valid until" value={fmtDate(Date.now() + APP_SETTINGS.autoLimits.validDays * DAY)} />
           </Card>
           <Text variant="small" color="muted">As per RBI rules you are told before every debit and can cancel at any time.</Text>
           {error ? <Text color="bad">{error}</Text> : null}
@@ -140,6 +141,7 @@ export const MandateDetailsScreen = ({navigation, route}: ScreenProps<'MandateDe
   const dispatch = useAppDispatch();
   const toast = useToast();
   const m = useAppSelector(s => s.auto.mandates.find(x => x.id === route.params.id));
+  const testTools = useAppSelector(selectTestTools);
   const [confirm, setConfirm] = useState(false);
   if (!m) {return <ScreenLayout title="Mandate" onBack={() => navigation.goBack()}><EmptyState text="Mandate not found." /></ScreenLayout>;}
   return (
@@ -149,7 +151,7 @@ export const MandateDetailsScreen = ({navigation, route}: ScreenProps<'MandateDe
       <Section title="Past debits">
         {m.history.length ? <Card>{m.history.map(h => <Row key={h.ts} label={fmtDate(h.ts)} value={`${inr(h.amt)} · ${h.ok ? 'Paid' : 'Failed'}`} />)}</Card> : <Text color="muted">No debits yet.</Text>}
       </Section>
-      <Button variant="ghost" label="Test: send pre-debit alert" onPress={() => dispatch(sendPreDebitAlert(m.id))} />
+      {testTools ? <Button variant="ghost" label="Test: send pre-debit alert" onPress={() => dispatch(sendPreDebitAlert(m.id))} /> : null}
       <Button label={m.on ? 'Pause' : 'Resume'} onPress={() => dispatch(toggleMandate(m.id))} />
       {confirm ? (
         <Card style={styles.danger}>

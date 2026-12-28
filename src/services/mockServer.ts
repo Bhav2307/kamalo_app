@@ -1,5 +1,5 @@
 /** In-app stand-in for a server. Response shapes follow the log entries of the original app. */
-import {APP_SETTINGS, APP_CONFIG, BANKS, HOME_CONTENT, LIMITS, BOOSTERS, BRANDS, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, OFFERS, SHOP_CATEGORIES, SYNONYMS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../data/catalog';
+import {APP_SETTINGS, APP_CONFIG, BANKS, HOME_CONTENT, LIMITS, PAY_LIMITS, BOOSTERS, BRANDS, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, OFFERS, SHOP_CATEGORIES, SYNONYMS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../data/catalog';
 import {GOLD, LIFE_DAYS, RULES, SILVER} from '../utils/rules';
 import {randomDigits, uid} from '../utils/format';
 
@@ -23,8 +23,11 @@ export const mockFetch = async (url: string, init: RequestInit = {}) => {
   if (get && route === '/v1/config') {
     return reply(200, {
       rules: {silver: SILVER, gold: GOLD, life_days: LIFE_DAYS, coins_per_rupee: RULES.coinsPerRupee, coin_cap_pct: RULES.coinCapPct, upi_merchant_pct: RULES.upiMerchantPct, upi_person_pct: RULES.upiPersonPct, auto_pct: RULES.autoPct},
-      limits: {min_kyc: {wallet_monthly: LIMITS.walletMonthly}, full_kyc: {wallet_balance: LIMITS.walletBalance}},
+      limits: {min_kyc: {wallet_monthly: LIMITS.walletMonthly}, full_kyc: {wallet_balance: LIMITS.walletBalance}, upi_per_payment: PAY_LIMITS.upiPerPayment, wallet_min_topup: PAY_LIMITS.walletMinTopup},
       city: APP_CONFIG.city, interests: INTERESTS, banks: BANKS, lenders: LENDERS, loans: LOANS,
+      auto_limits: {min: APP_SETTINGS.autoLimits.min, max: APP_SETTINGS.autoLimits.max, start_after_days: APP_SETTINGS.autoLimits.startAfterDays, valid_days: APP_SETTINGS.autoLimits.validDays, max_debit_multiplier: RULES.mandateMaxMult},
+      loan_form: {employment_types: APP_SETTINGS.loanForm.employment, salary_dates: APP_SETTINGS.loanForm.salaryDates, funding_stages: APP_SETTINGS.loanForm.stages},
+      chat_suggestions: APP_SETTINGS.chatSuggestions,
       languages: LANGUAGES.map(([code, name, sub]) => ({code, name, sub})),
       quick_amounts: APP_SETTINGS.quickAmounts, business_categories: APP_SETTINGS.businessCategories,
       support: {grievance_email: APP_SETTINGS.support.email, grievance_hours: APP_SETTINGS.support.hours, grievance_officer: APP_SETTINGS.support.officer},

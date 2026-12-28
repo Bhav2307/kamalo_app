@@ -5,15 +5,19 @@ import {Badge, Button, Text} from '../../components/atoms';
 import {Card, ChipRow, FormField, ListItem, Section} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {useAppSelector, useToast} from '../../hooks';
+import {selectTestTools} from '../../features/auth/selectors';
 import type {ScreenProps} from '../../navigation/types';
-import {recentPayees, resolveQr, resolveVpa} from '../../features/upi/api';
+import {Payee, recentPayees, resolveQr, resolveVpa} from '../../features/upi/api';
 import {colors, radius, size, space} from '../../theme';
 import {copy} from '../../utils/clipboard';
 import {fmt, inr} from '../../utils/format';
 import {APP_SETTINGS} from '../../data/catalog';
+import {env} from '../../services/env';
 import {isMerchant, parseUpiQr, upiCoins} from '../../utils/rules';
 import {isMobile, isUpiId, messages, upiAmountError} from '../../utils/validators';
 
+/** What the server said about a payee. Without its word nothing is called verified. */
+const checked = (p: Payee) => ({...(p.verified === undefined ? {} : {verified: p.verified}), ...(p.is_merchant === undefined ? {} : {merchant: p.is_merchant})});
 const SAMPLES = {
   shop: 'upi://pay?pa=sharmakirana@upi&pn=Sharma%20Kirana%20Store&mc=5411',
   bill: 'upi://pay?pa=uppcl@upi&pn=UPPCL%20Power&am=1240&mc=4900&tn=Bill',
@@ -21,6 +25,7 @@ const SAMPLES = {
 
 export const ScannerScreen = ({navigation}: ScreenProps<'Scanner'>) => {
   const [granted, setGranted] = useState<boolean | null>(null);
+  const testTools = useAppSelector(selectTestTools);
   const [torch, setTorch] = useState(false);
   const handled = useRef(false);
   const ask = async () => {
@@ -35,8 +40,8 @@ export const ScannerScreen = ({navigation}: ScreenProps<'Scanner'>) => {
     handled.current = true;
     // The server reads the code first. If it cannot, the app reads it itself.
     const payee = await resolveQr(text);
-    const upi = payee ? {pa: payee.pa, pn: payee.pn || payee.pa, ...(payee.amount_locked && payee.amount ? {am: payee.amount} : {}), ...(payee.note ? {tn: payee.note} : {}), ...(payee.mc ? {mc: payee.mc} : {})} : parseUpiQr(text);
-    if (upi) {navigation.navigate('UpiPay', upi);} else {navigation.navigate('QrResult', {text});}
+    const upi = payee ? {pa: payee.pa, pn: payee.pn || payee.pa, ...(payee.amount_locked && payee.amount ? {am: payee.amount} : {}), ...(payee.note ? {tn: payee.note} : {}), ...(payee.mc ? {mc: payee.mc} : {}), ...checked(payee)} : parseUpiQr(text);
+    if (upi) {navigation.navigate('UpiPay', payee ? upi : {...upi, verified: env.useMock});} else {navigation.navigate('QrResult', {text});}
   };
   return (
     <ScreenLayout title="Scan & Pay" onBack={() => navigation.goBack()}>
@@ -50,8 +55,7 @@ export const ScannerScreen = ({navigation}: ScreenProps<'Scanner'>) => {
       <Text variant="small" color="muted" center>Works with any UPI QR · BHIM · GPay · PhonePe · Paytm</Text>
       {granted ? <Button variant="ghost" label={torch ? 'Torch off' : 'Torch'} onPress={() => setTorch(!torch)} /> : null}
       <Button label="Enter UPI ID" onPress={() => navigation.navigate('ManualUpi')} />
-      <Button variant="ghost" label="Sample shop QR" onPress={() => read(SAMPLES.shop)} />
-      <Button variant="ghost" label="Sample bill QR" onPress={() => read(SAMPLES.bill)} />
+      {testTools ? <><Button variant="ghost" label="Sample shop QR" onPress={() => read(SAMPLES.shop)} /><Button variant="ghost" label="Sample bill QR" onPress={() => read(SAMPLES.bill)} /></> : null}
     </ScreenLayout>
   );
 };
@@ -76,14 +80,14 @@ export const ManualUpiScreen = ({navigation}: ScreenProps<'ManualUpi'>) => {
   const [id, setId] = useState('');
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {recentPayees().then(r => setServer(r.slice(0, 4)));}, []);
-  const recent = server.length ? server : local;
+  const recent = server.length || !env.useMock ? server : local; // the demo's own list has no real UPI IDs
   const go = async () => {
     const v = id.trim();
     if (!isUpiId(v) && !isMobile(v)) {setError(messages.upi); return;}
     // The server checks the ID and gives the payee's name. If it cannot, the app uses what was typed.
     const payee = await resolveVpa(v);
-    if (payee) {navigation.navigate('UpiPay', {pa: payee.pa, pn: payee.pn || payee.pa, ...(payee.mc ? {mc: payee.mc} : {})}); return;}
-    navigation.navigate('UpiPay', isUpiId(v) ? {pa: v, pn: v.split('@')[0]} : {pa: `${v}@upi`, pn: v});
+    if (payee) {navigation.navigate('UpiPay', {pa: payee.pa, pn: payee.pn || payee.pa, ...(payee.mc ? {mc: payee.mc} : {}), ...checked(payee)}); return;}
+    navigation.navigate('UpiPay', {...(isUpiId(v) ? {pa: v, pn: v.split('@')[0]} : {pa: `${v}@upi`, pn: v}), verified: env.useMock});
   };
   return (
     <ScreenLayout title="Pay by UPI ID" onBack={() => navigation.goBack()}>
@@ -95,15 +99,15 @@ export const ManualUpiScreen = ({navigation}: ScreenProps<'ManualUpi'>) => {
 };
 
 export const UpiPayScreen = ({navigation, route}: ScreenProps<'UpiPay'>) => {
-  const {pa, pn, am, tn, mc} = route.params;
+  const {pa, pn, am, tn, mc, verified} = route.params;
   const [amount, setAmount] = useState(am ? String(am) : '');
   const [note, setNote] = useState(tn ?? '');
   const [error, setError] = useState<string | null>(null);
-  const merchant = isMerchant(pn, mc);
+  const merchant = route.params.merchant ?? isMerchant(pn, mc);
   const value = Math.round(Number(amount) || 0);
   return (
     <ScreenLayout title="Pay" onBack={() => navigation.goBack()}>
-      <Card><Text variant="h3">{pn}</Text><Text color="muted">{pa}</Text><Badge label={merchant ? 'Verified merchant' : 'Verified UPI ID'} tone="good" /></Card>
+      <Card><Text variant="h3">{pn}</Text><Text color="muted">{pa}</Text>{verified === undefined ? null : <Badge label={!verified ? 'Not verified' : merchant ? 'Verified merchant' : 'Verified UPI ID'} tone={verified ? 'good' : 'warn'} />}</Card>
       <FormField label="Amount" keyboardType="decimal-pad" editable={!am} value={amount} error={error} onChangeText={v => {setAmount(v.replace(/[^\d.]/g, '')); setError(null);}} />
       {am ? null : <ChipRow options={APP_SETTINGS.quickAmounts.scan.map(a => `₹${a}`)} value={`₹${amount}`} onChange={v => {setAmount(v.slice(1)); setError(null);}} />}
       <Text color="copperHi">You will earn {fmt(upiCoins(value, merchant))} Coins</Text>

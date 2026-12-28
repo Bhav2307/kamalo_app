@@ -14,6 +14,7 @@ import {autoActions} from './slice';
 export const createMandate = createAsyncThunk('auto/create', async ({purpose, amount}: {purpose: string; amount: number}) => {
   const intent = await mandateIntent(purpose, amount);
   if (intent?.id) {return toMandate(await approveMandate(intent.id));}
+  if (!env.useMock) {throw new Error('Could not set up AutoPay. Please try again.');}
   return {id: uid('UMN'), n: purpose, amt: amount, on: true, next: fmtDate(Date.now() + 5 * DAY), history: []};
 });
 

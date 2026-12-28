@@ -2,12 +2,13 @@ import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {seedMandates} from '../../data/seed';
 import {Community, Mandate, Preset} from '../../types/models';
 import {createMandate} from './thunks';
+import {env} from '../../services/env';
 import {AutoState} from './types';
 
 export const autoFor = (preset: Preset): AutoState => ({mandates: seedMandates(preset), community: null, status: 'idle', error: null});
 const slice = createSlice({
   name: 'auto',
-  initialState: autoFor('active'),
+  initialState: autoFor(env.useMock ? 'active' : 'new'),
   reducers: {
     loadPreset: (_s, a: PayloadAction<Preset>) => autoFor(a.payload),
     applyServer: (s, a: PayloadAction<Mandate[]>) => {s.mandates = a.payload;},

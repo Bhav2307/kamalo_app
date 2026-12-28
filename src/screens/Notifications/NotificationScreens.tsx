@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {Button, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, ListItem} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
+import {selectTestTools} from '../../features/auth/selectors';
 import {togglePref} from '../../features/auth/thunks';
 import {selectNotices} from '../../features/notifications/selectors';
 import {readAllNotices, readNotice} from '../../features/notifications/thunks';
@@ -35,12 +36,13 @@ export const NotificationsScreen = ({navigation}: ScreenProps<'Notifications'>) 
 
 export const NotificationSettingsScreen = ({navigation}: ScreenProps<'NotificationSettings'>) => {
   const dispatch = useAppDispatch();
+  const testTools = useAppSelector(selectTestTools);
   const prefs = useAppSelector(s => s.auth.prefs);
   const items: [NotifCat, string, string][] = [['offers', 'Offers', 'Deals and boosters'], ['coins', 'Coins', 'Earned and expiring'], ['payments', 'Payments', 'Success, failure, refunds'], ['auto', 'Auto', 'Before every auto-debit']];
   return (
     <ScreenLayout title="Notification settings" onBack={() => navigation.goBack()}>
       <Card>{items.map(([k, title, sub]) => <ListItem key={k} icon={ICONS[k]} tone="amber" title={title} sub={sub} toggle={prefs[k]} onPress={() => dispatch(togglePref(k))} />)}</Card>
-      <Button label="Send a test notification" onPress={() => dispatch(sendTestNotification())} />
+      {testTools ? <Button label="Send a test notification" onPress={() => dispatch(sendTestNotification())} /> : null}
     </ScreenLayout>
   );
 };

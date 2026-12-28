@@ -2,18 +2,20 @@
  * Puts the server's catalogue into the lists the screens already read (data/catalog.ts).
  * A list the server sent empty, or did not send, is left as it is, so the app always has something to show.
  */
-import {APP_SETTINGS, APP_CONFIG, AUTO_CATEGORIES, HOME_CONTENT, LIMITS, PAY_METHODS, PayMethodId, BANKS, BILLERS, BOOSTERS, BRANDS, FAQ, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PLANS, PRODUCTS, SHOP_CATEGORIES, SYNONYMS, TICKET_TOPICS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../../data/catalog';
+import {APP_SETTINGS, APP_CONFIG, HeroSlide, PAY_LIMITS, VOUCHERS_BY_BRAND, AUTO_CATEGORIES, HOME_CONTENT, LIMITS, PAY_METHODS, PayMethodId, BANKS, BILLERS, BOOSTERS, BRANDS, FAQ, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PLANS, PRODUCTS, SHOP_CATEGORIES, SYNONYMS, TICKET_TOPICS, VOUCHER_BRANDS} from '../../data/catalog';
+import {env} from '../../services/env';
 import {gradients} from '../../theme';
-import {applyRules, LoanProduct, RulesPayload} from '../../utils/rules';
+import type {GradientName} from '../../theme';
+import {applyRules, LoanProduct, RULES, RulesPayload} from '../../utils/rules';
 
-export interface ServerOffer {id: string; brand: string; category: string; spend: number; save: number; coins: number; giftcard: boolean; sponsored: boolean; letter: string; cta: string}
+export interface ServerOffer {id: string; brand: string; category: string; spend: number; save: number; coins: number; giftcard: boolean; sponsored: boolean; letter: string; cta: string; valid_till?: string | null}
 interface ServerBooster {id: string; title: string; multiplier: string; spend: number; save: number; coins: number; ends_in_days: number; cta: string; offer: ServerOffer}
 interface ServerBanner {id: string; kicker?: string; title: string; text?: string; tag?: string; cta?: string; color?: string; action?: string}
 interface ServerGiftCard {id: string; offer_id: string; denominations: number[]}
 interface ServerProduct {name: string; category: string; price: number; old_price: number; coins: number; delivery_text?: string}
 interface ServerMerchant {name: string; category: string; distance_km: number; save: number; coins: number; min_spend?: number}
 interface ServerBiller {name: string; category: string}
-interface ServerPlan {price: number; days: number; data: string; popular: boolean; coins?: number}
+interface ServerPlan {price: number; days: number; data: string; popular: boolean; coins?: number; benefits?: string}
 interface ServerAutoItem {name: string; group: string; amount: number}
 interface ServerFaq {topic: string; question: string; answer: string}
 
@@ -25,7 +27,9 @@ export interface CatalogPayload {
   config?: {
     rules?: RulesPayload; city?: string; interests?: string[]; banks?: string[]; lenders?: string[];
     languages?: {code: string; name: string; sub?: string}[]; loans?: LoanProduct[];
-    limits?: {min_kyc?: {wallet_monthly?: number}; full_kyc?: {wallet_balance?: number}};
+    limits?: {min_kyc?: {wallet_monthly?: number}; full_kyc?: {wallet_balance?: number}; upi_per_payment?: number; wallet_min_topup?: number};
+    auto_limits?: {min?: number; max?: number; start_after_days?: number; valid_days?: number; max_debit_multiplier?: number};
+    loan_form?: {employment_types?: string[]; salary_dates?: (number | string)[]; funding_stages?: string[]}; chat_suggestions?: string[];
     quick_amounts?: {scan?: number[]; wallet?: number[]}; business_categories?: string[];
     support?: {grievance_email?: string; grievance_hours?: string; grievance_officer?: string};
     links?: {referral_base_url?: string; shop_base_url?: string; share_text?: string};
@@ -46,8 +50,23 @@ export interface ServerPayMethod {id: string; label?: string; enabled?: boolean;
 
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
 const isLoan = (l: LoanProduct): boolean =>
-  !!l && !!l.key && !!l.name && l.max > l.min && l.rate?.length === 2 && l.fee?.length === 2 && Array.isArray(l.tenures) && l.tenures.length > 0 && (l.kyc === 'min' || l.kyc === 'full');
+  !!l && !!l.key && !!l.name && l.max > l.min && l.rate?.length > 0 && l.fee?.length === l.rate.length && Array.isArray(l.tenures) && l.tenures.length > 0 && (l.kyc === 'min' || l.kyc === 'full');
+/** For settings the app cannot work without: an empty answer keeps what is there. */
 const swap = <T>(list: T[], next: T[] | undefined) => {if (next?.length) {list.splice(0, list.length, ...next);}};
+/** For content: with a server, an empty answer means there is nothing to show. The demo keeps its own content. */
+const replace = <T>(list: T[], next: T[] | undefined) => {if (next && (next.length || !env.useMock)) {list.splice(0, list.length, ...next);}};
+const clearMap = (map: Record<string, unknown>) => Object.keys(map).forEach(k => {delete map[k];});
+
+/**
+ * Empties the built-in content before the first server call, so that demo offers, shops, plans or lenders are never shown to a real user.
+ * BRANDS stays: it only turns a brand id into a name. Settings such as languages stay, because onboarding needs them.
+ */
+export const clearDemoCatalog = (): void => {
+  [HERO, OFFERS, BOOSTERS, PRODUCTS, MERCHANTS, VOUCHER_BRANDS, PLANS, AUTO_CATEGORIES, FAQ, BANKS, LENDERS, LOANS, HOME_CONTENT.ticker, HOME_CONTENT.hunt.steps, HOME_CONTENT.drive.steps]
+    .forEach(list => {list.length = 0;});
+  clearMap(BILLERS);
+  HOME_CONTENT.deal = null;
+};
 
 /** The ticker takes 1 to 10 lines. The hunt and the drive need exactly 4 steps, because the server tracks 4 flags for each. */
 const applyHomeContent = (h: HomeContentPayload | undefined): void => {
@@ -89,6 +108,18 @@ const applySettings = (cfg: Config): void => {
   if (amounts?.length) {s.quickAmounts.scan.splice(0, s.quickAmounts.scan.length, ...amounts.slice(0, 6));}
   const wallet = cfg.quick_amounts?.wallet?.filter(positive);
   if (wallet?.length) {s.quickAmounts.wallet.splice(0, s.quickAmounts.wallet.length, ...wallet.slice(0, 6));}
+  const auto = cfg.auto_limits;
+  if (positive(auto?.min)) {s.autoLimits.min = auto.min;}
+  if (positive(auto?.max)) {s.autoLimits.max = auto.max;}
+  if (positive(auto?.start_after_days)) {s.autoLimits.startAfterDays = auto.start_after_days;}
+  if (positive(auto?.valid_days)) {s.autoLimits.validDays = auto.valid_days;}
+  if (positive(auto?.max_debit_multiplier)) {RULES.mandateMaxMult = auto.max_debit_multiplier;}
+  if (positive(cfg.limits?.upi_per_payment)) {PAY_LIMITS.upiPerPayment = cfg.limits.upi_per_payment;}
+  if (positive(cfg.limits?.wallet_min_topup)) {PAY_LIMITS.walletMinTopup = cfg.limits.wallet_min_topup;}
+  swap(s.loanForm.employment, cfg.loan_form?.employment_types?.filter(text));
+  swap(s.loanForm.salaryDates, cfg.loan_form?.salary_dates?.map(String));
+  swap(s.loanForm.stages, cfg.loan_form?.funding_stages?.filter(text));
+  swap(s.chatSuggestions, cfg.chat_suggestions?.filter(text));
   swap(s.businessCategories, cfg.business_categories?.filter(text));
   const w = cfg.welcome_offer;
   if (w?.offer_id && w.offer_id in BRANDS && positive(w.denomination)) {
@@ -99,19 +130,19 @@ const applySettings = (cfg: Config): void => {
 export const applyCatalog = (c: CatalogPayload): void => {
   const offers = (c.offers ?? []).filter(o => o.brand && o.category);
   offers.forEach(o => {BRANDS[o.id] = {n: o.brand, c: o.category, i: o.letter};});
-  swap(OFFERS, offers.map(o => ({id: o.id, spend: o.spend, save: o.save, coins: o.coins, cta: o.cta, ...(o.giftcard ? {gc: true} : {}), ...(o.sponsored ? {partner: true} : {})})));
+  replace(OFFERS, c.offers && offers.map(o => ({id: o.id, spend: o.spend, save: o.save, coins: o.coins, cta: o.cta, ...(o.giftcard ? {gc: true} : {}), ...(o.sponsored ? {partner: true} : {}), ...(o.valid_till ? {validTill: o.valid_till} : {})})));
   // The app names a booster by the offer it sells (blk), the server by its theme (grocery).
-  swap(BOOSTERS, c.boosters?.filter(b => b.offer).map(b => ({id: b.offer.id, mult: b.multiplier, title: b.title, spend: b.spend, coins: b.coins, save: b.save, cta: b.cta, ends: b.ends_in_days})));
-  swap(PRODUCTS, c.products?.map(p => ({n: p.name, p: p.price, m: p.old_price, c: p.coins, cat: p.category, ...(p.delivery_text ? {delivery: p.delivery_text} : {})})));
-  swap(MERCHANTS, c.merchants?.map(m => ({n: m.name, c: m.category, d: `${m.distance_km} km`, save: m.save, coins: m.coins, ...(positive(m.min_spend) ? {minSpend: m.min_spend} : {})})));
+  replace(BOOSTERS, c.boosters?.filter(b => b.offer && b.offer.id in BRANDS).map(b => ({id: b.offer.id, sid: b.id, mult: b.multiplier, title: b.title, spend: b.spend, coins: b.coins, save: b.save, cta: b.cta, ends: b.ends_in_days})));
+  replace(PRODUCTS, c.products?.map(p => ({n: p.name, p: p.price, m: p.old_price, c: p.coins, cat: p.category, ...(p.delivery_text ? {delivery: p.delivery_text} : {})})));
+  replace(MERCHANTS, c.merchants?.map(m => ({n: m.name, c: m.category, d: `${m.distance_km} km`, save: m.save, coins: m.coins, ...(positive(m.min_spend) ? {minSpend: m.min_spend} : {})})));
   const cards = (c.giftcards ?? []).filter(g => g.offer_id in BRANDS);
-  swap(VOUCHER_BRANDS, cards.map(g => g.offer_id));
-  swap(VOUCHER_VALUES, cards[0]?.denominations);
+  replace(VOUCHER_BRANDS, c.giftcards && cards.map(g => g.offer_id));
+  cards.forEach(g => {if (g.denominations?.length) {VOUCHERS_BY_BRAND[g.offer_id] = g.denominations;}});
   if (c.billers?.billers.length) {
     Object.keys(BILLERS).forEach(k => {delete BILLERS[k];});
     c.billers.categories.forEach(cat => {BILLERS[cat] = c.billers!.billers.filter(b => b.category === cat).map(b => b.name);});
   }
-  swap(PLANS, c.plans?.map(p => ({price: p.price, text: `${p.days} days · ${p.data} · Unlimited calls`, ...(p.popular ? {popular: true} : {}), ...(positive(p.coins) ? {coins: p.coins} : {})})));
+  replace(PLANS, c.plans?.map(p => ({price: p.price, text: [`${p.days} days`, p.data, p.benefits].filter(Boolean).join(' · '), ...(p.popular ? {popular: true} : {}), ...(positive(p.coins) ? {coins: p.coins} : {})})));
   if (c.autoItems?.length) {
     const groups: {g: string; items: [string, number][]}[] = [];
     c.autoItems.forEach(i => {
@@ -130,7 +161,7 @@ export const applyCatalog = (c: CatalogPayload): void => {
     if (cfg.city?.trim()) {APP_CONFIG.city = cfg.city.trim();}
     swap(INTERESTS, cfg.interests);
     swap(BANKS, cfg.banks);
-    swap(LENDERS, cfg.lenders?.length === 2 ? cfg.lenders : undefined); // the loan screens compare exactly two lenders
+    swap(LENDERS, cfg.lenders);
     swap(LANGUAGES, cfg.languages?.map(l => [l.code, l.name, l.sub ?? l.name] as string[]));
     swap(LOANS, cfg.loans?.filter(isLoan));
     applySettings(cfg);
@@ -146,12 +177,13 @@ export const applyCatalog = (c: CatalogPayload): void => {
       Object.assign(SYNONYMS, c.categories.synonyms);
     }
   }
-  // Only the words of a slide change, plus its colour and button target when the server names a known one. Its colour and its button action stay with the app.
-  (c.banners ?? []).forEach(b => {
-    const h = HERO.find(x => x.k === b.id);
-    if (!h || !b.kicker) {return;}
-    if (b.color && b.color in gradients) {h.g = b.color as typeof h.g;}
-    if (b.action) {h.a = b.action;}
-    h.eb = b.kicker ?? h.eb; h.h = b.title.replace(/\s*\n\s*/g, ' '); h.p = b.text ?? h.p; h.cta = b.cta ?? h.cta; h.tag = b.tag ?? h.tag;
+  // The server's slides replace the built-in ones: any number, in its order. The built-in mock sends no text, so the demo keeps its own.
+  const colours = Object.keys(gradients) as GradientName[];
+  const slides = c.banners?.filter(b => b.title && b.kicker).map((b, i): HeroSlide => {
+    const own = HERO.find(x => x.k === b.id);
+    const colour = b.color && b.color in gradients ? (b.color as GradientName) : own?.g ?? colours[i % colours.length];
+    const action = b.action ?? own?.a;
+    return {k: b.id, eb: b.kicker ?? '', h: b.title.replace(/\s*\n\s*/g, ' '), p: b.text ?? '', cta: b.cta ?? 'SEE MORE', tag: b.tag ?? '', g: colour, ...(action ? {a: action} : {})};
   });
+  replace(HERO, slides);
 };

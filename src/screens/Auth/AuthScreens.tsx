@@ -40,7 +40,7 @@ export const LoginScreen = ({navigation}: ScreenProps<'Login'>) => {
         onChangeText={t => {setPhone(t.replace(/\D/g, '')); setError(null);}} onSubmitEditing={submit} />
       <Button label="Get OTP" loading={status === 'loading'} onPress={submit} />
       <Text variant="small" color="muted" center>By continuing you agree to the KAMALO Terms and Privacy Policy.</Text>
-      <Text variant="small" color="faint" center>Bank-grade security · Test build</Text>
+      <Text variant="small" color="faint" center>Bank-grade security{env.useMock ? ' · Test build' : ''}</Text>
     </ScreenLayout>
   );
 };

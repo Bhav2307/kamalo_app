@@ -10,6 +10,7 @@ import orders from '../features/orders/slice';
 import rewards from '../features/rewards/slice';
 import support from '../features/support/slice';
 import wallet from '../features/wallet/slice';
+import {env} from '../services/env';
 
 const combined = combineReducers({auth, auto, business, card, home, loans, notifications, orders, rewards, support, wallet});
 export type RootState = ReturnType<typeof combined>;
@@ -21,8 +22,14 @@ export const persisted = (s: RootState) => ({
   support: {...s.support, chat: []}, wallet: s.wallet,
 });
 
-const root = (state: RootState | undefined, action: UnknownAction): RootState =>
+const reduce = (state: RootState | undefined, action: UnknownAction): RootState =>
   action.type === 'app/hydrate' ? combined({...combined(state, action), ...(action.payload as Partial<RootState>)}, action) : combined(state, action);
+
+/** With a server, signing out forgets everything about the user. The next person on this phone starts empty. The demo keeps its data. */
+const root = (state: RootState | undefined, action: UnknownAction): RootState => {
+  if (state && !env.useMock && action.type === 'auth/logout') {return {...combined(undefined, action), home: state.home};}
+  return reduce(state, action);
+};
 
 export const makeStore = () => configureStore({reducer: root});
 export const hydrate = (payload: Partial<RootState>) => ({type: 'app/hydrate', payload});

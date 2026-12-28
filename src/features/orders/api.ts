@@ -4,7 +4,7 @@ import {uid} from '../../utils/format';
 import {billerCode, planCode} from '../bills/api';
 import type {ServerOrder} from '../sync/types';
 
-export const METHOD_ID: Record<string, string> = {UPI: 'upi', 'KAMALO Wallet': 'wallet', 'Visa •• 4417': 'card', Netbanking: 'netbanking'};
+export const METHOD_ID: Record<string, string> = {UPI: 'upi', 'KAMALO Wallet': 'wallet', Card: 'card', Netbanking: 'netbanking'};
 
 /** What the checkout asks the server to sell. The server works out the price from this. */
 export type Purchase = {purpose: string; [key: string]: unknown};

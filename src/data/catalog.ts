@@ -23,11 +23,13 @@ export type PayMethodId = 'upi' | 'wallet' | 'card' | 'netbanking';
 export interface PayMethodInfo {id: PayMethodId; label: string; enabled: boolean; note?: string}
 export const PAY_METHODS: PayMethodInfo[] = [
   {id: 'upi', label: 'UPI', enabled: true}, {id: 'wallet', label: 'KAMALO Wallet', enabled: true},
-  {id: 'card', label: 'Visa •• 4417', enabled: true}, {id: 'netbanking', label: 'Netbanking', enabled: true},
+  {id: 'card', label: 'Card', enabled: true}, {id: 'netbanking', label: 'Netbanking', enabled: true},
 ];
 
 /** Rupee limits shown on the KYC and Wallet screens (GET /v1/config, key "limits"). */
 export const LIMITS = {walletMonthly: 10000, walletBalance: 200000};
+/** Rupee limits of a single payment (same endpoint). */
+export const PAY_LIMITS = {upiPerPayment: 100000, walletMinTopup: 10};
 
 /** Shown on the Auto screen until the server sends the user's own numbers (GET /v1/auto/community). A new user has nothing yet, so these are zeros. */
 export const COMMUNITY_EMPTY = {invited: 0, active: 0, coins: 0, month: {spending: 0, autoCoins: 0, communityCoins: 0, total: 0}};
@@ -38,6 +40,9 @@ export const APP_SETTINGS = {
   links: {referralBase: 'kamalo.app/j', shopBase: 'kamalo.example/shop', shareText: ''},
   quickAmounts: {scan: [100, 200, 500, 1000], wallet: [500, 1000, 2000, 5000]},
   businessCategories: ['Grocery', 'Food', 'Fashion', 'Electronics', 'Services', 'Beauty', 'Home'],
+  autoLimits: {min: 200, max: 20000, startAfterDays: 5, validDays: 365},
+  loanForm: {employment: ['Salaried', 'Self-employed', 'Business'], salaryDates: ['1', '5', '7', '10'], stages: ['Idea', 'Early revenue', 'Growing', 'Established']},
+  chatSuggestions: ['Where is my refund?', 'Coins not credited', 'Cancel Auto KAMALO', 'Talk to an agent'],
   welcomeOffer: {offerId: 'amz', denomination: 1000, save: 10, coins: 1000},
 };
 
@@ -84,6 +89,9 @@ export const MART_CATEGORIES = ['Electronics', 'Grocery', 'Fashion', 'Home', 'Li
 export const SYNONYMS: Record<string, string> = {petrol: 'fuel', diesel: 'fuel', kirana: 'grocery', ration: 'grocery', bijli: 'bills', recharge: 'bills', cinema: 'movies', khana: 'food', flight: 'travel', hotel: 'travel', clothes: 'fashion'};
 export const VOUCHER_BRANDS = ['amz', 'flp', 'swg', 'myn', 'pvr', 'zom', 'bb', 'nyk'];
 export const VOUCHER_VALUES = [100, 250, 500, 1000];
+/** Values the server lists for one brand. A brand that is not here uses VOUCHER_VALUES. */
+export const VOUCHERS_BY_BRAND: Record<string, number[]> = {};
+export const voucherValues = (brand: string): number[] => VOUCHERS_BY_BRAND[brand] ?? VOUCHER_VALUES;
 export const INTERESTS = ['Fuel', 'Groceries', 'Shopping', 'Food', 'Movies', 'Travel', 'Bills', 'Fashion'];
 export const LANGUAGES = [['en', 'English', 'English'], ['hi', 'हिन्दी', 'Hindi'], ['bn', 'বাংলা', 'Bengali · coming soon'], ['ta', 'தமிழ்', 'Tamil · coming soon'], ['te', 'తెలుగు', 'Telugu · coming soon'], ['mr', 'मराठी', 'Marathi · coming soon']];
 export const AUTO_CATEGORIES: {g: string; items: [string, number][]}[] = [

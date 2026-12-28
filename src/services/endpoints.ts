@@ -38,6 +38,8 @@ export const endpoints = {
   catalogMerchants: '/v1/catalog/merchants',
   autoItems: '/v1/catalog/auto-items',
   ledger: '/v1/rewards/ledger?limit=100',
+  coinBreakdown: '/v1/rewards/breakdown',
+  coinJourney: '/v1/rewards/journey',
   lots: '/v1/rewards/lots',
   paymentQuote: '/v1/payments/quote',
   orders: '/v1/orders?limit=100',

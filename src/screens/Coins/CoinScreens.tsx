@@ -4,7 +4,7 @@ import {BrandTile, Button, Chip, Coin, Text} from '../../components/atoms';
 import {Card, EmptyState, ListItem, Segmented, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {BRANDS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../../data/catalog';
+import {BRANDS, VOUCHER_BRANDS, voucherValues} from '../../data/catalog';
 import {selectCoins, selectExpiry, selectLedger, selectTotals} from '../../features/rewards/selectors';
 import {redeem} from '../../features/rewards/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
@@ -30,7 +30,7 @@ export const LedgerScreen = ({navigation}: ScreenProps<'Ledger'>) => {
         <Text variant="big">{fmt(coins)}</Text>
         <Text color="muted">{inr(coinValue(coins))} · {RULES.coinsPerRupee} Coins = ₹1</Text>
         <StatRow><Stat label="Earned" value={fmt(totals.earned)} tone="good" /><Stat label="Used" value={fmt(totals.used)} tone="rose" /><Stat label="Expired" value={fmt(totals.expired)} tone="faint" /></StatRow>
-        <ListItem title={`${fmt(expiry.next.coins)} Coins expire in ${expiry.next.days} days`} right={<Button small label="USE" onPress={() => navigation.navigate('Vouchers')} />} />
+        {expiry.next.coins ? <ListItem title={`${fmt(expiry.next.coins)} Coins expire in ${expiry.next.days} days`} right={<Button small label="USE" onPress={() => navigation.navigate('Vouchers')} />} /> : null}
       </Card>
       <Segmented options={['History', 'Coin lots (FIFO)']} value={view} onChange={setView} />
       {view === 'History' ? ledger.entries.map(e => (
@@ -75,7 +75,7 @@ export const VouchersScreen = ({navigation}: ScreenProps<'Vouchers'>) => {
   return (
     <ScreenLayout title={t('Gift vouchers')} onBack={() => navigation.goBack()}>
       <Card><Text variant="tiny" color="copperHi">YOU CAN REDEEM</Text><Text variant="h2">{fmt(coins)} Coins</Text><Text color="muted">Worth {inr(coinValue(coins))} in vouchers</Text></Card>
-      <Card>{VOUCHER_BRANDS.map(b => <ListItem key={b} left={<BrandTile id={b} />} title={BRANDS[b].n} sub={`From ${fmt(Math.min(...VOUCHER_VALUES) * RULES.coinsPerRupee)} Coins`} onPress={() => navigation.navigate('VoucherSheet', {brand: b})} />)}</Card>
+      {VOUCHER_BRANDS.length ? <Card>{VOUCHER_BRANDS.map(b => <ListItem key={b} left={<BrandTile id={b} />} title={BRANDS[b].n} sub={`From ${fmt(Math.min(...voucherValues(b)) * RULES.coinsPerRupee)} Coins`} onPress={() => navigation.navigate('VoucherSheet', {brand: b})} />)}</Card> : <EmptyState text="No vouchers right now." />}
     </ScreenLayout>
   );
 };
@@ -85,21 +85,21 @@ export const VoucherSheet = ({navigation, route}: ScreenProps<'VoucherSheet'>) =
   const dispatch = useAppDispatch();
   const ledger = useAppSelector(selectLedger);
   const coins = useAppSelector(selectCoins);
-  const [value, setValue] = useState(VOUCHER_VALUES[0]);
+  const [value, setValue] = useState(voucherValues(brand)[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cost = value * 100;
+  const cost = value * RULES.coinsPerRupee;
   const plan = planBurn(ledger, cost);
   const go = async () => {
     setBusy(true);
     const res = await dispatch(redeem({brand, value}));
     setBusy(false);
-    if (redeem.fulfilled.match(res)) {navigation.replace('OrderDetails', {id: res.payload});} else {setError(res.error.message ?? 'Could not redeem');}
+    if (redeem.fulfilled.match(res)) {if (res.payload) {navigation.replace('OrderDetails', {id: res.payload});} else {navigation.replace('Orders');}} else {setError(res.error.message ?? 'Could not redeem');}
   };
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       <ListItem left={<BrandTile id={brand} />} title={`${BRANDS[brand].n} voucher`} />
-      <View style={styles.chips}>{VOUCHER_VALUES.map(v => <Chip key={v} label={inr(v)} on={v === value} onPress={() => setValue(v)} />)}</View>
+      <View style={styles.chips}>{voucherValues(brand).map(v => <Chip key={v} label={inr(v)} on={v === value} onPress={() => setValue(v)} />)}</View>
       <Text variant="title">{fmt(cost)} Coins</Text>
       {plan ? plan.map(p => <Text key={p.lot.id} variant="small" color="muted">{fmt(p.used)} from {p.lot.src} (expires {fmtDate(p.lot.exp)})</Text>)
         : <Text color="bad">You need {fmt(cost - coins)} more Coins for this voucher.</Text>}

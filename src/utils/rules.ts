@@ -10,7 +10,7 @@ export const DAY = 86400000;
 export let LIFE_DAYS = 90;
 export let SILVER = 30000;
 export let GOLD = 16000;
-export const RULES = {coinsPerRupee: 100, coinCapPct: 10, upiMerchantPct: 50, upiPersonPct: 20, autoPct: 50};
+export const RULES = {coinsPerRupee: 100, coinCapPct: 10, upiMerchantPct: 50, upiPersonPct: 20, autoPct: 50, /** Highest debit of a mandate, as a multiple of its amount. */ mandateMaxMult: 1.2};
 export interface RulesPayload {silver?: number; gold?: number; life_days?: number; coins_per_rupee?: number; coin_cap_pct?: number; upi_merchant_pct?: number; upi_person_pct?: number; auto_pct?: number}
 const pos = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
 /** Takes only positive numbers. Anything missing or invalid keeps the current value. */
@@ -96,9 +96,9 @@ export const toSilver = (coins: number): number => Math.max(0, SILVER - coins);
 export const isMerchant = (pn: string, mc?: string): boolean => !!mc || /store|shop|kirana|mart|bill|power/i.test(pn);
 export const upiCoins = (amount: number, merchant: boolean): number => Math.round((amount * (merchant ? RULES.upiMerchantPct : RULES.upiPersonPct)) / 100);
 export const autoCoins = (monthly: number): number => Math.round((monthly * RULES.autoPct) / 100);
-export const mandateMax = (amount: number): number => Math.max(amount, Math.round((amount * 1.2) / 100) * 100);
+export const mandateMax = (amount: number): number => Math.max(amount, Math.round((amount * RULES.mandateMaxMult) / 100) * 100);
 
-export interface LoanProduct {key: string; name: string; hint: string; min: number; max: number; rate: [number, number]; fee: [number, number]; tenures: number[]; flat?: boolean; kyc: 'min' | 'full'}
+export interface LoanProduct {key: string; name: string; hint: string; min: number; max: number; /** One rate and one fee for each lender. */ rate: number[]; fee: number[]; tenures: number[]; flat?: boolean; kyc: 'min' | 'full'}
 export const emiOf = (p: number, yearlyRate: number, months: number): number => {
   const m = yearlyRate / 1200;
   return m === 0 ? Math.round(p / months) : Math.round((p * m * Math.pow(1 + m, months)) / (Math.pow(1 + m, months) - 1));
@@ -106,7 +106,7 @@ export const emiOf = (p: number, yearlyRate: number, months: number): number => 
 const nearest1000 = (n: number): number => Math.round(n / 1000) * 1000;
 export const loanMax = (p: LoanProduct, income: number): number => nearest1000(Math.min(p.max, income * (p.flat ? 0.5 : 10)));
 export const loanStart = (p: LoanProduct, income: number): number => nearest1000(Math.min(p.max, income * (p.flat ? 0.5 : 6)));
-export const loanQuote = (p: LoanProduct, lender: 0 | 1, amount: number, months: number) => {
+export const loanQuote = (p: LoanProduct, lender: number, amount: number, months: number) => {
   const fee = p.flat ? p.fee[lender] : Math.round((amount * p.fee[lender]) / 100);
   const emi = p.flat ? amount + fee : emiOf(amount, p.rate[lender], months);
   const interest = p.flat ? 0 : emi * months - amount;

@@ -5,7 +5,7 @@ export type LedgerKind = 'earn' | 'bonus' | 'burn' | 'expire';
 export type TxKind = 'giftcard' | 'offer' | 'bill' | 'product' | 'merchant' | 'wallet' | 'loan';
 export type TxStatus = 'success' | 'refund_pending' | 'refunded' | 'failed';
 export type NotifCat = 'offers' | 'coins' | 'payments' | 'auto';
-export type PayMethod = 'UPI' | 'KAMALO Wallet' | 'Visa •• 4417' | 'Netbanking';
+export type PayMethod = 'UPI' | 'KAMALO Wallet' | 'Card' | 'Netbanking';
 
 export interface Lot { id: string; amt: number; left: number; earned: number; exp: number; src: string }
 export interface LedgerEntry { id: string; ts: number; kind: LedgerKind; coins: number; desc: string; lots: {id: string; used: number}[] }
@@ -20,15 +20,19 @@ export interface Notice { id: string; ts: number; cat: NotifCat; title: string; 
 export interface Mandate { id: string; n: string; amt: number; on: boolean; next: string; history: {ts: number; amt: number; ok: boolean}[] }
 export interface WalletTxn { id: string; ts: number; title: string; amt: number }
 export interface Card { status: 'none' | 'active'; frozen: boolean; online: boolean; pos: boolean; contactless: boolean; limit: number; num?: string; cvv?: string; exp?: string; last4?: string }
-export interface Loan { name: string; amt: number; lender: string; emi: number; tenure: number; ts: number }
-export interface Ticket { id: string; ts: number; cat: string; order: string; desc: string; status: 'Open' }
+export interface Loan { name: string; amt: number; lender: string; emi: number; tenure: number; ts: number; /** The lender's reference, from the server. */ id?: string }
+export interface Ticket { id: string; ts: number; cat: string; order: string; desc: string; status: string; reply?: string }
 export interface ShopOffer { id?: string; prod: string; price: number; disc: number }
 export interface Business { name: string; cat: string; city: string; upi: string; offers: ShopOffer[]; views: number; orders: number; earn: number; ts: number; link?: string }
 export interface Community { invited: number; active: number; coins: number; month: {spending: number; autoCoins: number; communityCoins: number; total: number} }
+/** Where the user's Coins came from (GET /v1/rewards/breakdown). */
+export interface CoinShare { key: string; label: string; percent: number }
+/** GET /v1/rewards/journey */
+export interface Journey { milestones: {id: string; title: string; status: 'locked' | 'in_progress' | 'done'}[]; rollover: {title: string; text: string} | null; goldTarget: number | null }
 export interface Payee { pa: string; pn: string; mc?: string }
 
-export interface Offer { id: string; spend: number; save: number; coins: number; cta: string; gc?: boolean; partner?: boolean }
-export interface Booster { id: string; mult: string; title: string; spend: number; coins: number; save: number; cta: string; ends: number }
+export interface Offer { id: string; spend: number; save: number; coins: number; cta: string; gc?: boolean; partner?: boolean; /** ISO date. */ validTill?: string }
+export interface Booster { id: string; mult: string; title: string; spend: number; coins: number; save: number; cta: string; ends: number; /** The server's own id, sent back at payment. */ sid?: string }
 export interface Product { n: string; p: number; m: number; c: number; cat: string; /** Server text, e.g. "In 2 days · free". Empty = not shown. */ delivery?: string }
 export interface Merchant { n: string; c: string; d: string; save: number; coins: number; /** Spend the saving is quoted on. */ minSpend?: number }
 

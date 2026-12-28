@@ -9,7 +9,9 @@ import {noticeActions} from '../features/notifications/slice';
 import {notify, readNotice} from '../features/notifications/thunks';
 import {syncFromServer} from '../features/sync/thunks';
 import {rewardsActions} from '../features/rewards/slice';
+import {clearDemoCatalog} from '../features/home/catalog';
 import {loadHome} from '../features/home/thunks';
+import {env} from '../services/env';
 import {useAppDispatch, useAppSelector} from '../hooks';
 import {openLink} from '../navigation/openLink';
 import {navigationRef} from '../navigation/ref';
@@ -22,11 +24,16 @@ import {SplashView} from '../screens/Auth/AuthScreens';
 import {authActions} from '../features/auth/slice';
 import {hydrate, persisted, RootState, store} from './store';
 
+if (!env.useMock) {clearDemoCatalog();}
 setTokenProvider(() => store.getState().auth.token);
 setSessionHandlers({
   getRefreshToken: () => store.getState().auth.refreshToken,
   onTokens: tokens => {store.dispatch(authActions.setTokens(tokens));},
-  onExpired: () => {store.dispatch(authActions.logout());},
+  onExpired: () => {
+    store.dispatch(authActions.logout());
+    store.dispatch(noticeActions.toast('Please log in again'));
+    if (navigationRef.isReady()) {navigationRef.reset({index: 0, routes: [{name: 'Login'}]});}
+  },
 });
 const theme = {...DarkTheme, colors: {...DarkTheme.colors, background: colors.bg, card: colors.surface, text: colors.text, border: colors.line, primary: colors.copper}};
 
@@ -65,7 +72,7 @@ const Boot = () => {
       if (loggedIn) {dispatch(syncFromServer());}
       setInitial(loggedIn ? 'Tabs' : 'Login');
       // Unlike the original, this does not add a new inbox item on every start.
-      if (loggedIn && !store.getState().notifications.items.some(n => n.title === 'Grocery Booster is live')) {
+      if (env.useMock && loggedIn && !store.getState().notifications.items.some(n => n.title === 'Grocery Booster is live')) {
         welcome = setTimeout(() => dispatch(notify({cat: 'offers', title: 'Grocery Booster is live', body: 'Earn 3X Coins on Blinkit till Wednesday.'})), 2500);
       }
     })();

@@ -1,7 +1,11 @@
 export const isMobile = (v: string): boolean => /^[6-9]\d{9}$/.test(v);
 export const isPan = (v: string): boolean => /^[A-Z]{5}\d{4}[A-Z]$/.test(v.toUpperCase());
 export const isAadhaar = (v: string): boolean => /^\d{12}$/.test(v.replace(/\s/g, ''));
+export const isDob = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v) && Date.parse(v) < Date.now();
 export const isUpiId = (v: string): boolean => /^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(v);
+
+import {PAY_LIMITS, LIMITS} from '../data/catalog';
+import {inr} from './format';
 
 export const messages = {
   mobile: 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9',
@@ -14,9 +18,12 @@ export const messages = {
   recharge: 'Enter a valid 10-digit number',
   upi: 'Enter a UPI ID like name@bank or a 10-digit mobile number',
   amount: 'Enter an amount',
-  upiLimit: 'UPI allows up to ₹1,00,000 per payment',
-  walletMin: 'Minimum ₹10',
-  walletMinKyc: 'Minimum KYC allows up to ₹10,000 a month',
+  // Getters, because the server can change the limits after this file is loaded.
+  get upiLimit() {return `UPI allows up to ${inr(PAY_LIMITS.upiPerPayment)} per payment`;},
+  get walletMin() {return `Minimum ${inr(PAY_LIMITS.walletMinTopup)}`;},
+  get walletMinKyc() {return `Minimum KYC allows up to ${inr(LIMITS.walletMonthly)} a month`;},
+  dob: 'Enter your date of birth as YYYY-MM-DD',
+  income: 'Enter your monthly income',
   walletBalance: 'Not enough wallet balance',
   walletLow: 'Wallet balance is low. Add money or pick another method.',
   ticket: 'Add a few more details (at least 10 characters)',
@@ -25,8 +32,8 @@ export const messages = {
 } as const;
 
 export const addMoneyError = (amount: number, kyc: string): string | null =>
-  !(amount >= 10) ? messages.walletMin : kyc === 'min' && amount > 10000 ? messages.walletMinKyc : null;
+  !(amount >= PAY_LIMITS.walletMinTopup) ? messages.walletMin : kyc === 'min' && amount > LIMITS.walletMonthly ? messages.walletMinKyc : null;
 export const sendMoneyError = (amount: number, balance: number): string | null =>
   !(amount > 0) ? messages.amount : amount > balance ? messages.walletBalance : null;
 export const upiAmountError = (amount: number): string | null =>
-  !(amount >= 1) ? messages.amount : amount > 100000 ? messages.upiLimit : null;
+  !(amount >= 1) ? messages.amount : amount > PAY_LIMITS.upiPerPayment ? messages.upiLimit : null;

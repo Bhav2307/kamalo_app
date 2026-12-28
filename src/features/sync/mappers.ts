@@ -1,7 +1,7 @@
-import {Business, Card, Community, Ledger, Loan, Mandate, Notice, NotifCat, Ticket, Transaction, TxKind, TxStatus, WalletTxn} from '../../types/models';
+import {Business, Card, CoinShare, Community, Journey, Preset, Ledger, Loan, Mandate, Notice, NotifCat, Ticket, Transaction, TxKind, TxStatus, WalletTxn} from '../../types/models';
 import {fmtDate} from '../../utils/format';
 import type {AuthUser} from '../auth/types';
-import type {ServerCard, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWalletEntry} from './types';
+import type {ServerBreakdown, ServerJourney, ServerCard, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWalletEntry} from './types';
 
 const ts = (iso?: string | null): number => {const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : Date.now();};
 const KINDS: TxKind[] = ['giftcard', 'offer', 'bill', 'product', 'merchant', 'wallet', 'loan'];
@@ -59,11 +59,25 @@ export const toNotice = (n: ServerNotice): Notice => {
   return {id: n.id, ts: ts(n.at), cat: CATS.includes(n.cat as NotifCat) ? (n.cat as NotifCat) : 'offers', title: n.title, body: n.body, read: n.read, ...(link ? {link} : {})};
 };
 
-export const toTicket = (t: ServerTicket): Ticket => ({id: t.id, ts: ts(t.at), cat: t.category, order: t.order_id, desc: t.desc, status: 'Open'});
+export const toTicket = (t: ServerTicket): Ticket => ({id: t.id, ts: ts(t.at), cat: t.category, order: t.order_id, desc: t.desc, status: t.status || 'Open', ...(t.reply ? {reply: t.reply} : {})});
 
-export const toLoan = (l: ServerLoan): Loan => ({name: l.name, amt: l.amount, lender: l.lender, emi: l.emi, tenure: l.tenure, ts: ts(l.at)});
+export const toLoan = (l: ServerLoan): Loan => ({name: l.name, amt: l.amount, lender: l.lender, emi: l.emi, tenure: l.tenure, ts: ts(l.at), id: l.id});
 
 export const toWalletTxn = (e: ServerWalletEntry): WalletTxn => ({id: e.id, ts: ts(e.at), title: e.title, amt: e.amount});
+
+export const toBreakdown = (b: ServerBreakdown | null): CoinShare[] =>
+  (b?.items ?? []).filter(i => !!i.label && Number.isFinite(i.percent)).map(i => ({key: i.key ?? i.label, label: i.label, percent: i.percent}));
+
+const STAGES = ['locked', 'in_progress', 'done'] as const;
+export const toJourney = (j: ServerJourney | null): Journey => ({
+  milestones: (j?.milestones ?? []).filter(m => !!m.title).map(m => ({id: m.id, title: m.title, status: STAGES.find(x => x === m.status) ?? 'locked'})),
+  rollover: j?.rollover?.text ? j.rollover : null, goldTarget: j?.gold?.achievers_target || null,
+});
+
+const SEGMENTS: Preset[] = ['active', 'new', 'near', 'silver', 'expiring'];
+/** Decides the order of the Home sections. The server's word wins. Until it sends one, the app works it out from the user's own numbers. */
+export const toSegment = (sent: string | undefined, u: {coins: number; silver: number; soonCoins: number; paid: boolean}): Preset =>
+  SEGMENTS.find(x => x === sent) ?? (!u.paid ? 'new' : u.soonCoins > 0 ? 'expiring' : u.coins >= u.silver ? 'silver' : u.coins >= u.silver * 0.85 ? 'near' : 'active');
 
 export const toCommunity = (c: ServerCommunity): Community => ({
   invited: c.invited ?? 0, active: c.active_this_month ?? 0, coins: c.community_coins ?? 0,

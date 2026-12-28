@@ -9,7 +9,7 @@ import {toTransaction} from '../sync/mappers';
 import type {ServerOrder} from '../sync/types';
 import {Transaction, TxKind} from '../../types/models';
 import {inr, fmt, randomDigits, uid} from '../../utils/format';
-import {balance, coinDiscount} from '../../utils/rules';
+import {balance, coinDiscount, RULES} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 import {noticeActions} from '../notifications/slice';
 import {notify} from '../notifications/thunks';
@@ -29,7 +29,7 @@ export const pay = createAsyncThunk<PayResult, PayInput, {state: RootState}>(
     const coinsNow = balance(state.rewards.ledger);
     const discount = useCoins && !request.noCoins ? coinDiscount(request.amount, coinsNow) : 0;
     const amount = request.amount - discount;
-    const coinsUsed = discount * 100;
+    const coinsUsed = discount * RULES.coinsPerRupee;
     if (method === 'KAMALO Wallet' && state.wallet.bal < amount) {throw new Error(messages.walletLow);}
     if (inFlight) {throw new Error('A payment is already in progress');}
     inFlight = true;
@@ -59,7 +59,7 @@ export const pay = createAsyncThunk<PayResult, PayInput, {state: RootState}>(
         status: ok ? 'success' : method === 'KAMALO Wallet' ? 'failed' : 'refund_pending',
         ref: request.ref,
         ...(ok ? {} : {reason: 'Bank did not confirm the payment in time'}),
-        ...(ok && kind === 'giftcard' ? {code: `DEMO-${randomDigits(4)}-${randomDigits(4)}`, pin: randomDigits(6), revealed: false} : {}),
+        ...(env.useMock && ok && kind === 'giftcard' ? {code: `DEMO-${randomDigits(4)}-${randomDigits(4)}`, pin: randomDigits(6), revealed: false} : {}),
       };
       dispatch(ordersActions.add(tx));
       if (ok) {

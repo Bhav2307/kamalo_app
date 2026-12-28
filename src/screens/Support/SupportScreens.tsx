@@ -52,7 +52,7 @@ export const ChatScreen = ({navigation}: ScreenProps<'Chat'>) => {
     }>
       <View style={styles.bot}><Text>Hi! I'm the KAMALO assistant. Ask me about payments, refunds, Coins or Auto KAMALO.</Text></View>
       {chat.map((m, i) => <View key={i} style={m.me ? styles.me : styles.bot}><Text color={m.me ? 'ink' : 'text'}>{m.t}</Text></View>)}
-      <ChipRow scroll={false} options={['Where is my refund?', 'Coins not credited', 'Cancel Auto KAMALO', 'Talk to an agent']} value="" onChange={send} />
+      <ChipRow scroll={false} options={APP_SETTINGS.chatSuggestions} value="" onChange={send} />
     </ScreenLayout>
   );
 };
@@ -61,7 +61,7 @@ export const TicketFormScreen = ({navigation}: ScreenProps<'TicketForm'>) => {
   const dispatch = useAppDispatch();
   const orders = useAppSelector(s => s.orders.items);
   const {status, error} = useAppSelector(selectSupport);
-  const [cat, setCat] = useState(TICKET_TOPICS[0]);
+  const [cat, setCat] = useState(TICKET_TOPICS[0] ?? '');
   const [order, setOrder] = useState('None');
   const [desc, setDesc] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -95,7 +95,7 @@ export const TicketsScreen = ({navigation}: ScreenProps<'Tickets'>) => {
   return (
     <ScreenLayout title="My tickets" onBack={() => navigation.goBack()}>
       {tickets.length ? tickets.map(x => (
-        <Card key={x.id}><Text variant="bodyBold">{x.id} · {x.cat}</Text><Text color="muted">{x.desc}</Text><Text variant="small" color="faint">{fmtDate(x.ts)}</Text><Badge label={x.status} tone="sky" /></Card>
+        <Card key={x.id}><Text variant="bodyBold">{x.id} · {x.cat}</Text><Text color="muted">{x.desc}</Text><Text variant="small" color="faint">{fmtDate(x.ts)}</Text>{x.reply ? <Text>{x.reply}</Text> : null}<Badge label={x.status} tone="sky" /></Card>
       )) : <EmptyState text="No open tickets" />}
     </ScreenLayout>
   );

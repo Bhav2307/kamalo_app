@@ -5,9 +5,10 @@ import {useNavigation} from '@react-navigation/native';
 import {Badge, BrandTile, Button, Coin, Gradient, IconBox, IconName, ProgressBar, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, ErrorState, ListItem, SearchBar, Section, Skeleton} from '../../components/molecules';
 import {BoosterCarousel, OfferList, ProductList} from '../../components/organisms/OfferList';
-import {APP_SETTINGS, BOOSTERS, BRANDS, HERO, HOME_CONTENT, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
+import {APP_SETTINGS, BOOSTERS, BRANDS, HERO, HOME_CONTENT, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
 import {homeActions} from '../../features/home/slice';
 import {loadHome} from '../../features/home/thunks';
+import {syncFromServer} from '../../features/sync/thunks';
 import {selectCoins, selectExpiry} from '../../features/rewards/selectors';
 import {env} from '../../services/env';
 import {rewardsActions} from '../../features/rewards/slice';
@@ -36,6 +37,7 @@ export const HomeScreen = () => {
   const expiry = useAppSelector(selectExpiry);
   const [slide, setSlide] = useState(0);
   useEffect(() => {
+    if (HERO.length < 2) {return;}
     const timer = setTimeout(() => setSlide((slide + 1) % HERO.length), 4200);
     return () => clearTimeout(timer);
   }, [slide]);
@@ -53,8 +55,11 @@ export const HomeScreen = () => {
     if (kind === 'booster' && arg && BRANDS[arg]) {return offer(arg, true);}
     if (kind === 'tab' && (arg === 'Shop' || arg === 'Auto' || arg === 'Fincado')) {return tab(arg);}
     if (kind === 'screen' && (arg === 'Bills' || arg === 'Wallet' || arg === 'Vouchers' || arg === 'Card' || arg === 'Money' || arg === 'Ledger' || arg === 'Orders')) {return nav.navigate(arg);}
-    return heroAction[h.k]?.();
+    return (heroAction[h.k] ?? (() => tab('Shop')))();
   };
+  const refresh = () => {dispatch(loadHome()); dispatch(syncFromServer());};
+  const recent = rewards.recent.filter(id => BRANDS[id] && OFFERS.some(o => o.id === id));
+  const goldTarget = rewards.journey?.goldTarget;
   const quick: [string, IconName, Tone, () => void][] = [
     ['Pay bills', 'receipt', 'lime', () => nav.navigate('Bills')], ['Recharge', 'phone', 'sky', () => nav.navigate('BillPay', {category: 'Mobile'})],
     ['Wallet', 'wallet', 'violet', () => nav.navigate('Wallet')], ['Vouchers', 'gift', 'pink', () => nav.navigate('Vouchers')],
@@ -89,13 +94,13 @@ export const HomeScreen = () => {
         <SearchBar placeholder={t('What are you looking for?')} value={home.search} onChangeText={v => {dispatch(homeActions.setSearch(v));}} />
         {q ? (results.length
           ? <View style={styles.gap}>{results.map(o => <OfferList key={`${o.id}${o.spend}`} offers={[o]} onPress={() => offer(o.id)} />)}</View>
-          : <EmptyState text={`No offers for "${home.search}" today. Try fuel, grocery or shopping.`} />) : null}
+          : <EmptyState text={`No offers for "${home.search}" today.`} />) : null}
       </Section>
     ),
-    recent: rewards.recent.length ? (
+    recent: recent.length ? (
       <Section title={t('Recently Used')}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-          {rewards.recent.map(id => (
+          {recent.map(id => (
             <Pressable key={id} accessibilityRole="button" accessibilityLabel={BRANDS[id].n} onPress={() => offer(id)} style={styles.recent}>
               <BrandTile id={id} s={size.coinLg} /><Text variant="tiny" color="muted">{BRANDS[id].n}</Text>
             </Pressable>
@@ -103,7 +108,7 @@ export const HomeScreen = () => {
         </ScrollView>
       </Section>
     ) : null,
-    boosters: home.status === 'ready' ? <Section title={t('Booster Offers')}><BoosterCarousel items={BOOSTERS} onPress={b => offer(b.id, true)} /></Section> : null,
+    boosters: home.status === 'ready' && BOOSTERS.length ? <Section title={t('Booster Offers')}><BoosterCarousel items={BOOSTERS} onPress={b => offer(b.id, true)} /></Section> : null,
     close: !hasSilver(coins) ? (
       <Section title={t('Want Silver faster?')}>
         <Card>
@@ -116,9 +121,7 @@ export const HomeScreen = () => {
     money: (
       <Section title={t('Want Money?')}>
         <Card>
-          <ListItem icon="money" tone="good" title="Salary Advance" onPress={() => nav.navigate('Loan', {key: 'salary'})} />
-          <ListItem icon="wallet" tone="violet" title="Personal Loan" onPress={() => nav.navigate('Loan', {key: 'personal'})} />
-          <ListItem icon="store" tone="sky" title="Business Loan" onPress={() => nav.navigate('Loan', {key: 'business'})} />
+          {LOANS.slice(0, 3).map(l => <ListItem key={l.key} icon="money" tone="good" title={l.name} sub={l.hint} onPress={() => nav.navigate('Loan', {key: l.key})} />)}
           <ListItem icon="star" tone="amber" title="Raise Funds" onPress={() => nav.navigate('RaiseFunds')} />
           <Button variant="ghost" label="Explore Money Options" onPress={() => nav.navigate('Money')} />
         </Card>
@@ -152,13 +155,13 @@ export const HomeScreen = () => {
         <ChipRow options={MART_CATEGORIES} value={home.mart} onChange={v => dispatch(homeActions.setMart(v))} />
         {home.mart === 'Local'
           ? <Card>{MERCHANTS.map(m => <ListItem key={m.n} icon="store" tone="lime" title={m.n} sub={`${m.c} · ${m.d}`} onPress={() => nav.navigate('MerchantSheet', {name: m.n})} />)}</Card>
-          : <ProductList products={deals} onPress={p => nav.navigate('ProductSheet', {name: p.n})} />}
+          : !deals.length ? <EmptyState text="Nothing here yet." /> : <ProductList products={deals} onPress={p => nav.navigate('ProductSheet', {name: p.n})} />}
       </Section>
     ),
-    hunt: (
+    hunt: !HOME_CONTENT.hunt.steps.length ? null : (
       <Section title={t('KAMALO Treasure Hunt')}>
         <Card>
-          <Text color="muted">{rewards.mission.filter(Boolean).length}/4 done · complete all for {fmt(HOME_CONTENT.hunt.reward)} Coins</Text>
+          <Text color="muted">{rewards.mission.filter(Boolean).length}/{HOME_CONTENT.hunt.steps.length} done · complete all for {fmt(HOME_CONTENT.hunt.reward)} Coins</Text>
           {HOME_CONTENT.hunt.steps.map((h, i) => <ListItem key={h} icon={rewards.mission[i] ? 'check' : 'target'} tone={rewards.mission[i] ? 'good' : 'muted'} title={h} onPress={() => {if (env.useMock) {dispatch(rewardsActions.tickMission(i));}}} />)}
         </Card>
       </Section>
@@ -169,7 +172,7 @@ export const HomeScreen = () => {
         <Card>
           {hasSilver(coins) ? (
             <><Text variant="title">{inr(rewards.goldEarn)} / {inr(GOLD)}</Text><ProgressBar pct={(rewards.goldEarn / GOLD) * 100} tone="amber" />
-              <Text color="muted">{rewards.community}/100 Silver Achievers</Text><Button label="BUILD MY COMMUNITY" onPress={() => nav.navigate('ReferSheet')} /></>
+              <Text color="muted">{rewards.community}{goldTarget ? `/${goldTarget}` : ''} Silver Achievers</Text><Button label="BUILD MY COMMUNITY" onPress={() => nav.navigate('ReferSheet')} /></>
           ) : <Text color="muted">Locked. Reach Silver first.</Text>}
         </Card>
       </Section>
@@ -183,12 +186,12 @@ export const HomeScreen = () => {
     final: <Button label={t('CONTINUE MY KAMALO JOURNEY')} onPress={() => tab('Fincado')} />,
   };
 
-  const h = HERO[slide];
+  const h = HERO[slide % HERO.length] as (typeof HERO)[number] | undefined;
   return (
-    <TabShell onRefresh={() => dispatch(loadHome())}>
+    <TabShell onRefresh={refresh}>
       {loading ? <Skeleton height={size.hero} /> : home.status === 'error' ? (
         <ErrorState title="Couldn't load offers" text="Check your connection and try again." onRetry={() => dispatch(loadHome())} />
-      ) : (
+      ) : !h ? null : (
         <View style={styles.gap}>
           <Gradient name={h.g} decorated style={styles.hero}>
             <View style={styles.between}><Text variant="tiny" color="white">{h.eb.toUpperCase()}</Text>{h.tag ? <Badge label={h.tag} tone="copper" /> : null}</View>
@@ -196,7 +199,7 @@ export const HomeScreen = () => {
             <Text color="white">{h.p}</Text>
             <Button small label={`${h.cta} →`} onPress={() => runHero(h)} style={styles.start} />
           </Gradient>
-          <View style={styles.dots}>{HERO.map((x, i) => <Pressable key={x.k} accessibilityLabel={`Banner ${i + 1}`} onPress={() => setSlide(i)} style={[styles.dot, i === slide && styles.dotOn]} />)}</View>
+          <View style={styles.dots}>{HERO.map((x, i) => <Pressable key={x.k} accessibilityLabel={`Banner ${i + 1}`} onPress={() => setSlide(i)} style={[styles.dot, i === slide % HERO.length && styles.dotOn]} />)}</View>
         </View>
       )}
       <Card>

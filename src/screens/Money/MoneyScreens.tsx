@@ -1,17 +1,18 @@
 import React, {useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {Button, Icon, ProgressBar, Text, Toggle} from '../../components/atoms';
-import {Band, Card, ChipRow, FormField, ListItem, OtpBoxes, Row} from '../../components/molecules';
+import {Band, Card, ChipRow, EmptyState, FormField, ListItem, OtpBoxes, Row} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {LENDERS, LOANS} from '../../data/catalog';
+import {APP_SETTINGS, LENDERS, LOANS} from '../../data/catalog';
 import {selectLoans} from '../../features/loans/selectors';
-import {lendingKfs, lendingOffers} from '../../features/loans/api';
+import {LoanOffers, lendingKfs, lendingOffers} from '../../features/loans/api';
 import {acceptLoan, submitFunding} from '../../features/loans/thunks';
 import {env} from '../../services/env';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {size, space} from '../../theme';
-import {inr, uid} from '../../utils/format';
+import {demoValue} from '../../utils/demo';
+import {inr} from '../../utils/format';
 import {loanMax, LoanProduct, loanQuote, loanStart} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 
@@ -33,17 +34,24 @@ export const MoneyScreen = ({navigation}: ScreenProps<'Money'>) => {
   );
 };
 
-export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
-  const p = LOANS.find(x => x.key === route.params.key)!;
+export const LoanScreen = (props: ScreenProps<'Loan'>) => {
+  const p = LOANS.find(x => x.key === props.route.params.key);
+  if (!p) {return <ScreenLayout title="Loan" onBack={() => props.navigation.goBack()}><EmptyState text="This loan is not available right now." /></ScreenLayout>;}
+  return <LoanFlow {...props} p={p} />;
+};
+
+const LoanFlow = ({navigation, p}: ScreenProps<'Loan'> & {p: LoanProduct}) => {
   const dispatch = useAppDispatch();
   const kyc = useAppSelector(s => s.auth.kyc);
   const {status, error: failure} = useAppSelector(selectLoans);
   const [step, setStep] = useState<'check' | 'offers' | 'kfs' | 'sign' | 'done'>('check');
-  const [job, setJob] = useState('Salaried');
-  const [income, setIncome] = useState(45000);
+  const [job, setJob] = useState(APP_SETTINGS.loanForm.employment[0]);
+  const [incomeText, setIncomeText] = useState(demoValue('45000'));
+  const income = Number(incomeText) || 0;
+  const [offers, setOffers] = useState<LoanOffers | null>(null);
   const [employer, setEmployer] = useState('');
-  const [day, setDay] = useState('1');
-  const [lender, setLender] = useState<0 | 1>(0);
+  const [day, setDay] = useState(APP_SETTINGS.loanForm.salaryDates[0]);
+  const [lender, setLender] = useState(0);
   const [amount, setAmount] = useState(0);
   const [tenure, setTenure] = useState(p.tenures[Math.min(1, p.tenures.length - 1)]);
   const [consent, setConsent] = useState(false);
@@ -52,13 +60,19 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
   const [ref, setRef] = useState('');
   const [checking, setChecking] = useState(false);
   const [kfs, setKfs] = useState<{emi: number; fee: number; interest: number; total: number; rate: number} | null>(null);
-  const lenderId = lender === 0 ? 'A' : 'B';
-  const q = loanQuote(p, lender, amount, tenure);
+  // The server's own offers for this user win. Until it sends lenders, the list from the config is used (A, B, ... are its ids).
+  const lenders = offers?.lenders?.length ? offers.lenders
+    : LENDERS.slice(0, p.rate.length).map((name, i) => ({id: String.fromCharCode(65 + i), name, rate: p.rate[i], fee: p.fee[i]}));
+  const chosen = lenders[lender] as (typeof lenders)[number] | undefined;
+  const lenderId = chosen?.id ?? '';
+  const tenures = offers?.tenures?.length ? offers.tenures : p.tenures;
+  const max = offers?.max_amount || loanMax(p, income);
+  const q = loanQuote({...p, rate: lenders.map(x => x.rate), fee: lenders.map(x => x.fee)}, lender, amount, tenure);
   const sign = async (v: string) => {
     setCode(v);
     if (v.length !== 6 || status === 'loading') {return;}
-    const res = await dispatch(acceptLoan({key: p.key, loan: {name: p.name, amt: amount, lender: LENDERS[lender], emi: q.emi, tenure, ts: Date.now()}, app: {income, employment: job, lender: lenderId, otp: v}}));
-    if (acceptLoan.fulfilled.match(res)) {setRef(uid('LN')); setStep('done');} else {setCode('');}
+    const res = await dispatch(acceptLoan({key: p.key, loan: {name: p.name, amt: amount, lender: chosen?.name ?? '', emi: q.emi, tenure, ts: Date.now()}, app: {income, employment: job, lender: lenderId, otp: v}}));
+    if (acceptLoan.fulfilled.match(res)) {setRef(res.payload.id ?? ''); setStep('done');} else {setCode('');}
   };
   if (!allowed(p, kyc)) {
     return (
@@ -67,30 +81,30 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
       </ScreenLayout>
     );
   }
-  const change = (d: number) => setAmount(Math.min(loanMax(p, income), Math.max(p.min, amount + d)));
+  const change = (d: number) => setAmount(Math.min(max, Math.max(offers?.min_amount ?? p.min, amount + d)));
   return (
     <ScreenLayout title={p.name} onBack={() => navigation.goBack()}>
       <ProgressBar pct={{check: 25, offers: 50, kfs: 75, sign: 90, done: 100}[step]} tone="good" />
       {step === 'check' ? (
         <>
           <Text variant="small" color="muted">Employment</Text>
-          <ChipRow options={['Salaried', 'Self-employed', 'Business']} value={job} onChange={setJob} />
-          <Card>
-            <Row label="Monthly income" value={inr(income)} />
-            <View style={styles.between}>
-              <Button small variant="ghost" label="−5,000" onPress={() => setIncome(Math.max(15000, income - 5000))} />
-              <Button small variant="ghost" label="+5,000" onPress={() => setIncome(Math.min(300000, income + 5000))} />
-            </View>
-          </Card>
-          {p.key === 'salary' ? <><FormField label="Employer" value={employer} onChangeText={setEmployer} /><Text variant="small" color="muted">Salary date</Text><ChipRow options={['1', '5', '7', '10']} value={day} onChange={setDay} /></> : null}
+          <ChipRow options={APP_SETTINGS.loanForm.employment} value={job} onChange={setJob} />
+          <FormField label="Monthly income" keyboardType="number-pad" value={incomeText} onChangeText={v => {setIncomeText(v.replace(/\D/g, '')); setError(null);}} />
+          {p.key === 'salary' ? <><FormField label="Employer" value={employer} onChangeText={setEmployer} /><Text variant="small" color="muted">Salary date</Text><ChipRow options={APP_SETTINGS.loanForm.salaryDates} value={day} onChange={setDay} /></> : null}
           {error ? <Text color="bad">{error}</Text> : null}
           <Button label="Check offers" loading={checking} onPress={async () => {
+            if (!(income > 0)) {setError(messages.income); return;}
             setError(null);
             let start = loanStart(p, income);
             if (!env.useMock) {
               // The server decides who may borrow and how much. Its message is shown as it is.
               setChecking(true);
-              try {start = (await lendingOffers(p.key, income)).initial_amount || start;} catch (e) {setError((e as Error).message); setChecking(false); return;}
+              try {
+                const o = await lendingOffers(p.key, income);
+                start = o.initial_amount || start;
+                setOffers(o); setLender(0);
+                if (o.initial_tenure) {setTenure(o.initial_tenure);}
+              } catch (e) {setError((e as Error).message); setChecking(false); return;}
               setChecking(false);
             }
             setAmount(Math.max(p.min, start)); setStep('offers');
@@ -98,18 +112,19 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
         </>
       ) : step === 'offers' ? (
         <>
-          <Card>{LENDERS.map((l, i) => <ListItem key={l} icon="money" title={l} sub={p.flat ? `Flat fee ${inr(p.fee[i])}` : `${p.rate[i]}% a year · fee ${p.fee[i]}%`}
-            right={lender === i ? <Icon name="check" color="good" /> : <View />} onPress={() => setLender(i as 0 | 1)} />)}</Card>
+          <Card>{lenders.map((x, i) => <ListItem key={x.id} icon="money" title={x.name} sub={p.flat ? `Flat fee ${inr(x.fee)}` : `${x.rate}% a year · fee ${x.fee}%`}
+            right={lender === i ? <Icon name="check" color="good" /> : <View />} onPress={() => setLender(i)} />)}</Card>
           <Card>
             <Row label="Amount" value={inr(amount)} />
             <View style={styles.between}>
               {[-10000, -1000, 1000, 10000].map(d => <Button key={d} small variant="ghost" label={d > 0 ? `+${d}` : `${d}`} onPress={() => change(d)} />)}
             </View>
-            <Text variant="small" color="muted">Up to {inr(loanMax(p, income))}</Text>
-            {p.tenures.length > 1 ? <ChipRow options={p.tenures.map(x => `${x} months`)} value={`${tenure} months`} onChange={v => setTenure(parseInt(v, 10))} /> : null}
+            <Text variant="small" color="muted">Up to {inr(max)}</Text>
+            {tenures.length > 1 ? <ChipRow options={tenures.map(x => `${x} months`)} value={`${tenure} months`} onChange={v => setTenure(parseInt(v, 10))} /> : null}
           </Card>
           <Card><Row label={p.flat ? 'Repay on salary date' : 'EMI'} value={inr(q.emi)} tone="copperHi" /><Row label="Total payable" value={inr(q.total)} /></Card>
-          <Button label="Continue" loading={checking} onPress={async () => {
+          {error ? <Text color="bad">{error}</Text> : null}
+          <Button label="Continue" loading={checking} disabled={!chosen} onPress={async () => {
             setKfs(null);
             if (!env.useMock) {
               setChecking(true);
@@ -123,7 +138,7 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
         <>
           <Card>
             <Text variant="title">Key Fact Statement</Text>
-            <Row label="Lender" value={LENDERS[lender]} /><Row label="Loan amount" value={inr(amount)} /><Row label="Interest rate" value={p.flat ? 'Flat fee' : `${kfs?.rate ?? p.rate[lender]}% a year`} />
+            <Row label="Lender" value={chosen?.name ?? ''} /><Row label="Loan amount" value={inr(amount)} /><Row label="Interest rate" value={p.flat ? 'Flat fee' : `${kfs?.rate ?? chosen?.rate}% a year`} />
             <Row label="Processing fee" value={inr(kfs?.fee ?? q.fee)} /><Row label="Total interest" value={inr(kfs?.interest ?? q.interest)} /><Row label="Tenure" value={`${tenure} month${tenure > 1 ? 's' : ''}`} /><Row label="Total payable" value={inr(kfs?.total ?? q.total)} />
           </Card>
           <ListItem title="I accept the Key Fact Statement" right={<Toggle label="Accept" on={consent} onPress={() => {setConsent(!consent); setError(null);}} />} />
@@ -138,7 +153,7 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
         </>
       ) : (
         <>
-          <View style={styles.centre}><Icon name="check" color="good" size={size.coinXl} /><Text variant="h2">Approved!</Text><Text color="muted">Reference {ref}</Text></View>
+          <View style={styles.centre}><Icon name="check" color="good" size={size.coinXl} /><Text variant="h2">Approved!</Text>{ref ? <Text color="muted">Reference {ref}</Text> : null}</View>
           <Button label="Back to home" onPress={() => navigation.popTo('Tabs', {screen: 'Home'})} />
         </>
       )}
@@ -148,7 +163,7 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
 
 export const RaiseFundsScreen = ({navigation}: ScreenProps<'RaiseFunds'>) => {
   const [name, setName] = useState('');
-  const [stage, setStage] = useState('Idea');
+  const [stage, setStage] = useState(APP_SETTINGS.loanForm.stages[0]);
   const [amount, setAmount] = useState('');
   const [pitch, setPitch] = useState('');
   const [missing, setMissing] = useState(false);
@@ -164,7 +179,7 @@ export const RaiseFundsScreen = ({navigation}: ScreenProps<'RaiseFunds'>) => {
         <>
           <Band g="sunset" eyebrow="For your idea or venture" title="Raise Funds" />
           <FormField label="Business name" value={name} onChangeText={v => {setName(v); setMissing(false);}} error={missing ? ' ' : null} />
-          <ChipRow options={['Idea', 'Early revenue', 'Growing', 'Established']} value={stage} onChange={setStage} />
+          <ChipRow options={APP_SETTINGS.loanForm.stages} value={stage} onChange={setStage} />
           <FormField label="Amount needed" keyboardType="number-pad" value={amount} onChangeText={setAmount} />
           <FormField label="Your pitch" multiline value={pitch} onChangeText={setPitch} />
           {failure ? <Text color="bad">{failure}</Text> : null}
