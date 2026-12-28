@@ -29,8 +29,17 @@ export const PAY_METHODS: PayMethodInfo[] = [
 /** Rupee limits shown on the KYC and Wallet screens (GET /v1/config, key "limits"). */
 export const LIMITS = {walletMonthly: 10000, walletBalance: 200000};
 
-/** Shown on the Auto screen until the server sends the user's own numbers (GET /v1/auto/community). */
-export const COMMUNITY_DEMO = {invited: 37, active: 12, coins: 6500, month: {spending: 12000, autoCoins: 6500, communityCoins: 50, total: 18550}};
+/** Shown on the Auto screen until the server sends the user's own numbers (GET /v1/auto/community). A new user has nothing yet, so these are zeros. */
+export const COMMUNITY_EMPTY = {invited: 0, active: 0, coins: 0, month: {spending: 0, autoCoins: 0, communityCoins: 0, total: 0}};
+
+/** Texts, links and small lists the server can change (GET /v1/config). These are the built-in defaults. */
+export const APP_SETTINGS = {
+  support: {email: 'grievance@kamalo.example', hours: 'Mon to Sat, 9 AM to 6 PM', officer: 'Grievance officer'},
+  links: {referralBase: 'kamalo.app/j', shopBase: 'kamalo.example/shop', shareText: ''},
+  quickAmounts: {scan: [100, 200, 500, 1000], wallet: [500, 1000, 2000, 5000]},
+  businessCategories: ['Grocery', 'Food', 'Fashion', 'Electronics', 'Services', 'Beauty', 'Home'],
+  welcomeOffer: {offerId: 'amz', denomination: 1000, save: 10, coins: 1000},
+};
 
 export const BRANDS: Record<string, {n: string; c: string; i: string}> = {
   hp: {n: 'HP Pay', c: 'Fuel', i: 'HP'}, amz: {n: 'Amazon', c: 'Shopping', i: 'a'}, blk: {n: 'Blinkit', c: 'Grocery', i: 'b'},
@@ -89,7 +98,7 @@ export const BILLERS: Record<string, string[]> = {
   Gas: ['Indraprastha Gas', 'Mahanagar Gas', 'Indane LPG'], Water: ['Delhi Jal Board', 'Noida Authority'],
   FASTag: ['NHAI FASTag', 'Paytm FASTag', 'ICICI FASTag'], Insurance: ['LIC', 'HDFC Life', 'Star Health'],
 };
-export const PLANS = [
+export const PLANS: {price: number; text: string; popular?: boolean; coins?: number}[] = [
   {price: 199, text: '28 days · 1.5 GB/day · Unlimited calls'}, {price: 299, text: '28 days · 2 GB/day · Unlimited calls', popular: true},
   {price: 479, text: '56 days · 1.5 GB/day · Unlimited calls'}, {price: 719, text: '84 days · 2 GB/day · Unlimited calls'},
   {price: 2999, text: '365 days · 2.5 GB/day · Unlimited calls'},

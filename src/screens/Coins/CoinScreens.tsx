@@ -75,7 +75,7 @@ export const VouchersScreen = ({navigation}: ScreenProps<'Vouchers'>) => {
   return (
     <ScreenLayout title={t('Gift vouchers')} onBack={() => navigation.goBack()}>
       <Card><Text variant="tiny" color="copperHi">YOU CAN REDEEM</Text><Text variant="h2">{fmt(coins)} Coins</Text><Text color="muted">Worth {inr(coinValue(coins))} in vouchers</Text></Card>
-      <Card>{VOUCHER_BRANDS.map(b => <ListItem key={b} left={<BrandTile id={b} />} title={BRANDS[b].n} sub="10,000+ Coins" onPress={() => navigation.navigate('VoucherSheet', {brand: b})} />)}</Card>
+      <Card>{VOUCHER_BRANDS.map(b => <ListItem key={b} left={<BrandTile id={b} />} title={BRANDS[b].n} sub={`From ${fmt(Math.min(...VOUCHER_VALUES) * RULES.coinsPerRupee)} Coins`} onPress={() => navigation.navigate('VoucherSheet', {brand: b})} />)}</Card>
     </ScreenLayout>
   );
 };

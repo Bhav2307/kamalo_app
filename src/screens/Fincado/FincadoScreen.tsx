@@ -2,7 +2,7 @@ import React from 'react';
 import {useNavigation} from '@react-navigation/native';
 import {Button, ProgressBar, Text} from '../../components/atoms';
 import {Card, ListItem, Row, Section, Stat, StatRow} from '../../components/molecules';
-import {HOME_CONTENT} from '../../data/catalog';
+import {APP_SETTINGS, BOOSTERS, HOME_CONTENT} from '../../data/catalog';
 import {selectCoins, selectExpiry, selectTotals} from '../../features/rewards/selectors';
 import {env} from '../../services/env';
 import {rewardsActions} from '../../features/rewards/slice';
@@ -53,7 +53,7 @@ export const FincadoScreen = () => {
       </Card>
       <Section title="Your next best action">
         <Card>
-          <ListItem icon="bolt" tone="violet" title="USE NOW" sub="Grocery Booster · 3X Coins" onPress={() => nav.navigate('OfferSheet', {id: 'blk', booster: true})} />
+          {BOOSTERS[0] ? <ListItem icon="bolt" tone="violet" title="USE NOW" sub={`${BOOSTERS[0].title} · ${BOOSTERS[0].mult} Coins`} onPress={() => nav.navigate('OfferSheet', {id: BOOSTERS[0].id, booster: true})} /> : null}
           <ListItem icon="auto" tone="sky" title="ACTIVATE" sub="Auto KAMALO" onPress={() => nav.navigate('AutoAdd')} />
           <ListItem icon="users" tone="teal" title="INVITE" sub="Grow your community" onPress={refer} />
         </Card>
@@ -74,7 +74,7 @@ export const FincadoScreen = () => {
       <Card>
         <Text variant="title">My Community</Text><Row label="Active members" value="87" /><Row label="Community Coins" value="15,000" />
         <Button variant="ghost" label="SHARE WITH COMMUNITY" onPress={refer} />
-        <Button variant="link" label="Copy link" onPress={() => {copy(`kamalo.app/j/${referralCode}`); dispatch(noticeActions.toast('Link copied'));}} />
+        <Button variant="link" label="Copy link" onPress={() => {copy(`${APP_SETTINGS.links.referralBase}/${referralCode}`); dispatch(noticeActions.toast('Link copied'));}} />
       </Card>
       <Card>
         <ListItem icon="clock" tone="teal" title="Coin ledger" onPress={() => nav.navigate('Ledger')} />

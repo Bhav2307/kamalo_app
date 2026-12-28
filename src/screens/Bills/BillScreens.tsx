@@ -35,7 +35,7 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
   const [busy, setBusy] = useState(false);
   const [plans, setPlans] = useState(false);
   const [bill, setBill] = useState<ServerBill | null>(null);
-  const list = BILLERS[category].filter(b => b.toLowerCase().includes(q.toLowerCase()));
+  const list = (BILLERS[category] ?? []).filter(b => b.toLowerCase().includes(q.toLowerCase()));
   const fetchBill = async () => {
     if (num.length < 6) {setError(messages.consumer); return;}
     setBusy(true);
@@ -57,7 +57,7 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
           {mobile ? (
             plans ? (
               <Card>{PLANS.map(p => <ListItem key={p.price} icon="phone" tone="sky" title={`${inr(p.price)}${p.popular ? ' · Popular' : ''}`} sub={p.text}
-                onPress={() => navigation.navigate('Payment', {request: {kind: 'bill', title: `${biller} recharge · ${num}`, brand: 'jio', amount: p.price, coins: p.price, ref: `BBPS${randomDigits(10)}`, server: {purpose: 'recharge', number: num, operatorName: biller, planPrice: p.price}}})} />)}</Card>
+                onPress={() => navigation.navigate('Payment', {request: {kind: 'bill', title: `${biller} recharge · ${num}`, brand: 'jio', amount: p.price, coins: p.coins ?? p.price, ref: `BBPS${randomDigits(10)}`, server: {purpose: 'recharge', number: num, operatorName: biller, planPrice: p.price}}})} />)}</Card>
             ) : (
               <>
                 <FormField label="Mobile number" keyboardType="number-pad" maxLength={10} value={num} error={error} onChangeText={v => {setNum(v.replace(/\D/g, '')); setError(null);}} />

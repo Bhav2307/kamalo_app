@@ -1,5 +1,5 @@
 /** In-app stand-in for a server. Response shapes follow the log entries of the original app. */
-import {APP_CONFIG, BANKS, HOME_CONTENT, LIMITS, BOOSTERS, BRANDS, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, OFFERS, SHOP_CATEGORIES, SYNONYMS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../data/catalog';
+import {APP_SETTINGS, APP_CONFIG, BANKS, HOME_CONTENT, LIMITS, BOOSTERS, BRANDS, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, OFFERS, SHOP_CATEGORIES, SYNONYMS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../data/catalog';
 import {GOLD, LIFE_DAYS, RULES, SILVER} from '../utils/rules';
 import {randomDigits, uid} from '../utils/format';
 
@@ -26,6 +26,10 @@ export const mockFetch = async (url: string, init: RequestInit = {}) => {
       limits: {min_kyc: {wallet_monthly: LIMITS.walletMonthly}, full_kyc: {wallet_balance: LIMITS.walletBalance}},
       city: APP_CONFIG.city, interests: INTERESTS, banks: BANKS, lenders: LENDERS, loans: LOANS,
       languages: LANGUAGES.map(([code, name, sub]) => ({code, name, sub})),
+      quick_amounts: APP_SETTINGS.quickAmounts, business_categories: APP_SETTINGS.businessCategories,
+      support: {grievance_email: APP_SETTINGS.support.email, grievance_hours: APP_SETTINGS.support.hours, grievance_officer: APP_SETTINGS.support.officer},
+      links: {referral_base_url: APP_SETTINGS.links.referralBase, shop_base_url: APP_SETTINGS.links.shopBase, share_text: APP_SETTINGS.links.shareText},
+      welcome_offer: {offer_id: APP_SETTINGS.welcomeOffer.offerId, denomination: APP_SETTINGS.welcomeOffer.denomination, save: APP_SETTINGS.welcomeOffer.save, coins: APP_SETTINGS.welcomeOffer.coins},
     });
   }
   if (get && route === '/v1/home/content') {

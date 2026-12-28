@@ -59,7 +59,7 @@ export const ProductSheet = ({navigation, route}: ScreenProps<'ProductSheet'>) =
     <SheetLayout onClose={() => navigation.goBack()}>
       <Text variant="h3">{p.n}</Text>
       <Text variant="h2">{inr(p.p)} <Text color="faint">{inr(p.m)}</Text></Text>
-      <Row label="You save" value={inr(p.m - p.p)} tone="good" /><Row label="Coins you earn" value={fmt(p.c)} tone="copperHi" /><Row label="Delivery" value="In 2 days · free" />
+      <Row label="You save" value={inr(p.m - p.p)} tone="good" /><Row label="Coins you earn" value={fmt(p.c)} tone="copperHi" />{p.delivery ? <Row label="Delivery" value={p.delivery} /> : null}
       <Journey coins={coins} add={p.c} />
       <Button label={`BUY NOW · ${inr(p.p)}`} onPress={() => navigation.replace('Payment', {request: {kind: 'product', title: p.n, brand: null, amount: p.p, coins: p.c, server: {purpose: 'product', productName: p.n}}})} />
     </SheetLayout>
@@ -74,7 +74,7 @@ export const MerchantSheet = ({navigation, route}: ScreenProps<'MerchantSheet'>)
     <SheetLayout onClose={() => navigation.goBack()}>
       <Text variant="h3">{m.n}</Text>
       <Text color="muted">{m.c} · {m.d}</Text>
-      <Row label="Saving on ₹1,000+" value={inr(m.save)} tone="good" /><Row label="Coins you earn" value={fmt(m.coins)} tone="copperHi" />
+      <Row label={`Saving on ${inr(m.minSpend ?? 1000)}+`} value={inr(m.save)} tone="good" /><Row label="Coins you earn" value={fmt(m.coins)} tone="copperHi" />
       <FormField label="Amount to pay" keyboardType="number-pad" value={amount} error={error} onChangeText={v => {setAmount(v.replace(/\D/g, '')); setError(null);}} />
       <Button label="PAY AT STORE" onPress={() => {
         if (!(Number(amount) >= 1)) {setError(messages.amount); return;}

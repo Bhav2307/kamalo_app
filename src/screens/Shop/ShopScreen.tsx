@@ -1,10 +1,11 @@
 import React from 'react';
 import {useNavigation} from '@react-navigation/native';
 import {Text} from '../../components/atoms';
-import {Card, ChipRow, EmptyState, ListItem, SearchBar, Section, Segmented} from '../../components/molecules';
+import {Card, ChipRow, EmptyState, ErrorState, ListItem, SearchBar, Section, Segmented, Skeleton} from '../../components/molecules';
 import {BoosterCarousel, OfferList} from '../../components/organisms/OfferList';
 import {BOOSTERS, BRANDS, MERCHANTS, OFFERS, SHOP_CATEGORIES, SYNONYMS} from '../../data/catalog';
 import {homeActions} from '../../features/home/slice';
+import {loadHome} from '../../features/home/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import {Offer} from '../../types/models';
 import {inr, fmt} from '../../utils/format';
@@ -14,20 +15,26 @@ export const ShopScreen = () => {
   const nav = useNavigation();
   const t = useT();
   const dispatch = useAppDispatch();
-  const {shopMode, shopCat, shopQuery} = useAppSelector(s => s.home);
+  const {shopMode, shopCat: pickedCat, shopQuery, status} = useAppSelector(s => s.home);
+  // The stored pick may not exist in the server's list, so fall back to the list's first entry.
+  const shopCat = SHOP_CATEGORIES.includes(pickedCat) ? pickedCat : SHOP_CATEGORIES[0];
+  const all = shopCat === SHOP_CATEGORIES[0];
   const q = shopQuery.trim().toLowerCase();
   const term = SYNONYMS[q] ?? q;
   const list = OFFERS.filter(o => {
     const b = BRANDS[o.id];
     if (q) {return b.n.toLowerCase().includes(term) || b.c.toLowerCase().includes(term);}
-    return shopCat === 'Hot' || b.c === shopCat;
+    return all || b.c === shopCat;
   });
   const top = (score: (o: Offer) => number) => [...list].sort((a, b) => score(b) - score(a))[0];
   const best: [string, Offer][] = list.length > 1 ? [
     ['Best saving', top(o => o.save / o.spend)], ['Best Coins', top(o => o.coins / o.spend)], ['Best overall', top(o => (o.save + o.coins / 100) / o.spend)],
   ] : [];
+  if (status === 'error' && !OFFERS.length) {
+    return <TabShell onRefresh={() => dispatch(loadHome())}><ErrorState title="Couldn't load offers" text="Check your connection and try again." onRetry={() => dispatch(loadHome())} /></TabShell>;
+  }
   return (
-    <TabShell>
+    <TabShell onRefresh={() => dispatch(loadHome())}>
       <Text variant="h2">{t('Shop & KAMALO')}</Text>
       <Text color="muted">Shop online or offline. Save more. Earn KAMALO Coins.</Text>
       <SearchBar placeholder="Search brands or categories" value={shopQuery} onChangeText={v => {dispatch(homeActions.setShopQuery(v));}} />
@@ -35,10 +42,12 @@ export const ShopScreen = () => {
       {shopMode === 'offline' ? (
         <Section title={t('Nearby merchants')}>
           <Text color="muted">Pay at the counter and earn Coins</Text>
+          {status === 'loading' && !MERCHANTS.length ? <Skeleton height={120} /> : !MERCHANTS.length ? <EmptyState text="No merchants near you yet." /> : null}
           <Card>{MERCHANTS.map(m => <ListItem key={m.n} icon="store" tone="lime" title={m.n} sub={`${m.c} · ${m.d} · Save ${inr(m.save)} · ${fmt(m.coins)} Coins`} onPress={() => nav.navigate('MerchantSheet', {name: m.n})} />)}</Card>
         </Section>
       ) : (
         <>
+          {status === 'loading' && !OFFERS.length ? <Skeleton height={160} /> : null}
           <ChipRow options={SHOP_CATEGORIES} value={shopCat} onChange={v => dispatch(homeActions.setShopCat(v))} />
           {best.length ? (
             <Section title={t('Your best options')}>
@@ -47,9 +56,9 @@ export const ShopScreen = () => {
           ) : null}
           <Section title="Offers">
             {list.length ? <OfferList offers={list} onPress={o => nav.navigate('OfferSheet', {id: o.id})} />
-              : <EmptyState text="No offers match yet. Try fuel, grocery, movie or shopping." />}
+              : <EmptyState text={`No offers match yet. Try ${SHOP_CATEGORIES.slice(1, 5).join(', ').toLowerCase()}.`} />}
           </Section>
-          <Section title={t('Booster offers')}><BoosterCarousel items={BOOSTERS} onPress={b => nav.navigate('OfferSheet', {id: b.id, booster: true})} /></Section>
+          {BOOSTERS.length ? <Section title={t('Booster offers')}><BoosterCarousel items={BOOSTERS} onPress={b => nav.navigate('OfferSheet', {id: b.id, booster: true})} /></Section> : null}
         </>
       )}
     </TabShell>

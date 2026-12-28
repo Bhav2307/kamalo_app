@@ -3,7 +3,7 @@ import {StyleSheet, View} from 'react-native';
 import {Badge, Button, Input, Text} from '../../components/atoms';
 import {Band, Card, ChipRow, EmptyState, ListItem, Row, SearchBar, FormField} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {FAQ, TICKET_TOPICS} from '../../data/catalog';
+import {APP_SETTINGS, FAQ, TICKET_TOPICS} from '../../data/catalog';
 import {selectSupport} from '../../features/support/selectors';
 import {askAssistant, raiseTicket} from '../../features/support/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
@@ -29,7 +29,7 @@ export const HelpScreen = ({navigation}: ScreenProps<'Help'>) => {
       <Button label="Chat with us" icon="chat" onPress={() => navigation.navigate('Chat')} />
       <Button variant="ghost" label="Raise a ticket" onPress={() => navigation.navigate('TicketForm')} />
       {tickets.length ? <Button variant="ghost" label={`My tickets (${tickets.length})`} onPress={() => navigation.navigate('Tickets')} /> : null}
-      <Card><Text variant="title">Grievance officer</Text><Row label="Email" value="grievance@kamalo.example" /><Row label="Hours" value="Mon to Sat, 9 AM to 6 PM" /></Card>
+      <Card><Text variant="title">{APP_SETTINGS.support.officer}</Text><Row label="Email" value={APP_SETTINGS.support.email} /><Row label="Hours" value={APP_SETTINGS.support.hours} /></Card>
     </ScreenLayout>
   );
 };

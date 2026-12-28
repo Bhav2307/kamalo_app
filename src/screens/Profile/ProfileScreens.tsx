@@ -4,7 +4,7 @@ import {Avatar, Badge, Button, Text} from '../../components/atoms';
 import {Card, ChipRow, FormField, ListItem, Row, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {LANGUAGES, PRESETS} from '../../data/catalog';
+import {APP_SETTINGS, LANGUAGES, PRESETS} from '../../data/catalog';
 import {getReferral} from '../../features/auth/api';
 import {env} from '../../services/env';
 import {changeLang, logoutUser, saveDetails} from '../../features/auth/thunks';
@@ -144,7 +144,7 @@ export const ReferSheet = ({navigation}: ScreenProps<'ReferSheet'>) => {
     if (env.useMock) {return;}
     getReferral().then(r => setServer({url: r.links[0]?.url ?? '', joined: r.joined})).catch(() => {});
   }, []);
-  const link = server?.url || `kamalo.app/j/${code}`;
+  const link = server?.url || `${APP_SETTINGS.links.referralBase}/${code}`;
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       <Text variant="h3">Refer & Earn</Text>

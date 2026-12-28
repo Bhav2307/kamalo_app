@@ -4,7 +4,8 @@ import {Button, Chip, Text} from '../../components/atoms';
 import {Band, Card, ChipRow, EmptyState, FormField, ListItem, PinPad, Section} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {LIMITS, PEOPLE} from '../../data/catalog';
+import {APP_SETTINGS, LIMITS, PEOPLE} from '../../data/catalog';
+import {env} from '../../services/env';
 import {selectWallet} from '../../features/wallet/selectors';
 import {sendMoney} from '../../features/wallet/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
@@ -54,7 +55,7 @@ export const AddMoneySheet = ({navigation}: ScreenProps<'AddMoney'>) => {
     <SheetLayout onClose={() => navigation.goBack()}>
       <Text variant="h3">Add money</Text>
       <FormField label="Amount" keyboardType="number-pad" value={amount} error={error} onChangeText={v => {setAmount(v.replace(/\D/g, '')); setError(null);}} />
-      <ChipRow options={['+500', '+1000', '+2000', '+5000']} value={`+${amount}`} onChange={v => setAmount(v.slice(1))} />
+      <ChipRow options={APP_SETTINGS.quickAmounts.wallet.map(a => `+${a}`)} value={`+${amount}`} onChange={v => setAmount(v.slice(1))} />
       <Button label="Proceed" onPress={() => {
         const e = addMoneyError(Number(amount), kyc);
         if (e) {setError(e); return;}
@@ -69,7 +70,7 @@ export const SendMoneySheet = ({navigation}: ScreenProps<'SendMoney'>) => {
   const toast = useToast();
   const balance = useAppSelector(s => s.wallet.bal);
   const people = useAppSelector(s => s.wallet.people);
-  const contacts: {id: string; name: string; sub?: string}[] = people?.length ? people : PEOPLE.map(([name, sub]) => ({id: name, name, sub}));
+  const contacts: {id: string; name: string; sub?: string}[] = people?.length ? people : !env.useMock ? [] : PEOPLE.map(([name, sub]) => ({id: name, name, sub}));
   const [person, setPerson] = useState<{id: string; name: string} | null>(null);
   const [amount, setAmount] = useState('500');
   const [pin, setPin] = useState('');

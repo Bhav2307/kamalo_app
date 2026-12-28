@@ -5,7 +5,7 @@ import {Button, Icon, ProgressBar, Text, Toggle} from '../../components/atoms';
 import {Card, EmptyState, ListItem, PinPad, Row, SearchBar, Section, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {AUTO_CATEGORIES, COMMUNITY_DEMO} from '../../data/catalog';
+import {AUTO_CATEGORIES, COMMUNITY_EMPTY} from '../../data/catalog';
 import {selectAutoTotals, selectCommunity, selectMandates} from '../../features/auto/selectors';
 import {createMandate, removeMandate, sendPreDebitAlert, toggleMandate} from '../../features/auto/thunks';
 import {notify} from '../../features/notifications/thunks';
@@ -23,7 +23,7 @@ export const AutoScreen = () => {
   const dispatch = useAppDispatch();
   const list = useAppSelector(selectMandates);
   const totals = useAppSelector(selectAutoTotals);
-  const community = useAppSelector(selectCommunity) ?? COMMUNITY_DEMO;
+  const community = useAppSelector(selectCommunity) ?? COMMUNITY_EMPTY;
   return (
     <TabShell>
       <View style={styles.between}><Text variant="h2">{t('Auto KAMALO')}</Text><Button small label="Add" icon="plus" onPress={() => nav.navigate('AutoAdd')} /></View>

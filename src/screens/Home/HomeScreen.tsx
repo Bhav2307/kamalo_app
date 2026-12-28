@@ -5,7 +5,7 @@ import {useNavigation} from '@react-navigation/native';
 import {Badge, BrandTile, Button, Coin, Gradient, IconBox, IconName, ProgressBar, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, ErrorState, ListItem, SearchBar, Section, Skeleton} from '../../components/molecules';
 import {BoosterCarousel, OfferList, ProductList} from '../../components/organisms/OfferList';
-import {BOOSTERS, BRANDS, HERO, HOME_CONTENT, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
+import {APP_SETTINGS, BOOSTERS, BRANDS, HERO, HOME_CONTENT, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
 import {homeActions} from '../../features/home/slice';
 import {loadHome} from '../../features/home/thunks';
 import {selectCoins, selectExpiry} from '../../features/rewards/selectors';
@@ -73,9 +73,9 @@ export const HomeScreen = () => {
   const sections: Record<string, React.ReactNode> = {
     welcome: (
       <Section title="Welcome to KAMALO">
-        <Card><Text>Your first ₹1,000 Amazon gift card saves ₹10 and earns 1,000 Coins.</Text>
-          <Button label="START MY FIRST KAMALO" onPress={() => nav.navigate('OfferSheet', {id: 'amz', first: true})} /></Card>
-        <OfferList offers={OFFERS.filter(o => ['amz', 'swg', 'pvr'].includes(o.id))} onPress={o => offer(o.id)} />
+        <Card><Text>Your first {inr(APP_SETTINGS.welcomeOffer.denomination)} {BRANDS[APP_SETTINGS.welcomeOffer.offerId]?.n ?? ''} gift card saves {inr(APP_SETTINGS.welcomeOffer.save)} and earns {fmt(APP_SETTINGS.welcomeOffer.coins)} Coins.</Text>
+          <Button label="START MY FIRST KAMALO" onPress={() => nav.navigate('OfferSheet', {id: APP_SETTINGS.welcomeOffer.offerId, first: true})} /></Card>
+        <OfferList offers={OFFERS.filter(o => o.gc).slice(0, 3)} onPress={o => offer(o.id)} />
       </Section>
     ),
     hot: (
@@ -108,7 +108,7 @@ export const HomeScreen = () => {
       <Section title={t('Want Silver faster?')}>
         <Card>
           <Text variant="title">Only {fmt(toSilver(coins))} Coins to go</Text>
-          {['hp', 'blk', 'amz'].map(id => <ListItem key={id} left={<BrandTile id={id} />} title={`Use ${BRANDS[id].n}`} sub={`+${fmt(OFFERS.find(o => o.id === id)!.coins)} Coins`} onPress={() => offer(id)} />)}
+          {[...OFFERS].sort((a, b) => b.coins - a.coins).slice(0, 3).map(o => <ListItem key={o.id} left={<BrandTile id={o.id} />} title={`Use ${BRANDS[o.id].n}`} sub={`+${fmt(o.coins)} Coins`} onPress={() => offer(o.id)} />)}
           <Button label="Reach Silver Faster" onPress={() => tab('Fincado')} />
         </Card>
       </Section>
@@ -228,7 +228,7 @@ export const HomeScreen = () => {
       {home.status === 'ready' ? (
         <Section title={t('Spotlight')}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-            {['amz', 'myn', 'swg', 'pvr', 'flp'].map(id => (
+            {OFFERS.filter(o => o.gc || o.partner).slice(0, 5).map(({id}) => (
               <Pressable key={id} accessibilityRole="button" accessibilityLabel={BRANDS[id].n} onPress={() => offer(id)}>
                 <Card style={styles.spot}><BrandTile id={id} /><Text variant="bodyBold">{BRANDS[id].n}</Text></Card>
               </Pressable>

@@ -11,6 +11,7 @@ import type {ScreenProps} from '../../navigation/types';
 import {space} from '../../theme';
 import {copy} from '../../utils/clipboard';
 import {inr} from '../../utils/format';
+import {APP_SETTINGS} from '../../data/catalog';
 import {env} from '../../services/env';
 import {isUpiId, messages} from '../../utils/validators';
 
@@ -44,8 +45,8 @@ export const BusinessScreen = ({navigation}: ScreenProps<'Business'>) => {
   if (shop) {
     return (
       <ScreenLayout title={shop.name} onBack={() => navigation.goBack()}>
-        <Band g="emerald" eyebrow={`${shop.cat} · ${shop.city || 'India'}`} title="Your shop is live" text={shop.link ?? 'kamalo.example/shop'} />
-        <Button variant="ghost" label="Copy shop link" onPress={() => {copy(shop.link ?? 'kamalo.example/shop'); toast('Shop link copied');}} />
+        <Band g="emerald" eyebrow={`${shop.cat} · ${shop.city || 'India'}`} title="Your shop is live" text={shop.link ?? APP_SETTINGS.links.shopBase} />
+        <Button variant="ghost" label="Copy shop link" onPress={() => {copy(shop.link ?? APP_SETTINGS.links.shopBase); toast('Shop link copied');}} />
         <StatRow><Stat label="Views" value={String(shop.views)} /><Stat label="Orders" value={String(shop.orders)} /><Stat label="Earnings" value={inr(shop.earn)} tone="good" /></StatRow>
         <Section title="Offers">
           <Card>{shop.offers.map(o => (
@@ -79,7 +80,7 @@ export const BusinessScreen = ({navigation}: ScreenProps<'Business'>) => {
       {step === 1 ? (
         <>
           <FormField label="Business name" placeholder="e.g. Sharma Kirana" value={d.name} onChangeText={name => set({name})} error={problem === 'name' ? ' ' : null} />
-          <ChipRow scroll={false} options={['Grocery', 'Food', 'Fashion', 'Electronics', 'Services', 'Beauty', 'Home']} value={d.cat} onChange={cat => set({cat})} />
+          <ChipRow scroll={false} options={APP_SETTINGS.businessCategories} value={d.cat} onChange={cat => set({cat})} />
           <FormField label="City" value={d.city} onChangeText={city => set({city})} />
         </>
       ) : step === 2 ? (

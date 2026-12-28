@@ -10,6 +10,7 @@ import {recentPayees, resolveQr, resolveVpa} from '../../features/upi/api';
 import {colors, radius, size, space} from '../../theme';
 import {copy} from '../../utils/clipboard';
 import {fmt, inr} from '../../utils/format';
+import {APP_SETTINGS} from '../../data/catalog';
 import {isMerchant, parseUpiQr, upiCoins} from '../../utils/rules';
 import {isMobile, isUpiId, messages, upiAmountError} from '../../utils/validators';
 
@@ -104,7 +105,7 @@ export const UpiPayScreen = ({navigation, route}: ScreenProps<'UpiPay'>) => {
     <ScreenLayout title="Pay" onBack={() => navigation.goBack()}>
       <Card><Text variant="h3">{pn}</Text><Text color="muted">{pa}</Text><Badge label={merchant ? 'Verified merchant' : 'Verified UPI ID'} tone="good" /></Card>
       <FormField label="Amount" keyboardType="decimal-pad" editable={!am} value={amount} error={error} onChangeText={v => {setAmount(v.replace(/[^\d.]/g, '')); setError(null);}} />
-      {am ? null : <ChipRow options={['₹100', '₹200', '₹500', '₹1000']} value={`₹${amount}`} onChange={v => {setAmount(v.slice(1)); setError(null);}} />}
+      {am ? null : <ChipRow options={APP_SETTINGS.quickAmounts.scan.map(a => `₹${a}`)} value={`₹${amount}`} onChange={v => {setAmount(v.slice(1)); setError(null);}} />}
       <Text color="copperHi">You will earn {fmt(upiCoins(value, merchant))} Coins</Text>
       <FormField label="Note" maxLength={50} value={note} onChangeText={setNote} />
       <Button label={value ? `PAY ${inr(value)}` : 'PAY'} onPress={() => {

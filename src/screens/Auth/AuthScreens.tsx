@@ -83,7 +83,7 @@ export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
       <Text color="muted">Enter the 6-digit code sent to +91 {phone}</Text>
       <OtpBoxes value={code} onChange={change} invalid={!!error} />
       {error ? <Text color="bad">{error}</Text> : null}
-      <Text variant="small" color="faint">Test build: any 6 digits except 000000.</Text>
+      {env.useMock ? <Text variant="small" color="faint">Test build: any 6 digits except 000000.</Text> : null}
       {left ? <Text color="muted" center>Resend code in {left} s</Text>
         : <Button variant="link" label="Resend code" onPress={() => {setLeft(30); setCode(''); dispatch(requestOtp(phone)); dispatch(noticeActions.toast('New code sent'));}} />}
     </ScreenLayout>
