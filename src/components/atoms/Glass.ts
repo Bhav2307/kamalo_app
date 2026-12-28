@@ -10,7 +10,7 @@ export const glassStyles = StyleSheet.create({
   lightRose: {experimental_backgroundImage: glass.lightRose},
   splash: {backgroundColor: colors.bg, experimental_backgroundImage: glass.splash},
   /** Cards, icon tiles, chips, inputs. */
-  surface: {...line, experimental_backgroundImage: glass.fill, borderColor: glass.border, boxShadow: glass.shadow},
+  surface: {...line, experimental_backgroundImage: glass.fill, borderColor: glass.border},
   tile: {boxShadow: glass.tileShadow},
   banner: {...line, borderColor: glass.bannerBorder, boxShadow: glass.bannerShadow},
   copper: {...line, experimental_backgroundImage: glass.copper, borderColor: glass.copperBorder, boxShadow: glass.copperShadow},

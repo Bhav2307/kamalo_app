@@ -1,6 +1,7 @@
-import React, {ReactNode, useEffect, useRef} from 'react';
-import {Animated, Pressable, ScrollView, StyleProp, StyleSheet, TextInput, TextInputProps, View, ViewStyle} from 'react-native';
+import React, {memo, ReactNode, useEffect, useRef, useState} from 'react';
+import {Animated, Easing, Pressable, ScrollView, StyleProp, StyleSheet, TextInput, TextInputProps, View, ViewStyle} from 'react-native';
 import {colors, families, font, GradientName, radius, size, space, Tone} from '../../theme';
+import {useStill} from '../../hooks/useStill';
 import {Button, Chip, glassStyles, Gradient, Icon, IconBox, IconName, Input, Text, Toggle} from '../atoms';
 import type {TextColor} from '../atoms/Text';
 import type {InputProps} from '../atoms/Input';
@@ -117,6 +118,32 @@ export const Skeleton = ({height = size.iconBox}: {height?: number}) => {
   return <Animated.View style={[styles.skeleton, {height, opacity: o}]} />;
 };
 
+/** One line of news that keeps passing by. The items are shown twice, so the end meets the start. */
+export const Ticker = memo(({items, visible}: {items: string[]; visible: boolean}) => {
+  const still = useStill();
+  const x = useRef(new Animated.Value(0)).current;
+  const [width, setWidth] = useState(0);
+  const run = visible && !still && width > 0;
+  useEffect(() => {
+    if (!run) {return;}
+    x.setValue(0);
+    const a = Animated.loop(Animated.timing(x, {toValue: -width, duration: width * 32, easing: Easing.linear, useNativeDriver: true, isInteraction: false}));
+    a.start();
+    return () => a.stop();
+  }, [run, width, x]);
+  const row = (copy: boolean) => (
+    <View key={copy ? 'copy' : 'row'} onLayout={copy ? undefined : e => setWidth(Math.round(e.nativeEvent.layout.width))} style={styles.news}
+      accessibilityElementsHidden={copy} importantForAccessibility={copy ? 'no-hide-descendants' : 'auto'}>
+      {items.map(i => <Text key={i} variant="small" color="soft"><Text variant="small" color="copperDot">● </Text>{i}</Text>)}
+    </View>
+  );
+  return (
+    <ScrollView horizontal scrollEnabled={still} showsHorizontalScrollIndicator={false} style={styles.bleed}>
+      <Animated.View style={[styles.newsRow, {transform: [{translateX: x}]}]}>{row(false)}{still ? null : row(true)}</Animated.View>
+    </ScrollView>
+  );
+});
+
 export const PinPad = ({length, value, onChange, onSubmit}: {length: number; value: string; onChange: (v: string) => void; onSubmit: () => void}) => (
   <View>
     <View style={styles.dots}>{Array.from({length}, (_, i) => <View key={i} style={[styles.dot, i < value.length && styles.dotOn]} />)}</View>
@@ -168,6 +195,8 @@ const styles = StyleSheet.create({
   empty: {alignItems: 'center', gap: space.md, paddingVertical: space.xxxl},
   error: {flexDirection: 'row', alignItems: 'center', gap: space.md},
   skeleton: {backgroundColor: colors.lineStrong, borderRadius: radius.md},
+  newsRow: {flexDirection: 'row'},
+  news: {flexDirection: 'row', gap: space.md, paddingLeft: space.md},
   dots: {flexDirection: 'row', justifyContent: 'center', gap: space.lg, marginVertical: space.lg},
   dot: {width: size.progress * 2, height: size.progress * 2, borderRadius: radius.pill, borderWidth: size.border, borderColor: colors.muted},
   dotOn: {backgroundColor: colors.copperHi, borderColor: colors.copperHi},

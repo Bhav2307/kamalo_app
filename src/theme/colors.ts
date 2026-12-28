@@ -32,9 +32,12 @@ export const glass = {
   lightBlue: 'radial-gradient(circle 230px at 50% 50%, rgba(38,82,176,0.62), rgba(32,68,146,0.38) 35%, rgba(28,58,122,0.11) 70%, rgba(28,58,122,0))',
   lightRose: 'radial-gradient(circle 230px at 50% 50%, rgba(168,99,75,0.30), rgba(168,99,75,0.17) 35%, rgba(168,99,75,0.05) 70%, rgba(168,99,75,0))',
   splash: 'radial-gradient(ellipse 360px 340px at 50% 40%, rgba(184,111,82,0.30), transparent 70%), radial-gradient(ellipse 300px 260px at 50% 100%, rgba(60,90,170,0.18), transparent 70%)',
-  fill: 'linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03))',
-  border: 'rgba(255,255,255,0.14)',
-  shadow: 'inset 0 1px 0 rgba(255,255,255,0.35), inset 1px 0 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(255,255,255,0.05), 0 10px 26px rgba(2,6,20,0.40)',
+  /**
+   * The first layer is the lit top edge. It is a gradient and not a shadow, because this look is on every card, chip and
+   * icon: the four shadows of the design on each of them made scrolling stutter.
+   */
+  fill: 'linear-gradient(180deg, rgba(255,255,255,0.30), rgba(255,255,255,0) 2.5px), linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03))',
+  border: 'rgba(255,255,255,0.18)',
   tileShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 10px rgba(2,6,20,0.40)',
   /** Coloured banners. */
   bannerBorder: 'rgba(255,255,255,0.18)',

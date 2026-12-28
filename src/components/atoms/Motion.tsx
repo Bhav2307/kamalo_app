@@ -1,0 +1,109 @@
+import React, {createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
+import {Animated, Easing, LayoutChangeEvent, Pressable, PressableProps, StyleProp, useWindowDimensions, ViewStyle} from 'react-native';
+import {size} from '../../theme';
+import {useStill} from '../../hooks/useStill';
+import {Coin} from './Misc';
+import {Text, AppTextProps} from './Text';
+
+/** All movement here runs on the UI thread. Only CountUp works in JS, because it changes a text, and it stops by itself. */
+
+/** How far a screen is scrolled. ScreenLayout provides it when `motion` is set. */
+export const ScrollMotion = createContext<Animated.Value | null>(null);
+
+/** Header and dock hide this much of the page, so a block below this line cannot be seen yet. */
+const HIDDEN = size.header * 2;
+const REVEAL = 140;
+/**
+ * Lets a block of a scrolling page rise into view. Blocks on the first page come in one after the other.
+ * Blocks further down follow the scroll position. Use it as a direct child of the page, and only on tab screens:
+ * their room for the dock lets the last block scroll far enough.
+ */
+export const Reveal = ({children, style}: {children: ReactNode; style?: StyleProp<ViewStyle>}) => {
+  const scrollY = useContext(ScrollMotion);
+  const still = useStill();
+  const {height} = useWindowDimensions();
+  const enter = useRef(new Animated.Value(0)).current;
+  const [y, setY] = useState<number | null>(null);
+  const onLayout = useCallback((e: LayoutChangeEvent) => {setY(Math.round(e.nativeEvent.layout.y));}, []);
+  const from = y === null ? 0 : y - height + HIDDEN;
+  const below = from > 0;
+  const enters = y !== null && !below;
+  const wait = Math.min(420, Math.max(0, y ?? 0) * 0.6);
+  useEffect(() => {
+    if (enters) {Animated.timing(enter, {toValue: 1, duration: 520, delay: wait, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false}).start();}
+    // `wait` counts only for the first run. A block that moves later must not start again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enters, enter]);
+  const move = useMemo(() => {
+    const shown = below && scrollY
+      ? scrollY.interpolate({inputRange: [from, from + REVEAL], outputRange: [0, 1], extrapolate: 'clamp'})
+      : enter.interpolate({inputRange: [0, 1], outputRange: [0, 1]});
+    return {
+      opacity: shown,
+      transform: [{translateY: shown.interpolate({inputRange: [0, 1], outputRange: [36, 0]})}],
+    };
+  }, [scrollY, below, from, enter]);
+  return <Animated.View onLayout={onLayout} style={[style, scrollY && !still && move]}>{children}</Animated.View>;
+};
+
+/** Small items that pop up one after the other. */
+export const Pop = ({index, children, style}: {index: number; children: ReactNode; style?: StyleProp<ViewStyle>}) => {
+  const still = useStill();
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(v, {toValue: 1, delay: 260 + index * 45, damping: 11, stiffness: 170, mass: 0.7, useNativeDriver: true, isInteraction: false}).start();
+  }, [v, index]);
+  return <Animated.View style={[style, !still && {transform: [{scale: v.interpolate({inputRange: [0, 1], outputRange: [0.5, 1]})}]}]}>{children}</Animated.View>;
+};
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+export interface TouchProps extends Omit<PressableProps, 'style' | 'children'> {children: ReactNode; style?: StyleProp<ViewStyle>; /** Size while pressed. */ to?: number}
+/** A Pressable that gives way under the finger and springs back. */
+export const Touch = ({children, style, to = 0.95, ...rest}: TouchProps) => {
+  const v = useRef(new Animated.Value(1)).current;
+  const go = (toValue: number) => {Animated.spring(v, {toValue, damping: 14, stiffness: 320, mass: 0.6, useNativeDriver: true, isInteraction: false}).start();};
+  return <AnimatedPressable accessibilityRole="button" {...rest} onPressIn={() => go(to)} onPressOut={() => go(1)} style={[style, {transform: [{scale: v}]}]}>{children}</AnimatedPressable>;
+};
+
+const COUNT = 900;
+/** A number that counts up to its value. Only this text renders while it counts. */
+export const CountUp = ({value, format, ...text}: {value: number; format: (n: number) => string} & Omit<AppTextProps, 'children'>) => {
+  const still = useStill();
+  const [shown, setShown] = useState(0);
+  const now = useRef(0);
+  useEffect(() => {
+    const from = now.current;
+    if (still || from === value) {now.current = value; setShown(value); return;}
+    let frame = 0;
+    let begin = 0;
+    const step = () => {
+      const time = Date.now();
+      begin = begin || time;
+      const p = Math.min(1, (time - begin) / COUNT);
+      now.current = Math.round(from + (value - from) * (1 - (1 - p) ** 3));
+      setShown(now.current);
+      if (p < 1) {frame = requestAnimationFrame(step);}
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value, still]);
+  return <Text {...text} accessibilityLabel={format(value)}>{format(shown)}</Text>;
+};
+
+/** The coin turns once when it appears and each time `turn` changes. */
+export const CoinFlip = ({s, turn}: {s: number; turn: number}) => {
+  const still = useStill();
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (still) {return;}
+    v.setValue(0);
+    const a = Animated.timing(v, {toValue: 1, duration: 1300, delay: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false});
+    a.start();
+    return () => a.stop();
+  }, [v, turn, still]);
+  return (
+    <Animated.View style={!still && {transform: [{perspective: 600}, {rotateY: v.interpolate({inputRange: [0, 1], outputRange: ['0deg', '360deg']})}]}}>
+      <Coin s={s} />
+    </Animated.View>
+  );
+};

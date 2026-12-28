@@ -1,10 +1,10 @@
 import React from 'react';
-import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import {ScrollView, StyleSheet, View} from 'react-native';
 import {BRANDS} from '../../data/catalog';
 import {Booster, Offer, Product} from '../../types/models';
 import {radius, size, space} from '../../theme';
 import {fmt, inr} from '../../utils/format';
-import {BrandTile, Button, glassStyles, Gradient, Icon, Text} from '../atoms';
+import {BrandTile, Button, glassStyles, Gradient, Icon, Text, Touch} from '../atoms';
 import {Card} from '../molecules';
 
 export const OfferList = ({offers, onPress}: {offers: Offer[]; onPress: (o: Offer) => void}) => (
@@ -25,7 +25,7 @@ export const OfferList = ({offers, onPress}: {offers: Offer[]; onPress: (o: Offe
 export const BoosterCarousel = ({items, onPress}: {items: Booster[]; onPress: (b: Booster) => void}) => (
   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.strip}>
     {items.map(b => (
-      <Pressable key={b.title} accessibilityRole="button" accessibilityLabel={b.title} onPress={() => onPress(b)}>
+      <Touch key={b.title} to={0.97} accessibilityLabel={b.title} onPress={() => onPress(b)}>
         <Gradient name="violet" decorated style={styles.booster}>
           <Text variant="h2" color="white">{b.mult}</Text>
           <Text variant="title" color="white">{b.title}</Text>
@@ -33,7 +33,7 @@ export const BoosterCarousel = ({items, onPress}: {items: Booster[]; onPress: (b
           <Text variant="tiny" color="white">Ends in {b.ends} {b.ends === 1 ? 'day' : 'days'}</Text>
           <Button small label={b.cta} onPress={() => onPress(b)} />
         </Gradient>
-      </Pressable>
+      </Touch>
     ))}
   </ScrollView>
 );

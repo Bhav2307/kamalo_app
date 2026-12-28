@@ -1,7 +1,8 @@
-import React from 'react';
-import {Image, Pressable, StyleSheet, View} from 'react-native';
+import React, {useEffect, useRef} from 'react';
+import {Animated, Easing, Image, Pressable, StyleSheet, View} from 'react-native';
 import {BRANDS} from '../../data/catalog';
 import {brandColors, colors, font, radius, size, space, Tone} from '../../theme';
+import {useStill} from '../../hooks/useStill';
 import {Icon, IconName} from './Icon';
 import {Gradient} from './Gradient';
 import {glassStyles} from './Glass';
@@ -36,9 +37,25 @@ export const Toggle = ({on, onPress, label}: {on: boolean; onPress?: () => void;
     <View style={[styles.knob, on && styles.knobOn]} />
   </Pressable>
 );
-export const ProgressBar = ({pct}: {pct: number}) => (
-  <View style={[styles.track, glassStyles.track]}><View style={[styles.fill, glassStyles.bar, {width: `${Math.max(0, Math.min(100, pct))}%`}]} /></View>
-);
+/** The bar slides to its new length. It stands still when the phone removes animations. */
+export const ProgressBar = ({pct}: {pct: number}) => {
+  const part = Math.max(0, Math.min(100, pct));
+  const still = useStill();
+  const before = useRef(0);
+  const x = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const grown = part - before.current;
+    before.current = part;
+    if (still || grown <= 0) {x.setValue(0); return;}
+    x.setValue((-size.maxWidth * grown) / 100);
+    const a = Animated.timing(x, {toValue: 0, duration: 1000, delay: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false});
+    a.start();
+    return () => a.stop();
+  }, [part, still, x]);
+  return (
+    <View style={[styles.track, glassStyles.track]}><Animated.View style={[styles.fill, glassStyles.bar, {width: `${part}%`, transform: [{translateX: x}]}]} /></View>
+  );
+};
 export const Gap = ({h = space.md}: {h?: number}) => <View style={{height: h}} />;
 
 const styles = StyleSheet.create({

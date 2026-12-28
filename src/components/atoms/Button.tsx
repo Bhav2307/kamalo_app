@@ -1,8 +1,9 @@
 import React from 'react';
-import {ActivityIndicator, Pressable, StyleProp, StyleSheet, View, ViewStyle} from 'react-native';
+import {ActivityIndicator, StyleProp, StyleSheet, View, ViewStyle} from 'react-native';
 import {colors, radius, size, space} from '../../theme';
 import {glassStyles} from './Glass';
 import {Icon, IconName} from './Icon';
+import {Touch} from './Motion';
 import {Text} from './Text';
 
 export interface ButtonProps {
@@ -16,8 +17,8 @@ export const Button = ({label, onPress, variant = 'primary', small, disabled, lo
   // A large button has its label on the left and an arrow on the right.
   const arrow = !small && !link;
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} disabled={disabled || loading} onPress={onPress}
-      style={({pressed}) => [style, pressed && styles.pressed, disabled && styles.dim]}>
+    <Touch to={0.96} testID={testID} accessibilityLabel={label} disabled={disabled || loading} onPress={onPress}
+      style={[style, disabled && styles.dim]}>
       <View style={[styles.base, small && styles.small, link && styles.link, primary ? glassStyles.copper : !link && glassStyles.ghost, arrow && styles.wide]}>
         <View style={styles.row}>
           {loading ? <ActivityIndicator color={colors[ink]} /> : null}
@@ -26,7 +27,7 @@ export const Button = ({label, onPress, variant = 'primary', small, disabled, lo
         </View>
         {arrow ? <View style={[styles.orb, primary ? glassStyles.orb : glassStyles.orbGhost]}><Icon name="arrow" color={ink} size={size.iconSm + space.xxs} /></View> : null}
       </View>
-    </Pressable>
+    </Touch>
   );
 };
 const styles = StyleSheet.create({
@@ -38,6 +39,5 @@ const styles = StyleSheet.create({
   label: {flexShrink: 1},
   caps: {textTransform: 'uppercase'},
   orb: {width: size.orb, height: size.orb, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center'},
-  pressed: {transform: [{scale: 0.97}]},
   dim: {opacity: 0.6},
 });
