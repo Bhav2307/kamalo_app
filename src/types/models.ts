@@ -13,7 +13,7 @@ export interface Ledger { lots: Lot[]; entries: LedgerEntry[] }
 
 export interface Transaction {
   id: string; ts: number; kind: TxKind; title: string; brand: string | null; amount: number; coins: number;
-  coinsUsed?: number; status: TxStatus; method: string; code?: string; pin?: string; revealed?: boolean; ref?: string; reason?: string; refundDue?: number; hasCode?: boolean;
+  platformFee?: number; feeGst?: number; coinsUsed?: number; status: TxStatus; method: string; code?: string; pin?: string; revealed?: boolean; ref?: string; reason?: string; refundDue?: number; hasCode?: boolean;
 }
 export interface LinkTarget { screen: string; params?: object }
 export interface Notice { id: string; ts: number; cat: NotifCat; title: string; body: string; read: boolean; link?: LinkTarget }

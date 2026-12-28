@@ -7,7 +7,7 @@ import {addOffer, openShop} from '../features/business/thunks';
 import {applyCard} from '../features/card/thunks';
 import {loadHome} from '../features/home/thunks';
 import {acceptLoan} from '../features/loans/thunks';
-import {pay} from '../features/orders/thunks';
+import {pay, resumePayments} from '../features/orders/thunks';
 import {redeem} from '../features/rewards/thunks';
 import {raiseTicket} from '../features/support/thunks';
 import {syncFromServer} from '../features/sync/thunks';
@@ -67,6 +67,61 @@ describe('payment', () => {
     const again = await store.dispatch(pay({request, method: 'UPI', useCoins: false}));
     expect(pay.rejected.match(again) && again.error.message).toBe(messages.payUnknown);
     expect(store.getState().orders.items).toEqual([]);
+  });
+  const checkout = require('react-native-razorpay').default.open as jest.Mock;
+  const withRazorpay = () => {
+    const start = backend.answers['POST /v1/payments/intents'];
+    backend.answers['POST /v1/payments/intents'] = b => {start(b); return [201, {intent_id: 'PI1', amount: 975, payable: 975, platform_fee: 14.63, fee_gst: 2.63, total: 992.26, razorpay: {key_id: 'rzp_test_x', order_id: 'order_x', amount: 99226, currency: 'INR'}}];};
+  };
+  const lastConfirm = () => backend.seen.filter(c => c.path === '/v1/payments/confirm').pop()!.body;
+  it('opens Razorpay with the server order and confirms with what checkout returns', async () => {
+    const store = await signedIn();
+    withRazorpay();
+    const res = await store.dispatch(pay({request, method: 'UPI', useCoins: false}));
+    expect(checkout).toHaveBeenLastCalledWith(expect.objectContaining({key: 'rzp_test_x', order_id: 'order_x', amount: 99226, currency: 'INR'}));
+    expect(lastConfirm()).toEqual({intent_id: 'PI1', razorpay_payment_id: 'pay_test', razorpay_signature: 'sig_test'});
+    expect(res.payload).toMatchObject({ok: true, amount: 992.26});
+    expect(store.getState().orders.pending).toEqual([]);
+  });
+  it('charges nothing when the total is not the one the user saw', async () => {
+    const store = await signedIn();
+    withRazorpay();
+    checkout.mockClear();
+    const res = await store.dispatch(pay({request, method: 'UPI', useCoins: false, approvedTotal: 975}));
+    expect(res.payload).toEqual({review: {amount: 975, payable: 975, platformFee: 14.63, feeGst: 2.63, total: 992.26}});
+    expect(checkout).not.toHaveBeenCalled();
+    expect(confirms()).toBe(0);
+  });
+  it('does not confirm when checkout is closed', async () => {
+    const store = await signedIn();
+    withRazorpay();
+    checkout.mockRejectedValueOnce({code: 0});
+    const res = await store.dispatch(pay({request, method: 'UPI', useCoins: false}));
+    expect(pay.rejected.match(res) && res.error.name).toBe('PayCancelled');
+    expect(confirms()).toBe(0);
+  });
+  it('asks again while the server says the payment is not complete', async () => {
+    const store = await signedIn();
+    withRazorpay();
+    const good = backend.answers['POST /v1/payments/confirm'];
+    let calls = 0;
+    backend.answers['POST /v1/payments/confirm'] = b => (++calls === 1 ? [409, {}, 'Payment not complete yet'] : good(b));
+    const res = await store.dispatch(pay({request, method: 'UPI', useCoins: false}));
+    expect(calls).toBe(2);
+    expect(res.payload).toMatchObject({ok: true});
+  });
+  it('keeps an unconfirmed payment and finishes it later', async () => {
+    const store = await signedIn();
+    withRazorpay();
+    const good = backend.answers['POST /v1/payments/confirm'];
+    backend.answers['POST /v1/payments/confirm'] = () => [503, {}, 'down'];
+    await store.dispatch(pay({request, method: 'UPI', useCoins: false}));
+    expect(store.getState().orders.pending).toEqual([{intentId: 'PI1', razorpay_payment_id: 'pay_test', razorpay_signature: 'sig_test'}]);
+    backend.answers['POST /v1/payments/confirm'] = good;
+    await store.dispatch(resumePayments());
+    expect(lastConfirm()).toMatchObject({intent_id: 'PI1', razorpay_payment_id: 'pay_test'});
+    expect(store.getState().orders.pending).toEqual([]);
+    expect(store.getState().orders.items).toHaveLength(1);
   });
   it('makes nothing up when the payment cannot start', async () => {
     const store = await signedIn();

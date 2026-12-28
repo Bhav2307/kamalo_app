@@ -85,9 +85,8 @@ describe('flows', () => {
     const before = store.getState().orders.items.length;
     await go('OfferSheet', {id: 'amz'});
     await press(tree, 'BUY NOW · ₹975');
+    await flush(500);
     await press(tree, 'PAY ₹975');
-    for (const k of '123456') {await press(tree, k);}
-    await press(tree, '✓');
     await flush(500);
     expect(store.getState().orders.items).toHaveLength(before + 1);
     expect(textOf(tree)).toContain('View gift card');

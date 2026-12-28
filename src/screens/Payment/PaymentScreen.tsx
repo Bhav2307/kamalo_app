@@ -1,25 +1,26 @@
-import React, {useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {Button, Icon, ProgressBar, Text} from '../../components/atoms';
-import {EmptyState, ListItem, OtpBoxes, PinPad, Row} from '../../components/molecules';
+import {EmptyState, ListItem, Row} from '../../components/molecules';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {BANKS, PAY_METHODS, PayMethodId} from '../../data/catalog';
+import {PAY_METHODS, PayMethodId} from '../../data/catalog';
+import {getQuote, Quote} from '../../features/orders/api';
 import {pay} from '../../features/orders/thunks';
-import {PayResult} from '../../features/orders/types';
+import {Charges, PayResult} from '../../features/orders/types';
 import {selectCoins} from '../../features/rewards/selectors';
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, size, space} from '../../theme';
 import {PayMethod} from '../../types/models';
-import {fmt, inr} from '../../utils/format';
-import {coinDiscount, RULES, silverPct} from '../../utils/rules';
+import {fmt, money, uid} from '../../utils/format';
+import {silverPct} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 
 /** The app keeps the payment method as its display name. The server knows it by id. */
 const METHOD_VALUE: Record<PayMethodId, PayMethod> = {upi: 'UPI', wallet: 'KAMALO Wallet', card: 'Card', netbanking: 'Netbanking'};
 const METHOD_ICON: Record<PayMethodId, 'bolt' | 'wallet' | 'globe' | 'card'> = {upi: 'bolt', wallet: 'wallet', netbanking: 'globe', card: 'card'};
 
-type Step = 'choose' | 'pin' | 'otp' | 'bank' | 'processing' | 'result';
+type Step = 'choose' | 'processing' | 'result';
 
 export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   const {request} = route.params;
@@ -28,76 +29,100 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   const coins = useAppSelector(selectCoins);
   const wallet = useAppSelector(s => s.wallet.bal);
   const kyc = useAppSelector(s => s.auth.kyc);
-  const [step, setStep] = useState<Step>('choose');
-  const [method, setMethod] = useState<PayMethod>(() => {
-    const first = PAY_METHODS.find(m => m.enabled && !(request.kind === 'walletAdd' && m.id === 'wallet'));
-    return first ? METHOD_VALUE[first.id] : 'UPI';
-  });
-  const [useCoins, setUseCoins] = useState(false);
-  const [code, setCode] = useState('');
-  const [result, setResult] = useState<PayResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
   const testMode = useAppSelector(s => s.auth.testMode); // the server marks test accounts
-  const unknown = error === messages.payUnknown;
-  const topUp = request.kind === 'walletAdd';
-  const discount = useCoins && !request.noCoins ? coinDiscount(request.amount, coins) : 0;
-  const due = request.amount - discount;
-  const methods = PAY_METHODS.filter(m => !(topUp && m.id === 'wallet'));
+  const [step, setStep] = useState<Step>('choose');
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<PayMethod | null>(null);
+  const [useCoins, setUseCoins] = useState(false);
+  /** The server's figures for this payment, shown when they were not known before it started. */
+  const [review, setReview] = useState<Charges | null>(null);
+  const [result, setResult] = useState<PayResult | null>(null);
+  const [failure, setFailure] = useState<{message: string; pending: boolean} | null>(null);
+  /** One id per choice of method and Coins, so trying again continues the same payment. */
+  const requestIds = useRef<Record<string, string>>({});
 
-  const run = async () => {
+  const loadQuote = useCallback(async () => {
+    setQuoteError(null);
+    try {setQuote(await getQuote(request.server));} catch (e) {setQuoteError((e as Error).message || 'Something went wrong');}
+  }, [request.server]);
+  useEffect(() => {loadQuote();}, [loadQuote]);
+
+  const topUp = request.kind === 'walletAdd';
+  const offered = quote?.methods
+    ? quote.methods.flatMap(q => {const m = PAY_METHODS.find(x => x.id === q.id); return m ? [{...m, label: q.label}] : [];})
+    : PAY_METHODS;
+  const methods = offered.filter(m => !(topUp && m.id === 'wallet'));
+  const usable = methods.filter(m => m.enabled && !(m.id === 'wallet' && kyc === 'none')).map(m => METHOD_VALUE[m.id]);
+  const method = picked && usable.includes(picked) ? picked : usable[0];
+  const coinOffer = !request.noCoins && !topUp && quote?.coin_offer && quote.coin_offer.discount > 0 ? quote.coin_offer : null;
+  const withCoins = useCoins && !!coinOffer;
+  // With Coins the fee is only known once the server has started the payment.
+  const total = review ? review.total : quote && !withCoins ? quote.total : null;
+
+  const start = async () => {
+    if (!quote || !method) {return;}
+    const estimate = total ?? quote.amount - (coinOffer?.discount ?? 0);
+    if (method === 'KAMALO Wallet' && wallet < estimate) {toast(messages.walletLow); return;}
+    const key = `${method}|${withCoins}`;
+    requestIds.current[key] ??= uid('RQ');
     setStep('processing');
-    const res = await dispatch(pay({request, method, useCoins}));
-    if (pay.fulfilled.match(res)) {setResult(res.payload); setError(null);} else {setResult(null); setError(res.error.message ?? 'Payment could not be completed');}
+    const res = await dispatch(pay({request, method, useCoins: withCoins, requestId: requestIds.current[key], approvedTotal: total}));
+    if (pay.fulfilled.match(res)) {
+      if ('review' in res.payload) {setReview(res.payload.review); setStep('choose'); return;}
+      if (!res.payload.ok) {delete requestIds.current[key];}
+      setResult(res.payload); setFailure(null);
+    } else {
+      if (res.error.name === 'PayCancelled') {toast(res.error.message ?? 'Payment was not completed'); setStep('choose'); return;}
+      delete requestIds.current[key];
+      setResult(null); setFailure({message: res.error.message ?? 'Payment could not be completed', pending: res.error.name === 'PayPending'});
+    }
     setStep('result');
   };
-  const start = () => {
-    if (method === 'KAMALO Wallet' && wallet < due) {toast(messages.walletLow); return;}
-    setCode('');
-    setStep(method === 'Card' ? 'otp' : method === 'Netbanking' ? 'bank' : 'pin');
-  };
+  const retry = () => {setReview(null); setStep('choose'); loadQuote();};
   // Closing is blocked while a payment is running.
   const close = () => {if (step !== 'processing') {navigation.goBack();}};
+
+  const discount = review ? review.amount - review.payable : withCoins ? coinOffer!.discount : 0;
 
   return (
     <SheetLayout onClose={close}>
       {step === 'choose' ? (
         <>
           <Text variant="h3">{request.title}</Text>
-          <Text variant="big">{inr(due)}</Text>
+          <Text variant="big">{money(total ?? request.amount - discount)}</Text>
           {request.coins ? <Text color="copperHi">You will earn {fmt(request.coins)} Coins</Text> : null}
-          {!request.noCoins && !topUp && coinDiscount(request.amount, coins) > 0 ? (
-            <ListItem icon="star" tone="amber" title="Use Coins" sub={`${inr(coinDiscount(request.amount, coins))} off · ${fmt(coinDiscount(request.amount, coins) * RULES.coinsPerRupee)} Coins`}
-              toggle={useCoins} onPress={() => setUseCoins(!useCoins)} />
-          ) : null}
-          <Text variant="small" color="muted">Pay with</Text>
-          {methods.map(m => {
-            const value = METHOD_VALUE[m.id];
-            const locked = m.id === 'wallet' && kyc === 'none';
-            const off = locked || !m.enabled;
-            const sub = !m.enabled ? m.note ?? 'Not available right now' : locked ? 'Activate with PAN first' : m.id === 'wallet' ? `Balance ${inr(wallet)}` : m.note;
-            return <ListItem key={m.id} icon={METHOD_ICON[m.id]} title={m.label} sub={sub}
-              right={method === value ? <Icon name="check" color="good" /> : <View />} onPress={off ? undefined : () => setMethod(value)} />;
-          })}
-          {methods.length ? null : <EmptyState text="Payment methods could not be loaded. Please try again later." />}
-          <Button label={`PAY ${inr(due)}`} disabled={!methods.some(m => m.enabled && METHOD_VALUE[m.id] === method)} onPress={start} />
+          {quoteError ? <EmptyState text={quoteError} action="Try again" onAction={loadQuote} /> : !quote ? <ActivityIndicator color={colors.copperHi} /> : (
+            <>
+              {coinOffer ? (
+                <ListItem icon="star" tone="amber" title="Use Coins" sub={`${money(coinOffer.discount)} off · ${fmt(coinOffer.coins)} Coins`}
+                  toggle={useCoins} onPress={() => {setUseCoins(!useCoins); setReview(null);}} />
+              ) : null}
+              <View>
+                <Row label="Bill" value={money(review?.amount ?? quote.amount)} />
+                {discount > 0 ? <Row label="Coins discount" value={`-${money(discount)}`} tone="good" /> : null}
+                {total === null ? <Row label="Platform fee and GST" value="On the next step" /> : (
+                  <>
+                    <Row label="Platform fee" value={money(review?.platformFee ?? quote.platform_fee ?? 0)} />
+                    <Row label="GST" value={money(review?.feeGst ?? quote.fee_gst ?? 0)} />
+                    <Row label="Total" value={money(total)} />
+                  </>
+                )}
+              </View>
+              <Text variant="small" color="muted">Pay with</Text>
+              {methods.map(m => {
+                const value = METHOD_VALUE[m.id];
+                const locked = m.id === 'wallet' && kyc === 'none';
+                const off = locked || !m.enabled;
+                const sub = !m.enabled ? m.note ?? 'Not available right now' : locked ? 'Activate with PAN first' : m.id === 'wallet' ? `Balance ${money(wallet)}` : m.note;
+                return <ListItem key={m.id} icon={METHOD_ICON[m.id]} title={m.label} sub={sub}
+                  right={method === value ? <Icon name="check" color="good" /> : <View />} onPress={off ? undefined : () => {setPicked(value); setReview(null);}} />;
+              })}
+              {methods.length ? null : <EmptyState text="Payment methods could not be loaded. Please try again later." />}
+              <Button label={total === null ? 'CONTINUE' : `PAY ${money(total)}`} disabled={!method} onPress={start} />
+            </>
+          )}
           {testMode ? <Text variant="small" color="faint" center>Test mode · no real money moves</Text> : null}
-        </>
-      ) : step === 'pin' ? (
-        <>
-          <Text variant="h3" center>{method === 'UPI' ? 'Enter UPI PIN' : 'Enter wallet PIN'}</Text>
-          <PinPad length={method === 'UPI' ? 6 : 4} value={code} onChange={setCode} onSubmit={run} />
-        </>
-      ) : step === 'otp' ? (
-        <>
-          <Text variant="h3" center>Enter the card OTP</Text>
-          <OtpBoxes value={code} onChange={v => {setCode(v); if (v.length === 6) {run();}}} />
-        </>
-      ) : step === 'bank' ? (
-        <>
-          <Text variant="h3">Choose your bank</Text>
-          {BANKS.length ? null : <EmptyState text="Banks could not be loaded. Choose another way to pay." action="Back" onAction={() => setStep('choose')} />}
-          {BANKS.map(b => <ListItem key={b} icon="globe" tone="sky" title={b} onPress={run} />)}
         </>
       ) : step === 'processing' ? (
         <View style={styles.centre}>
@@ -109,7 +134,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
         <View style={styles.centre}>
           <Icon name="check" color="good" size={size.coinXl} />
           <Text variant="h2" center>You earned {fmt(result.coins)} Coins</Text>
-          <Text color="muted">{inr(result.amount)} paid</Text>
+          <Text color="muted">{money(result.amount)} paid</Text>
           <View style={styles.wide}>
             <ProgressBar pct={silverPct(coins)} />
             <Button label={request.kind === 'giftcard' ? 'View gift card' : 'View receipt'} onPress={() => navigation.replace('OrderDetails', {id: result.txId})} />
@@ -120,11 +145,11 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
       ) : (
         <View style={styles.centre}>
           <Icon name="close" color="bad" size={size.coinXl} />
-          <Text variant="h2">{unknown ? 'Payment not confirmed' : 'Payment failed'}</Text>
-          <Text color="muted" center>{error ?? 'Bank did not confirm the payment in time'}</Text>
+          <Text variant="h2">{failure?.pending ? 'Payment not confirmed' : 'Payment failed'}</Text>
+          <Text color="muted" center>{failure?.message ?? 'Bank did not confirm the payment in time'}</Text>
           <View style={styles.wide}>
-            {result ? <><Row label="Amount" value={inr(result.amount)} /><Row label="Reference" value={result.txId} /><Row label="Method" value={method} /></> : null}
-            {unknown ? <Button label="Check My Orders" onPress={() => navigation.replace('Transactions')} /> : <Button label="Retry" onPress={() => setStep('choose')} />}
+            {result ? <><Row label="Amount" value={money(result.amount)} /><Row label="Reference" value={result.txId} /><Row label="Method" value={method} /></> : null}
+            {failure?.pending ? <Button label="Check My Orders" onPress={() => navigation.replace('Transactions')} /> : <Button label="Retry" onPress={retry} />}
             {result && method !== 'KAMALO Wallet'
               ? <Button variant="ghost" label="Track refund" onPress={() => navigation.replace('RefundStatus', {id: result.txId})} />
               : <Button variant="ghost" label="Close" onPress={() => navigation.goBack()} />}

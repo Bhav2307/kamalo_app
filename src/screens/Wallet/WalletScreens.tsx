@@ -9,7 +9,7 @@ import {selectWallet} from '../../features/wallet/selectors';
 import {sendMoney} from '../../features/wallet/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
-import {fmtDateTime, inr} from '../../utils/format';
+import {fmtDateTime, inr, money} from '../../utils/format';
 import {addMoneyError, sendMoneyError} from '../../utils/validators';
 
 export const WalletScreen = ({navigation}: ScreenProps<'Wallet'>) => {
@@ -30,14 +30,14 @@ export const WalletScreen = ({navigation}: ScreenProps<'Wallet'>) => {
         </>
       ) : (
         <>
-          <Band g="violet" eyebrow="Wallet balance" title={inr(wallet.bal)} text={`Limit ${kyc === 'full' ? inr(LIMITS.walletBalance) : `${inr(LIMITS.walletMonthly)} a month`}`} />
+          <Band g="violet" eyebrow="Wallet balance" title={money(wallet.bal)} text={`Limit ${kyc === 'full' ? inr(LIMITS.walletBalance) : `${inr(LIMITS.walletMonthly)} a month`}`} />
           <Button label="Add money" icon="plus" onPress={() => navigation.navigate('AddMoney')} />
           <Button variant="ghost" label="Send" icon="send" onPress={() => navigation.navigate(kyc === 'full' ? 'SendMoney' : 'Kyc')} />
           <Button variant="ghost" label="Scan & pay" icon="scan" onPress={() => navigation.navigate('Scanner')} />
           <Section title="Passbook">
             {wallet.txns.length ? <Card>{wallet.txns.map(x => (
               <ListItem key={x.id} icon={x.amt > 0 ? 'plus' : 'send'} tone={x.amt > 0 ? 'good' : 'rose'} title={x.title} sub={fmtDateTime(x.ts)}
-                right={<Text variant="bodyBold" color={x.amt > 0 ? 'good' : 'text'}>{x.amt > 0 ? '+' : ''}{inr(x.amt)}</Text>} />
+                right={<Text variant="bodyBold" color={x.amt > 0 ? 'good' : 'text'}>{x.amt > 0 ? '+' : ''}{money(x.amt)}</Text>} />
             ))}</Card> : <EmptyState text="No wallet entries yet." />}
           </Section>
         </>

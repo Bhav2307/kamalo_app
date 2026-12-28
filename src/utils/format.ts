@@ -9,6 +9,15 @@ const group = (n: number): string => {
 /** Indian digit grouping, without relying on Intl being present on the device. */
 export const fmt = group;
 export const inr = (n: number): string => `₹${group(n)}`;
+/** Payment amounts can carry paise (fee and GST). Whole rupees are shown without them. */
+export const money = (n: number): string => {
+  const paise = Math.round(Math.abs(n) * 100);
+  const rest = paise % 100;
+  return `${n < 0 && paise ? '-' : ''}₹${group(Math.floor(paise / 100))}${rest ? `.${String(rest).padStart(2, '0')}` : ''}`;
+};
+/** What the customer paid for an order: the bill, the platform fee and its GST. */
+export const paidTotal = (o: {amount: number; platformFee?: number; feeGst?: number}): number =>
+  Math.round((o.amount + (o.platformFee ?? 0) + (o.feeGst ?? 0)) * 100) / 100;
 export const coinValue = (coins: number): number => coins / RULES.coinsPerRupee;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

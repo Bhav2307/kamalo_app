@@ -5,17 +5,19 @@ import {Card, ChipRow, EmptyState, Row, Stat, StatRow} from '../../components/mo
 import {statusLabel, TransactionList} from '../../components/organisms/TransactionList';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {selectOrder, selectOrders} from '../../features/orders/selectors';
-import {loadOrder, revealOrder} from '../../features/orders/thunks';
+import {loadOrder, resumePayments, revealOrder} from '../../features/orders/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, radius, size, space} from '../../theme';
 import {copy} from '../../utils/clipboard';
-import {fmt, fmtDate, fmtDateTime, inr} from '../../utils/format';
+import {fmt, fmtDate, fmtDateTime, money, paidTotal} from '../../utils/format';
 
 const FILTERS = ['All', 'Gift cards', 'Bills', 'Products', 'Refunds'];
 
 export const OrdersScreen = ({navigation}: ScreenProps<'Orders'>) => {
   const t = useT();
+  const dispatch = useAppDispatch();
+  useEffect(() => {dispatch(resumePayments());}, [dispatch]);
   const all = useAppSelector(selectOrders);
   const [filter, setFilter] = useState('All');
   const list = all.filter(x => {
@@ -36,11 +38,13 @@ export const OrdersScreen = ({navigation}: ScreenProps<'Orders'>) => {
 
 export const TransactionsScreen = ({navigation}: ScreenProps<'Transactions'>) => {
   const t = useT();
+  const dispatch = useAppDispatch();
+  useEffect(() => {dispatch(resumePayments());}, [dispatch]);
   const all = useAppSelector(selectOrders);
   const ok = all.filter(x => x.status === 'success');
   return (
     <ScreenLayout title={t('Transactions')} onBack={() => navigation.goBack()}>
-      <StatRow><Stat label="Total paid" value={inr(ok.reduce((s, x) => s + x.amount, 0))} /><Stat label="Coins earned" value={fmt(ok.reduce((s, x) => s + x.coins, 0))} tone="copperHi" /></StatRow>
+      <StatRow><Stat label="Total paid" value={money(ok.reduce((s, x) => s + paidTotal(x), 0))} /><Stat label="Coins earned" value={fmt(ok.reduce((s, x) => s + x.coins, 0))} tone="copperHi" /></StatRow>
       {all.length ? <TransactionList items={all} onPress={id => navigation.navigate('OrderDetails', {id})} /> : <EmptyState text="No transactions yet." />}
       <Button variant="ghost" label="View Coin ledger" onPress={() => navigation.navigate('Ledger')} />
     </ScreenLayout>
@@ -55,7 +59,7 @@ export const OrderDetailsScreen = ({navigation, route}: ScreenProps<'OrderDetail
   if (!tx) {return <ScreenLayout title="Order" onBack={() => navigation.goBack()}><EmptyState text="Order not found." /></ScreenLayout>;}
   return (
     <ScreenLayout title="Order details" onBack={() => navigation.goBack()}>
-      <Card><Text variant="title">{tx.title}</Text><Text variant="big">{inr(tx.amount)}</Text><Badge label={statusLabel[tx.status][0]} tone={statusLabel[tx.status][1]} /></Card>
+      <Card><Text variant="title">{tx.title}</Text><Text variant="big">{money(paidTotal(tx))}</Text><Badge label={statusLabel[tx.status][0]} tone={statusLabel[tx.status][1]} /></Card>
       {(tx.code || tx.hasCode) && tx.status === 'success' ? (
         tx.revealed && tx.code ? (
           <Card>
@@ -69,6 +73,12 @@ export const OrderDetailsScreen = ({navigation, route}: ScreenProps<'OrderDetail
         )
       ) : null}
       <Card>
+        {tx.platformFee || tx.feeGst ? (
+          <>
+            <Row label="Bill" value={money(tx.amount)} /><Row label="Platform fee" value={money(tx.platformFee ?? 0)} />
+            <Row label="GST on fee" value={money(tx.feeGst ?? 0)} /><Row label="Total" value={money(paidTotal(tx))} />
+          </>
+        ) : null}
         <Row label="Date" value={fmtDateTime(tx.ts)} /><Row label="Method" value={tx.method} />
         {tx.ref ? <Row label="BBPS reference" value={tx.ref} /> : null}
         <Row label="Transaction ID" value={tx.id} /><Row label="Coins earned" value={fmt(tx.status === 'success' ? tx.coins : 0)} />
@@ -92,7 +102,7 @@ export const RefundStatusScreen = ({navigation, route}: ScreenProps<'RefundStatu
   const steps = ['Payment failed', 'Refund initiated', 'Bank processing', due ? `Credited by ${fmtDate(due)}` : 'Credited to your account'];
   return (
     <ScreenLayout title={t('Refund status')} onBack={() => navigation.goBack()}>
-      <Card><Text variant="h2" color={done ? 'good' : 'warn'}>{done ? 'Refund credited' : 'Refund on the way'}</Text><Text variant="big">{inr(tx.amount)}</Text></Card>
+      <Card><Text variant="h2" color={done ? 'good' : 'warn'}>{done ? 'Refund credited' : 'Refund on the way'}</Text><Text variant="big">{money(paidTotal(tx))}</Text></Card>
       <Card>
         {steps.map((s, i) => (
           <View key={s} style={styles.step}><View style={[styles.dot, (done || i < 3) && styles.dotOn]} /><Text color={done || i < 3 ? 'text' : 'muted'}>{s}</Text></View>

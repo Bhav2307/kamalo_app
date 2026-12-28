@@ -1,6 +1,6 @@
 import {api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
-import {uid} from '../../utils/format';
+import type {CheckoutProof, RazorpayOrder} from '../../services/razorpay';
 import {billerCode, planCode} from '../bills/api';
 import type {ServerOrder} from '../sync/types';
 
@@ -24,10 +24,24 @@ const resolve = async (p: Purchase): Promise<Record<string, unknown>> => {
   return rest;
 };
 
-export interface Intent {intent_id: string; payable?: number; coins_used?: number; coins_to_earn?: number}
+export interface Quote {
+  title?: string; amount: number; platform_fee?: number; fee_gst?: number; total: number; coins_to_earn?: number;
+  coin_offer?: {coins: number; discount: number} | null; methods?: {id: string; label: string}[];
+}
+export interface Intent {
+  intent_id: string; amount?: number; payable?: number; platform_fee?: number; fee_gst?: number; total?: number; coins_used?: number; coins_to_earn?: number;
+  /** Present when the money is collected through Razorpay checkout. A wallet payment has none. */
+  razorpay?: RazorpayOrder | null;
+}
 export interface Confirmed {status?: string; order?: ServerOrder; coins_credited?: number; coins_used?: number; balance?: number}
 
-export const createIntent = async (purchase: Purchase, method: string, useCoins: boolean) =>
-  api.post<Intent>(endpoints.paymentIntent, {...(await resolve(purchase)), method: METHOD_ID[method] ?? 'upi', use_coins: useCoins, request_id: uid('RQ')});
+/** The price with the platform fee and GST. Saves nothing on the server. */
+export const getQuote = async (purchase: Purchase) => api.post<Quote>(endpoints.paymentQuote, await resolve(purchase));
 
-export const confirmPayment = (intentId: string) => api.post<Confirmed>(endpoints.paymentConfirm, {intent_id: intentId});
+/** The same requestId returns the same payment, so a repeated tap never starts a second one. */
+export const createIntent = async (purchase: Purchase, method: string, useCoins: boolean, requestId: string) =>
+  api.post<Intent>(endpoints.paymentIntent, {...(await resolve(purchase)), method: METHOD_ID[method] ?? 'upi', use_coins: useCoins, request_id: requestId});
+
+/** Safe to call twice: the second call returns the first result. */
+export const confirmPayment = (intentId: string, proof?: CheckoutProof) =>
+  api.post<Confirmed>(endpoints.paymentConfirm, {intent_id: intentId, ...(proof ? {razorpay_payment_id: proof.razorpay_payment_id, razorpay_signature: proof.razorpay_signature} : {})});

@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {StatusBar, View, StyleSheet} from 'react-native';
+import {AppState, StatusBar, View, StyleSheet} from 'react-native';
 import {DarkTheme, NavigationContainer} from '@react-navigation/native';
 import {SafeAreaProvider, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Provider} from 'react-redux';
@@ -8,6 +8,7 @@ import {selectBanner, selectToast} from '../features/notifications/selectors';
 import {noticeActions} from '../features/notifications/slice';
 import {readNotice} from '../features/notifications/thunks';
 import {syncFromServer} from '../features/sync/thunks';
+import {resumePayments} from '../features/orders/thunks';
 import {loadHome} from '../features/home/thunks';
 import {useAppDispatch, useAppSelector} from '../hooks';
 import {openLink} from '../navigation/openLink';
@@ -61,10 +62,16 @@ const Boot = () => {
       });
       dispatch(loadHome());
       const loggedIn = store.getState().auth.loggedIn;
-      if (loggedIn) {dispatch(syncFromServer());}
+      if (loggedIn) {dispatch(syncFromServer()); dispatch(resumePayments());}
       setInitial(loggedIn ? 'Tabs' : 'Login');
     })();
     return () => unsubscribe();
+  }, [dispatch]);
+
+  // Coming back to the app is a good moment to finish a payment that was left unconfirmed.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => {if (s === 'active') {dispatch(resumePayments());}});
+    return () => sub?.remove();
   }, [dispatch]);
 
   if (!initial) {return <SplashView onContinue={() => skip.current?.()} />;}

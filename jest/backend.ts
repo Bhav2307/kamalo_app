@@ -51,6 +51,7 @@ export const createBackend = ({onboarded = true} = {}) => {
     'GET /v1/config': () => [200, {interests: ['Fuel', 'Food', 'Bills'], banks: ['Bank One'], lenders: ['Lender One'], loans: [{key: 'personal', name: 'Personal Loan', hint: 'h', min: 10000, max: 500000, rate: [13.5], fee: [1.5], tenures: [6, 12], kyc: 'full'}],
       welcome_offer: {offer_id: 'amz', denomination: 1000, save: 50, coins: 2000}}],
     'GET /v1/home/content': () => [200, {ticker: [{id: 't', text: 'Hello'}], welcome_bonus_coins: 1000}],
+    'POST /v1/payments/quote': () => [200, {amount: 975, platform_fee: 0, fee_gst: 0, total: 975, coin_offer: {coins: 1000, discount: 10}, methods: [{id: 'upi', label: 'UPI'}, {id: 'wallet', label: 'KAMALO Wallet'}, {id: 'netbanking', label: 'Netbanking'}]}],
     'POST /v1/payments/intents': b => {intent = b; return [201, {intent_id: 'PI1'}];},
     'POST /v1/payments/confirm': () => {const o = order({method: intent.method}); orders.unshift(o); return [200, {status: 'SUCCESS', order: o, coins_credited: o.coins}];},
     'POST /v1/rewards/redeem': b => {const o = order({title: 'Voucher', amount: 0, coins: 0, coins_used: b.value * 100, method: 'Coins'}); orders.unshift(o); return [200, {voucher_id: 'V1', order: o}];},

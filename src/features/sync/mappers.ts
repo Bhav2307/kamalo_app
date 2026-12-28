@@ -18,6 +18,7 @@ export const toTransaction = (o: ServerOrder): Transaction => {
   return {
     id: o.id, ts: ts(o.at), kind, title: o.title, brand: o.brand || null, amount: o.amount, coins: o.coins, coinsUsed: o.coins_used || undefined,
     status: STATUSES.includes(o.status as TxStatus) ? (o.status as TxStatus) : 'success', method: o.method, revealed: !!o.revealed,
+    ...(o.platform_fee ? {platformFee: o.platform_fee} : {}), ...(o.fee_gst ? {feeGst: o.fee_gst} : {}),
     ...(o.ref ? {ref: o.ref} : {}), ...(o.reason ? {reason: o.reason} : {}), ...(o.code ? {code: o.code} : {}), ...(o.pin ? {pin: o.pin} : {}),
     ...(o.refund_due ? {refundDue: ts(o.refund_due)} : {}), ...(o.has_code ? {hasCode: true} : {}),
   };

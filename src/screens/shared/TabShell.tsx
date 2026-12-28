@@ -14,12 +14,14 @@ export const TabShell = ({children, onRefresh}: {children: ReactNode; onRefresh?
   const coins = useAppSelector(selectCoins);
   const unread = useAppSelector(selectUnread);
   return (
-    <ScreenLayout onRefresh={onRefresh} bottomSpace={DOCK_SPACE} header={
+    <ScreenLayout onRefresh={onRefresh} bottomSpace={DOCK_SPACE} 
+    header={
       <Header coins={fmt(coins)} value={inr(coinValue(coins))} unread={unread}
         tier={hasSilver(coins) ? 'Silver' : `${Math.floor(silverPct(coins))}% Silver`}
         onSearch={() => nav.navigate('Tabs', {screen: 'Shop'})} onNotifications={() => nav.navigate('Notifications')}
         onProfile={() => nav.navigate('Profile')} onCoins={() => nav.navigate('RedeemSheet')} onTier={() => nav.navigate('Tabs', {screen: 'Fincado'})} />
-    }>
+    }
+    >
       {children}
     </ScreenLayout>
   );

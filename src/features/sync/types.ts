@@ -1,6 +1,6 @@
 /** Shapes the KAMALO backend sends (docs/API_SPEC.md of kamalo-backend). Only the fields the app reads are listed. */
 export interface ServerOrder {
-  id: string; kind: string; title: string; brand: string | null; amount: number; coins: number; coins_used?: number; status: string; method: string;
+  id: string; kind: string; title: string; brand: string | null; amount: number; platform_fee?: number; fee_gst?: number; coins: number; coins_used?: number; status: string; method: string;
   revealed?: boolean; at: string; ref?: string; reason?: string; has_code?: boolean; code?: string; pin?: string; refund_due?: string | null; refunded_at?: string | null;
 }
 export interface ServerBreakdown {total?: number; items?: {key?: string; label: string; coins?: number; percent: number}[]}

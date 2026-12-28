@@ -2,7 +2,7 @@ import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {Transaction, TxStatus} from '../../types/models';
 import {size, space, Tone} from '../../theme';
-import {fmt, fmtDateTime, inr} from '../../utils/format';
+import {fmt, fmtDateTime, money, paidTotal} from '../../utils/format';
 import {Badge, BrandTile, Text} from '../atoms';
 import {Card} from '../molecules';
 
@@ -23,7 +23,7 @@ export const TransactionList = ({items, onPress}: {items: Transaction[]; onPress
               {t.status === 'success' && t.coins ? <Text variant="small" color="copper">+{fmt(t.coins)} Coins</Text> : null}
             </View>
           </View>
-          <Text variant="title" style={styles.amount}>{inr(t.amount)}</Text>
+          <Text variant="title" style={styles.amount}>{money(paidTotal(t))}</Text>
         </Card>
       </Pressable>
     ))}
