@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Animated, Easing, Pressable, StyleSheet, View} from 'react-native';
-import {Button, Coin, Chip, Gap, glassStyles, Icon, IconBox, Input, ProgressBar, Text} from '../../components/atoms';
+import {Button, Coin, Chip, Gap, glassStyles, Icon, IconBox, Input, Lights, ProgressBar, Text} from '../../components/atoms';
 import {FormField, ListItem, OtpBoxes} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {HOME_CONTENT, INTERESTS} from '../../data/catalog';
@@ -185,6 +185,7 @@ export const SplashView = ({onContinue}: {onContinue?: () => void}) => {
   const breathe = {opacity: ring.interpolate({inputRange: [0, 1], outputRange: [0.7, 1]}), transform: [{scale: ring.interpolate({inputRange: [0, 1], outputRange: [0.97, 1.03]})}]};
   return (
     <View style={[styles.splash, glassStyles.splash]}>
+      <Lights />
       <View style={styles.rings}>
         {[1, 0.83, 0.67].map((k, i) => <Animated.View key={k} style={[styles.ring, glassStyles.ring, {width: size.rings * k, height: size.rings * k}, breathe, i < 2 && styles.faintRing]} />)}
         <View style={[styles.disc, glassStyles.disc]}><Coin s={size.discCoin} /></View>

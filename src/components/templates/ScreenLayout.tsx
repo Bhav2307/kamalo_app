@@ -2,13 +2,14 @@ import React, {ReactNode} from 'react';
 import {Pressable, RefreshControl, ScrollView, StyleSheet, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {colors, radius, size, space} from '../../theme';
-import {glassStyles, Icon, Text} from '../atoms';
+import {glassStyles, Icon, Lights, Text} from '../atoms';
 
 export interface Props {title?: string; onBack?: () => void; action?: ReactNode; header?: ReactNode; footer?: ReactNode; children: ReactNode; onRefresh?: () => void; /** Extra room below the content, for the floating dock. */ bottomSpace?: number}
 export const ScreenLayout = ({title, onBack, action, header, footer, children, onRefresh, bottomSpace = 0}: Props) => {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, glassStyles.page, {paddingTop: insets.top}]}>
+      <Lights />
       {header}
       {title ? (
         <View style={styles.bar}>

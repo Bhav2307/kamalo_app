@@ -4,7 +4,10 @@ import {colors, glass, size} from '../../theme';
 const line = {borderWidth: size.border} as const;
 /** The liquid glass look. Components add these to their own size and radius. The values are in theme/colors.ts. */
 export const glassStyles = StyleSheet.create({
-  page: {backgroundColor: colors.bg, experimental_backgroundImage: glass.page},
+  page: {backgroundColor: colors.bg},
+  lightCopper: {experimental_backgroundImage: glass.lightCopper},
+  lightBlue: {experimental_backgroundImage: glass.lightBlue},
+  lightRose: {experimental_backgroundImage: glass.lightRose},
   splash: {backgroundColor: colors.bg, experimental_backgroundImage: glass.splash},
   /** Cards, icon tiles, chips, inputs. */
   surface: {...line, experimental_backgroundImage: glass.fill, borderColor: glass.border, boxShadow: glass.shadow},

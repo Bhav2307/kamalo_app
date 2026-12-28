@@ -24,10 +24,13 @@ export type GradientName = keyof typeof gradients;
 
 /**
  * Liquid glass: gradients and shadows for `glassStyles` (components/atoms/Glass.ts).
- * There is no live blur. The glass sits on still, soft glows, where a blur would look the same and cost frames.
+ * There is no live blur. The glass sits on soft lights, where a blur would look the same and cost frames.
  */
 export const glass = {
-  page: 'radial-gradient(ellipse 300px 260px at 92% 110px, rgba(168,99,75,0.40), transparent 70%), radial-gradient(ellipse 320px 300px at 0% 700px, rgba(28,58,122,0.55), transparent 70%)',
+  /** The lights that drift behind every screen (components/atoms/Lights.tsx). They fade out before the edge of their box. */
+  lightCopper: 'radial-gradient(circle 230px at 50% 50%, rgba(190,108,80,0.50), rgba(176,102,76,0.30) 35%, rgba(168,99,75,0.09) 70%, rgba(168,99,75,0))',
+  lightBlue: 'radial-gradient(circle 230px at 50% 50%, rgba(38,82,176,0.62), rgba(32,68,146,0.38) 35%, rgba(28,58,122,0.11) 70%, rgba(28,58,122,0))',
+  lightRose: 'radial-gradient(circle 230px at 50% 50%, rgba(168,99,75,0.30), rgba(168,99,75,0.17) 35%, rgba(168,99,75,0.05) 70%, rgba(168,99,75,0))',
   splash: 'radial-gradient(ellipse 360px 340px at 50% 40%, rgba(184,111,82,0.30), transparent 70%), radial-gradient(ellipse 300px 260px at 50% 100%, rgba(60,90,170,0.18), transparent 70%)',
   fill: 'linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03))',
   border: 'rgba(255,255,255,0.14)',
