@@ -14,7 +14,7 @@ import {rewardsActions} from '../../features/rewards/slice';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import {colors, radius, size, space, Tone} from '../../theme';
 import {coinValue, fmt, inr} from '../../utils/format';
-import {GOLD, hasSilver, silverPct, toSilver} from '../../utils/rules';
+import {GOLD, hasSilver, SILVER, silverPct, toSilver} from '../../utils/rules';
 import {TabShell} from '../shared/TabShell';
 
 const ORDER: Record<string, string[]> = {
@@ -47,6 +47,15 @@ export const HomeScreen = () => {
   const heroAction: Record<string, () => void> = {
     fuel: () => offer('hp'), diwali: () => tab('Shop'), grocery: () => offer('blk', true), travel: () => offer('htl', true),
     bills: () => nav.navigate('Bills'), silver: () => tab('Fincado'),
+  };
+  /** A server-set target such as offer:hp, booster:blk, tab:Shop or screen:Bills. Anything unknown falls back to the app's own. */
+  const runHero = (h: (typeof HERO)[number]) => {
+    const [kind, arg] = (h.a ?? '').split(':');
+    if (kind === 'offer' && arg && BRANDS[arg]) {return offer(arg);}
+    if (kind === 'booster' && arg && BRANDS[arg]) {return offer(arg, true);}
+    if (kind === 'tab' && (arg === 'Shop' || arg === 'Auto' || arg === 'Fincado')) {return tab(arg);}
+    if (kind === 'screen' && (arg === 'Bills' || arg === 'Wallet' || arg === 'Vouchers' || arg === 'Card' || arg === 'Money' || arg === 'Ledger' || arg === 'Orders')) {return nav.navigate(arg);}
+    return heroAction[h.k]?.();
   };
   const quick: [string, IconName, Tone, () => void][] = [
     ['Pay bills', 'receipt', 'lime', () => nav.navigate('Bills')], ['Recharge', 'phone', 'sky', () => nav.navigate('BillPay', {category: 'Mobile'})],
@@ -187,7 +196,7 @@ export const HomeScreen = () => {
             <View style={styles.between}><Text variant="tiny" color="white">{h.eb.toUpperCase()}</Text>{h.tag ? <Badge label={h.tag} tone="copper" /> : null}</View>
             <Text variant="h2" color="white">{h.h}</Text>
             <Text color="white">{h.p}</Text>
-            <Button small label={`${h.cta} →`} onPress={heroAction[h.k]} style={styles.start} />
+            <Button small label={`${h.cta} →`} onPress={() => runHero(h)} style={styles.start} />
           </Gradient>
           <View style={styles.dots}>{HERO.map((x, i) => <Pressable key={x.k} accessibilityLabel={`Banner ${i + 1}`} onPress={() => setSlide(i)} style={[styles.dot, i === slide && styles.dotOn]} />)}</View>
         </View>
@@ -202,7 +211,7 @@ export const HomeScreen = () => {
           </View>
         </View>
         {expiry.soonCoins ? <Button small label="USE NOW" onPress={() => nav.navigate('RedeemSheet')} /> : null}
-        <Text variant="bodyBold">Silver: {fmt(coins)} / 30,000 · {Math.floor(silverPct(coins))}%</Text>
+        <Text variant="bodyBold">Silver: {fmt(coins)} / {fmt(SILVER)} · {Math.floor(silverPct(coins))}%</Text>
         <ProgressBar pct={silverPct(coins)} />
         {hasSilver(coins) ? null : <Text color="copperHi">{fmt(toSilver(coins))} Coins to go</Text>}
       </Card>

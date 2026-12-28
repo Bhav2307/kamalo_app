@@ -1,3 +1,4 @@
+import {RULES} from './rules';
 const group = (n: number): string => {
   const s = String(Math.abs(Math.round(n)));
   const head = s.slice(0, -3);
@@ -8,7 +9,7 @@ const group = (n: number): string => {
 /** Indian digit grouping, without relying on Intl being present on the device. */
 export const fmt = group;
 export const inr = (n: number): string => `₹${group(n)}`;
-export const coinValue = (coins: number): number => coins / 100;
+export const coinValue = (coins: number): number => coins / RULES.coinsPerRupee;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmtDate = (ts: number): string => {

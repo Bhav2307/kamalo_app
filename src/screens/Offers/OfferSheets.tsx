@@ -8,7 +8,7 @@ import {useAppSelector} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {size} from '../../theme';
 import {coinValue, fmt, inr} from '../../utils/format';
-import {SILVER, silverPct} from '../../utils/rules';
+import {RULES, SILVER, silverPct} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 
 /** The app names a booster by its offer (blk). The server names it by its theme (grocery). */
@@ -89,10 +89,10 @@ export const RedeemSheet = ({navigation}: ScreenProps<'RedeemSheet'>) => {
   const expiry = useAppSelector(selectExpiry);
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
-      <ListItem left={<Coin s={size.coinLg} />} title={`${fmt(coins)} Coins`} sub={`${inr(coinValue(coins))} value · 100 Coins = ₹1`} />
+      <ListItem left={<Coin s={size.coinLg} />} title={`${fmt(coins)} Coins`} sub={`${inr(coinValue(coins))} value · ${RULES.coinsPerRupee} Coins = ₹1`} />
       <Text color="amber">{fmt(expiry.next.coins)} Coins expire in {expiry.next.days} days. Oldest Coins are used first.</Text>
       <ListItem icon="gift" tone="pink" title="Gift vouchers" sub="Amazon, Flipkart, Swiggy and more" onPress={() => navigation.replace('Vouchers')} />
-      <ListItem icon="shop" tone="teal" title="Use at checkout" sub="Pay up to 10% of any order with Coins" onPress={() => navigation.popTo('Tabs', {screen: 'Shop'})} />
+      <ListItem icon="shop" tone="teal" title="Use at checkout" sub={`Pay up to ${RULES.coinCapPct}% of any order with Coins`} onPress={() => navigation.popTo('Tabs', {screen: 'Shop'})} />
       <ListItem icon="receipt" tone="amber" title="Coin ledger" sub="See every Coin earned, used and expiring" onPress={() => navigation.replace('Ledger')} />
       <ListItem icon="target" tone="violet" title="Save for Silver and Gold" sub="Keep building toward your KAMALO Coin" onPress={() => navigation.popTo('Tabs', {screen: 'Fincado'})} />
     </SheetLayout>

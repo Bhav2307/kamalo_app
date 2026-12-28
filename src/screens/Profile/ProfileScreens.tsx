@@ -73,7 +73,7 @@ export const ProfileScreen = ({navigation}: ScreenProps<'Profile'>) => {
         dispatch(noticeActions.hideBanner());
         navigation.reset({index: 0, routes: [{name: 'Login'}]});
       }} />
-      <Text variant="small" color="faint" center>KAMALO test build 1.3.0 · React Native clone</Text>
+      {/* <Text variant="small" color="faint" center>KAMALO test build 1.3.0 · React Native clone</Text> */}
     </ScreenLayout>
   );
 };

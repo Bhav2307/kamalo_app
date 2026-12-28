@@ -2,11 +2,13 @@
  * Puts the server's catalogue into the lists the screens already read (data/catalog.ts).
  * A list the server sent empty, or did not send, is left as it is, so the app always has something to show.
  */
-import {AUTO_CATEGORIES, BILLERS, BOOSTERS, BRANDS, FAQ, HERO, MERCHANTS, OFFERS, PLANS, PRODUCTS, TICKET_TOPICS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../../data/catalog';
+import {APP_CONFIG, AUTO_CATEGORIES, BANKS, BILLERS, BOOSTERS, BRANDS, FAQ, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PLANS, PRODUCTS, SHOP_CATEGORIES, SYNONYMS, TICKET_TOPICS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../../data/catalog';
+import {gradients} from '../../theme';
+import {applyRules, LoanProduct, RulesPayload} from '../../utils/rules';
 
 export interface ServerOffer {id: string; brand: string; category: string; spend: number; save: number; coins: number; giftcard: boolean; sponsored: boolean; letter: string; cta: string}
 interface ServerBooster {id: string; title: string; multiplier: string; spend: number; save: number; coins: number; ends_in_days: number; cta: string; offer: ServerOffer}
-interface ServerBanner {id: string; kicker?: string; title: string; text?: string; tag?: string; cta?: string}
+interface ServerBanner {id: string; kicker?: string; title: string; text?: string; tag?: string; cta?: string; color?: string; action?: string}
 interface ServerGiftCard {id: string; offer_id: string; denominations: number[]}
 interface ServerProduct {name: string; category: string; price: number; old_price: number; coins: number}
 interface ServerMerchant {name: string; category: string; distance_km: number; save: number; coins: number}
@@ -19,8 +21,17 @@ export interface CatalogPayload {
   banners?: ServerBanner[]; offers?: ServerOffer[]; boosters?: ServerBooster[]; giftcards?: ServerGiftCard[]; products?: ServerProduct[];
   merchants?: ServerMerchant[]; billers?: {categories: string[]; billers: ServerBiller[]}; plans?: ServerPlan[]; autoItems?: ServerAutoItem[];
   faqs?: {topics: string[]; items: ServerFaq[]};
+  /** GET /v1/config: business rules and the lists that do not belong to one feature. */
+  config?: {
+    rules?: RulesPayload; city?: string; interests?: string[]; banks?: string[]; lenders?: string[];
+    languages?: {code: string; name: string; sub?: string}[]; loans?: LoanProduct[];
+  };
+  /** GET /v1/catalog/categories */
+  categories?: {shop?: string[]; mart?: string[]; synonyms?: Record<string, string>};
 }
 
+const isLoan = (l: LoanProduct): boolean =>
+  !!l && !!l.key && !!l.name && l.max > l.min && l.rate?.length === 2 && l.fee?.length === 2 && Array.isArray(l.tenures) && l.tenures.length > 0 && (l.kyc === 'min' || l.kyc === 'full');
 const swap = <T>(list: T[], next: T[] | undefined) => {if (next?.length) {list.splice(0, list.length, ...next);}};
 
 export const applyCatalog = (c: CatalogPayload): void => {
@@ -51,10 +62,30 @@ export const applyCatalog = (c: CatalogPayload): void => {
     swap(FAQ, c.faqs.items.map(f => [f.topic, f.question, f.answer] as [string, string, string]));
     swap(TICKET_TOPICS, c.faqs.topics);
   }
-  // Only the words of a slide change. Its colour and its button action stay with the app.
+  const cfg = c.config;
+  if (cfg) {
+    applyRules(cfg.rules);
+    if (cfg.city?.trim()) {APP_CONFIG.city = cfg.city.trim();}
+    swap(INTERESTS, cfg.interests);
+    swap(BANKS, cfg.banks);
+    swap(LENDERS, cfg.lenders?.length === 2 ? cfg.lenders : undefined); // the loan screens compare exactly two lenders
+    swap(LANGUAGES, cfg.languages?.map(l => [l.code, l.name, l.sub ?? l.name] as string[]));
+    swap(LOANS, cfg.loans?.filter(isLoan));
+  }
+  if (c.categories) {
+    swap(SHOP_CATEGORIES, c.categories.shop);
+    swap(MART_CATEGORIES, c.categories.mart);
+    if (c.categories.synonyms && Object.keys(c.categories.synonyms).length) {
+      Object.keys(SYNONYMS).forEach(k => {delete SYNONYMS[k];});
+      Object.assign(SYNONYMS, c.categories.synonyms);
+    }
+  }
+  // Only the words of a slide change, plus its colour and button target when the server names a known one. Its colour and its button action stay with the app.
   (c.banners ?? []).forEach(b => {
-    const h = HERO.find(x => x.k === b.id) as {eb: string; h: string; p: string; cta: string; tag: string} | undefined;
+    const h = HERO.find(x => x.k === b.id);
     if (!h || !b.kicker) {return;}
+    if (b.color && b.color in gradients) {h.g = b.color as typeof h.g;}
+    if (b.action) {h.a = b.action;}
     h.eb = b.kicker ?? h.eb; h.h = b.title.replace(/\s*\n\s*/g, ' '); h.p = b.text ?? h.p; h.cta = b.cta ?? h.cta; h.tag = b.tag ?? h.tag;
   });
 };

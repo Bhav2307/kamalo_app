@@ -194,6 +194,8 @@ Then: Profile → **Testing tools** → pick a user state, force failure, 30 day
 
 ---
 
+**Update:** the items in the table above are now server-driven through two new endpoints, `GET /v1/config` (rules, city, interests, languages, banks, lenders, loan products) and `GET /v1/catalog/categories` (shop/mart categories, search synonyms). Banner payloads may also carry `color` (a gradient name) and `action` (`offer:<id>`, `booster:<id>`, `tab:<Shop|Auto|Fincado>`, `screen:<name>`). `PEOPLE` was already server-driven through `GET /v1/wallet`. Missing or invalid values keep the built-in defaults. `PRESETS` stays static because it only feeds the demo tool. See `src/__tests__/dynamicConfig.test.ts`.
+
 ## 6. How to turn a static thing into a dynamic thing
 
 ### The pattern (same every time)

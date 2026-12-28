@@ -5,7 +5,7 @@
  */
 export const endpoints = {
   banners: '/v1/home/banners?placement=home_top',
-  hotOffers: '/v1/offers/hot?city=greater-noida&limit=12',
+  hotOffers: (city: string) => `/v1/offers/hot?city=${encodeURIComponent(city)}&limit=12`,
   boosters: '/v1/offers/boosters',
   rewards: '/v1/rewards/balance',
   giftcards: '/v1/catalog/giftcards?featured=true',
@@ -70,6 +70,8 @@ export const endpoints = {
   faqs: '/v1/support/faqs',
   chat: '/v1/support/chat',
   myTickets: '/v1/support/tickets?limit=100',
+  config: '/v1/config',
+  categories: '/v1/catalog/categories',
   testNotification: '/v1/testing/notification',
   testFailPayments: '/v1/testing/fail-payments',
   testFastForward: '/v1/testing/fast-forward',

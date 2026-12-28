@@ -1,6 +1,10 @@
 /** Fixed catalogue built into KAMALO 1.3.0. */
 import {Booster, Merchant, Offer, Preset, Product} from '../types/models';
 import {LoanProduct} from '../utils/rules';
+import type {GradientName} from '../theme';
+
+/** Settings the server can change. The city is sent with the hot-offers call. */
+export const APP_CONFIG = {city: 'greater-noida'};
 
 export const BRANDS: Record<string, {n: string; c: string; i: string}> = {
   hp: {n: 'HP Pay', c: 'Fuel', i: 'HP'}, amz: {n: 'Amazon', c: 'Shopping', i: 'a'}, blk: {n: 'Blinkit', c: 'Grocery', i: 'b'},
@@ -93,11 +97,12 @@ export const PRESETS: Record<Preset, {coins: number; goldEarn: number; community
   silver: {coins: 42500, goldEarn: 9500, community: 63, streak: 7, recent: ['hp', 'amz', 'blk', 'swg', 'ele'], label: 'Silver user'},
   expiring: {coins: 18200, goldEarn: 0, community: 0, streak: 2, recent: ['amz', 'swg', 'hp'], label: 'Coins expiring'},
 };
-export const HERO = [
+export interface HeroSlide {k: string; eb: string; h: string; p: string; cta: string; tag: string; g: GradientName; /** Server-set button target: offer:<id>, booster:<id>, tab:<Shop|Auto|Fincado> or screen:<name>. Empty = the app's own. */ a?: string}
+export const HERO: HeroSlide[] = [
   {k: 'fuel', eb: "Today's KAMALO deal", h: 'Fuel karo. Coins kamalo.', p: 'Pay via HP Pay. Save ₹20 + earn 2,000 Coins.', cta: 'GET THIS OFFER', tag: 'ENDS TONIGHT', g: 'sunset'},
   {k: 'diwali', eb: 'Diwali Dhamaka', h: 'Up to 5X Coins this festive season', p: 'Gift cards, fashion and electronics.', cta: 'SHOP THE SALE', tag: 'FESTIVE', g: 'festive'},
   {k: 'grocery', eb: 'Grocery Booster', h: '3X Coins on groceries', p: 'Blinkit · spend ₹2,000, earn 3,000 Coins.', cta: 'BOOST MY COINS', tag: 'BOOSTER', g: 'emerald'},
   {k: 'travel', eb: 'Weekend getaway', h: '+5,000 Coins on hotel stays', p: 'Any stay above ₹5,000 this weekend.', cta: 'GET OFFER', tag: 'SPONSORED', g: 'sky'},
   {k: 'bills', eb: 'Bharat BillPay', h: 'Pay bills. Earn every month.', p: 'Electricity, mobile, DTH and more.', cta: 'PAY A BILL', tag: 'NEW', g: 'teal'},
   {k: 'silver', eb: 'Your goal', h: 'Your Silver Coin awaits', p: 'See the fastest way to unlock it.', cta: 'SEE MY JOURNEY', tag: '', g: 'night'},
-] as const;
+];

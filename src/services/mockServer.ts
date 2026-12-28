@@ -1,5 +1,6 @@
 /** In-app stand-in for a server. Response shapes follow the log entries of the original app. */
-import {BOOSTERS, HERO, OFFERS, VOUCHER_BRANDS, VOUCHER_VALUES, BRANDS} from '../data/catalog';
+import {APP_CONFIG, BANKS, BOOSTERS, BRANDS, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, OFFERS, SHOP_CATEGORIES, SYNONYMS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../data/catalog';
+import {GOLD, LIFE_DAYS, RULES, SILVER} from '../utils/rules';
 import {randomDigits, uid} from '../utils/format';
 
 export const mockControls = {latency: 'normal' as 'fast' | 'normal' | 'slow', fail: false, failPayments: false, scale: 1};
@@ -19,6 +20,14 @@ export const mockFetch = async (url: string, init: RequestInit = {}) => {
   if (get && route === '/v1/home/banners') {return reply(200, {items: HERO.map((h, i) => ({id: h.k, rank: i + 1, title: h.h, tag: h.tag}))});}
   if (get && route === '/v1/offers/hot') {return reply(200, {items: OFFERS.map(o => ({id: o.id, brand: BRANDS[o.id].n, spend: o.spend, save: o.save, coins: o.coins, sponsored: !!o.partner}))});}
   if (get && route === '/v1/offers/boosters') {return reply(200, {items: BOOSTERS.map(b => ({id: b.id, title: b.title, multiplier: b.mult, coins: b.coins, ends_in_days: b.ends}))});}
+  if (get && route === '/v1/config') {
+    return reply(200, {
+      rules: {silver: SILVER, gold: GOLD, life_days: LIFE_DAYS, coins_per_rupee: RULES.coinsPerRupee, coin_cap_pct: RULES.coinCapPct, upi_merchant_pct: RULES.upiMerchantPct, upi_person_pct: RULES.upiPersonPct, auto_pct: RULES.autoPct},
+      city: APP_CONFIG.city, interests: INTERESTS, banks: BANKS, lenders: LENDERS, loans: LOANS,
+      languages: LANGUAGES.map(([code, name, sub]) => ({code, name, sub})),
+    });
+  }
+  if (get && route === '/v1/catalog/categories') {return reply(200, {shop: SHOP_CATEGORIES, mart: MART_CATEGORIES, synonyms: SYNONYMS});}
   if (get && route === '/v1/rewards/balance') {return reply(200, {status: 'OK'});}
   if (get && route === '/v1/catalog/giftcards') {return reply(200, {items: VOUCHER_BRANDS.map(b => ({brand: b, denominations: VOUCHER_VALUES}))});}
   if (get && route.startsWith('/v1/lending/products/')) {return reply(200, {eligible: true});}

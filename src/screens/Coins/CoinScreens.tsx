@@ -11,7 +11,7 @@ import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {space, size} from '../../theme';
 import {coinValue, fmt, fmtDate, fmtDateTime, inr} from '../../utils/format';
-import {daysTo, planBurn} from '../../utils/rules';
+import {daysTo, LIFE_DAYS, planBurn, RULES, SILVER} from '../../utils/rules';
 
 const KIND = {earn: 'Earned', bonus: 'Bonus', burn: 'Used', expire: 'Expired'} as const;
 
@@ -28,7 +28,7 @@ export const LedgerScreen = ({navigation}: ScreenProps<'Ledger'>) => {
       <Card>
         <Text variant="tiny" color="copperHi">AVAILABLE COINS</Text>
         <Text variant="big">{fmt(coins)}</Text>
-        <Text color="muted">{inr(coinValue(coins))} · 100 Coins = ₹1</Text>
+        <Text color="muted">{inr(coinValue(coins))} · {RULES.coinsPerRupee} Coins = ₹1</Text>
         <StatRow><Stat label="Earned" value={fmt(totals.earned)} tone="good" /><Stat label="Used" value={fmt(totals.used)} tone="rose" /><Stat label="Expired" value={fmt(totals.expired)} tone="faint" /></StatRow>
         <ListItem title={`${fmt(expiry.next.coins)} Coins expire in ${expiry.next.days} days`} right={<Button small label="USE" onPress={() => navigation.navigate('Vouchers')} />} />
       </Card>
@@ -51,18 +51,18 @@ export const HowCoinsScreen = ({navigation}: ScreenProps<'HowCoins'>) => {
   const t = useT();
   const [open, setOpen] = useState(-1);
   const qa = [
-    ['What are KAMALO Coins?', 'Reward Coins you earn on eligible payments. 100 Coins = ₹1.'],
-    ['Do Coins expire?', 'Yes, 90 days after you earn them. The oldest are used first.'],
-    ['How much can I pay with Coins?', 'Up to 10% of an order.'],
+    ['What are KAMALO Coins?', `Reward Coins you earn on eligible payments. ${RULES.coinsPerRupee} Coins = ₹1.`],
+    ['Do Coins expire?', `Yes, ${LIFE_DAYS} days after you earn them. The oldest are used first.`],
+    ['How much can I pay with Coins?', `Up to ${RULES.coinCapPct}% of an order.`],
     ['What happens on a refund?', 'Coins from a refunded order are taken back.'],
   ];
   return (
     <ScreenLayout title={t('How Coins work')} onBack={() => navigation.goBack()}>
       <View style={styles.centre}><Coin s={size.coinXl} /><Text variant="title">Spend. Earn. Unlock.</Text></View>
       <ListItem icon="shop" tone="teal" title="1. Spend" sub="Pay for fuel, groceries, bills and shopping through KAMALO." />
-      <ListItem icon="plus" tone="lime" title="2. Earn" sub="Get KAMALO Coins on every eligible payment. 100 Coins = ₹1." />
-      <ListItem icon="star" tone="amber" title="3. Unlock" sub="Reach 30,000 Coins for your Silver Coin, then go for Gold." />
-      <ListItem icon="gift" tone="pink" title="4. Redeem" sub="Use Coins for vouchers or pay up to 10% of an order." />
+      <ListItem icon="plus" tone="lime" title="2. Earn" sub={`Get KAMALO Coins on every eligible payment. ${RULES.coinsPerRupee} Coins = ₹1.`} />
+      <ListItem icon="star" tone="amber" title="3. Unlock" sub={`Reach ${fmt(SILVER)} Coins for your Silver Coin, then go for Gold.`} />
+      <ListItem icon="gift" tone="pink" title="4. Redeem" sub={`Use Coins for vouchers or pay up to ${RULES.coinCapPct}% of an order.`} />
       <Card>{qa.map(([q, a], i) => <Pressable key={q} onPress={() => setOpen(open === i ? -1 : i)} accessibilityRole="button"><Text variant="bodyBold">{q}</Text>{open === i ? <Text color="muted">{a}</Text> : null}</Pressable>)}</Card>
       <Button label="Open my Coin ledger" onPress={() => navigation.navigate('Ledger')} />
     </ScreenLayout>

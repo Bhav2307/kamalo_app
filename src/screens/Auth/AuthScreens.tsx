@@ -16,6 +16,8 @@ import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, radius, size, space} from '../../theme';
 import {isMobile, messages} from '../../utils/validators';
+import {coinValue, fmt, inr} from '../../utils/format';
+import {LIFE_DAYS, RULES, SILVER} from '../../utils/rules';
 
 export const LoginScreen = ({navigation}: ScreenProps<'Login'>) => {
   const dispatch = useAppDispatch();
@@ -88,13 +90,14 @@ export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
   );
 };
 
-const SLIDES = [
+const slides = () => [
   ['Spend on what you already buy', 'Fuel, groceries, bills, shopping. Pay through KAMALO and save on every rupee.'],
-  ['Earn KAMALO Coins', 'Every eligible payment earns Coins. 100 Coins = ₹1, credited instantly.'],
-  ['Unlock Silver, then Gold', 'Collect 30,000 Coins for your Silver Coin. Then go for Gold.'],
+  ['Earn KAMALO Coins', `Every eligible payment earns Coins. ${RULES.coinsPerRupee} Coins = ₹1, credited instantly.`],
+  ['Unlock Silver, then Gold', `Collect ${fmt(SILVER)} Coins for your Silver Coin. Then go for Gold.`],
 ];
 export const IntroScreen = ({navigation}: ScreenProps<'Intro'>) => {
   const [i, setI] = useState(0);
+  const SLIDES = slides();
   const next = () => (i < SLIDES.length - 1 ? setI(i + 1) : navigation.navigate('ProfileSetup'));
   return (
     <ScreenLayout>
@@ -159,9 +162,9 @@ export const WelcomeGiftScreen = ({navigation}: ScreenProps<'WelcomeGift'>) => {
         <Text variant="big">1,000</Text>
         <Text variant="title" color="copperHi" center>Coins are yours. Welcome to KAMALO!</Text>
       </View>
-      <ListItem icon="money" tone="good" title="Worth ₹10" sub="100 Coins = ₹1" />
-      <ListItem icon="clock" tone="amber" title="Valid for 90 days" sub="Oldest Coins are used first" />
-      <ListItem icon="star" tone="violet" title="29,000 to Silver" sub="Earn Coins on every spend" />
+      <ListItem icon="money" tone="good" title={`Worth ${inr(coinValue(1000))}`} sub={`${RULES.coinsPerRupee} Coins = ₹1`} />
+      <ListItem icon="clock" tone="amber" title={`Valid for ${LIFE_DAYS} days`} sub="Oldest Coins are used first" />
+      <ListItem icon="star" tone="violet" title={`${fmt(SILVER - 1000)} to Silver`} sub="Earn Coins on every spend" />
       <Button label="START MY FIRST KAMALO" onPress={async () => {
         const res = await dispatch(completeOnboarding());
 console.log('resresresres',res)

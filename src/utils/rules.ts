@@ -3,9 +3,28 @@ import {Ledger, LedgerKind, Lot} from '../types/models';
 import {uid} from './format';
 
 export const DAY = 86400000;
-export const LIFE_DAYS = 90;
-export const SILVER = 30000;
-export const GOLD = 16000;
+/**
+ * Business rules. The values below are the defaults built into the app; `applyRules` overwrites them with the
+ * server's /v1/config. They are `let` exports, so every importer sees the new value.
+ */
+export let LIFE_DAYS = 90;
+export let SILVER = 30000;
+export let GOLD = 16000;
+export const RULES = {coinsPerRupee: 100, coinCapPct: 10, upiMerchantPct: 50, upiPersonPct: 20, autoPct: 50};
+export interface RulesPayload {silver?: number; gold?: number; life_days?: number; coins_per_rupee?: number; coin_cap_pct?: number; upi_merchant_pct?: number; upi_person_pct?: number; auto_pct?: number}
+const pos = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
+/** Takes only positive numbers. Anything missing or invalid keeps the current value. */
+export const applyRules = (r: RulesPayload | undefined): void => {
+  if (!r) {return;}
+  if (pos(r.silver)) {SILVER = r.silver;}
+  if (pos(r.gold)) {GOLD = r.gold;}
+  if (pos(r.life_days)) {LIFE_DAYS = r.life_days;}
+  if (pos(r.coins_per_rupee)) {RULES.coinsPerRupee = r.coins_per_rupee;}
+  if (pos(r.coin_cap_pct)) {RULES.coinCapPct = r.coin_cap_pct;}
+  if (pos(r.upi_merchant_pct)) {RULES.upiMerchantPct = r.upi_merchant_pct;}
+  if (pos(r.upi_person_pct)) {RULES.upiPersonPct = r.upi_person_pct;}
+  if (pos(r.auto_pct)) {RULES.autoPct = r.auto_pct;}
+};
 
 export const emptyLedger = (): Ledger => ({lots: [], entries: []});
 const live = (l: Ledger, now: number): Lot[] => l.lots.filter(x => x.left > 0 && x.exp > now).sort((a, b) => a.exp - b.exp);
@@ -68,15 +87,15 @@ export const expiryInfo = (l: Ledger, now = Date.now()) => {
   };
 };
 
-/** Coins can pay at most 10% of an amount. 100 Coins = ₹1. */
-export const coinDiscount = (amount: number, coins: number): number => Math.max(0, Math.min(Math.floor(amount * 0.1), Math.floor(coins / 100)));
+/** Coins can pay at most RULES.coinCapPct (10%) of an amount. RULES.coinsPerRupee (100) Coins = ₹1. */
+export const coinDiscount = (amount: number, coins: number): number => Math.max(0, Math.min(Math.floor((amount * RULES.coinCapPct) / 100), Math.floor(coins / RULES.coinsPerRupee)));
 export const hasSilver = (coins: number): boolean => coins >= SILVER;
 export const silverPct = (coins: number): number => Math.min(100, (coins / SILVER) * 100);
 export const toSilver = (coins: number): number => Math.max(0, SILVER - coins);
 
 export const isMerchant = (pn: string, mc?: string): boolean => !!mc || /store|shop|kirana|mart|bill|power/i.test(pn);
-export const upiCoins = (amount: number, merchant: boolean): number => Math.round(amount * (merchant ? 0.5 : 0.2));
-export const autoCoins = (monthly: number): number => Math.round(monthly * 0.5);
+export const upiCoins = (amount: number, merchant: boolean): number => Math.round((amount * (merchant ? RULES.upiMerchantPct : RULES.upiPersonPct)) / 100);
+export const autoCoins = (monthly: number): number => Math.round((monthly * RULES.autoPct) / 100);
 export const mandateMax = (amount: number): number => Math.max(amount, Math.round((amount * 1.2) / 100) * 100);
 
 export interface LoanProduct {key: string; name: string; hint: string; min: number; max: number; rate: [number, number]; fee: [number, number]; tenures: number[]; flat?: boolean; kyc: 'min' | 'full'}
