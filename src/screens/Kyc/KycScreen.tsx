@@ -1,56 +1,96 @@
-import React, {useState} from 'react';
-import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {ActivityIndicator, AppState, Linking, StyleSheet, View} from 'react-native';
 import {Button, Icon, ProgressBar, Text, Toggle} from '../../components/atoms';
-import {Card, FormField, ListItem, OtpBoxes} from '../../components/molecules';
+import {Card, FormField, ListItem} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {LIMITS} from '../../data/catalog';
-import {aadhaarOtp, aadhaarVerify} from '../../features/auth/api';
-import {submitPan, submitSelfie} from '../../features/auth/thunks';
+import {startDigilocker} from '../../features/auth/api';
+import {digilockerTxn} from '../../features/auth/digilockerTxn';
+import {confirmDigilocker, submitPan, submitSelfie} from '../../features/auth/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, size, space} from '../../theme';
 import {inr} from '../../utils/format';
-import {isAadhaar, isDob, isPan, messages} from '../../utils/validators';
+import {isDob, isPan, messages} from '../../utils/validators';
 
-type Step = 'intro' | 'pan' | 'min' | 'aadhaar' | 'otp' | 'selfie' | 'done';
+type Step = 'intro' | 'pan' | 'min' | 'aadhaar' | 'waiting' | 'selfie' | 'done';
 
 export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   const t = useT();
   const dispatch = useAppDispatch();
-  const {kyc, status} = useAppSelector(s => s.auth);
+  const {kyc, status, userId} = useAppSelector(s => s.auth);
   const [step, setStep] = useState<Step>(kyc === 'full' ? 'done' : kyc === 'min' ? 'min' : 'intro');
   const [pan, setPan] = useState('');
   const [dob, setDob] = useState('');
-  const [aadhaar, setAadhaar] = useState('');
+  const [panConsent, setPanConsent] = useState(false);
   const [consent, setConsent] = useState(false);
-  const [code, setCode] = useState('');
+  const [working, setWorking] = useState(false);
+  /** Stops a second DigiLocker call while one is running. A ref, because two events can arrive before a re-render. */
+  const inFlight = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const busy = status === 'loading';
-  const progress = {intro: 0, pan: 25, min: 50, aadhaar: 60, otp: 75, selfie: 90, done: 100}[step];
+  const progress = {intro: 0, pan: 25, min: 50, aadhaar: 60, waiting: 75, selfie: 90, done: 100}[step];
 
   const verifyPan = async () => {
     if (!isPan(pan)) {setError(messages.pan); return;}
     if (!isDob(dob)) {setError(messages.dob); return;}
+    if (!panConsent) {setError(messages.consent); return;}
     const res = await dispatch(submitPan({pan, dob}));
     if (submitPan.fulfilled.match(res)) {
       setStep('min'); setError(null);
       dispatch(notify({cat: 'payments', title: 'Minimum KYC done', body: 'Your KAMALO Wallet is active.', link: {screen: 'Wallet'}}));
     } else {setError(res.error.message ?? 'Could not check the PAN');}
   };
-  const sendOtp = async () => {
-    if (!isAadhaar(aadhaar)) {setError(messages.aadhaar); return;}
+  const fullKycDone = useCallback(() => {
+    setStep('done');
+    dispatch(notify({cat: 'payments', title: 'Full KYC complete', body: 'Card, transfers and loans are unlocked.', link: {screen: 'Card'}}));
+  }, [dispatch]);
+
+  const openDigilocker = async () => {
     if (!consent) {setError(messages.consent); return;}
-    try {await aadhaarOtp(aadhaar.replace(/\s/g, '')); setStep('otp'); setError(null);} catch (e) {setError((e as Error).message);}
+    if (inFlight.current) {return;}
+    inFlight.current = true; setWorking(true); setError(null);
+    try {
+      const {url, txn_id} = await startDigilocker();
+      if (!url?.startsWith('https://') || !txn_id) {throw new Error('DigiLocker is not available right now. Try again.');}
+      await digilockerTxn.save(userId, txn_id);
+      await Linking.openURL(url);
+      setStep('waiting');
+    } catch (e) {setError((e as Error).message);}
+    inFlight.current = false; setWorking(false);
   };
-  const checkOtp = async (v: string) => {
-    try {await aadhaarVerify(v); setStep('selfie'); setError(null);} catch (e) {setError((e as Error).message); setCode('');}
-  };
+
+  /** `quiet` is the automatic check on coming back: the user may not have finished, so a failure is not shown. */
+  const checkDigilocker = useCallback(async (quiet: boolean) => {
+    if (inFlight.current) {return;}
+    inFlight.current = true; setWorking(true); setError(null);
+    try {
+      const txnId = await digilockerTxn.load(userId);
+      if (!txnId) {setStep('aadhaar'); throw new Error('Start the DigiLocker step again.');}
+      const level = await dispatch(confirmDigilocker(txnId)).unwrap();
+      if (level === 'full') {fullKycDone();} else {setStep('selfie');}
+    } catch (e) {
+      if (!quiet) {setError((e as Error).message);}
+    }
+    inFlight.current = false; setWorking(false);
+  }, [dispatch, fullKycDone, userId]);
+
+  // Reopens the waiting step if the user left, or the app was closed, before verifying.
+  useEffect(() => {
+    if (kyc !== 'min') {return;}
+    digilockerTxn.load(userId).then(txnId => {if (txnId) {setStep(s => (s === 'min' ? 'waiting' : s));}});
+  }, [kyc, userId]);
+  useEffect(() => {
+    if (step !== 'waiting') {return;}
+    const sub = AppState.addEventListener('change', state => {if (state === 'active') {checkDigilocker(true);}});
+    return () => sub.remove();
+  }, [step, checkDigilocker]);
+
   const selfie = async () => {
     const res = await dispatch(submitSelfie());
     if (submitSelfie.fulfilled.match(res)) {
-      setStep('done');
-      dispatch(notify({cat: 'payments', title: 'Full KYC complete', body: 'Card, transfers and loans are unlocked.', link: {screen: 'Card'}}));
+      fullKycDone();
     } else {setError(res.error.message ?? 'Selfie check failed');}
   };
 
@@ -68,6 +108,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
         <>
           <FormField label="PAN" autoCapitalize="characters" maxLength={10} value={pan} onChangeText={v => {setPan(v.toUpperCase()); setError(null);}} />
           <FormField label="Date of birth (YYYY-MM-DD)" value={dob} onChangeText={setDob} />
+          <ListItem title="I give consent to verify my PAN" right={<Toggle label="PAN consent" on={panConsent} onPress={() => {setPanConsent(!panConsent); setError(null);}} />} />
           <Button label="Verify PAN" loading={busy} onPress={verifyPan} />
         </>
       ) : step === 'min' ? (
@@ -78,15 +119,15 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
         </>
       ) : step === 'aadhaar' ? (
         <>
-          <FormField label="Aadhaar number" keyboardType="number-pad" maxLength={14} value={aadhaar}
-            onChangeText={v => {setAadhaar(v.replace(/\D/g, '').slice(0, 12).replace(/(\d{4})(?=\d)/g, '$1 ')); setError(null);}} />
-          <ListItem title="I give consent to verify my Aadhaar" right={<Toggle label="Consent" on={consent} onPress={() => setConsent(!consent)} />} />
-          <Button label="Send OTP" onPress={sendOtp} />
+          <Text color="muted">DigiLocker opens in your browser. Sign in, allow access to your Aadhaar, then come back to KAMALO.</Text>
+          <ListItem title="I give consent to verify my Aadhaar" right={<Toggle label="Consent" on={consent} onPress={() => {setConsent(!consent); setError(null);}} />} />
+          <Button label="Verify with DigiLocker" loading={working} onPress={openDigilocker} />
         </>
-      ) : step === 'otp' ? (
+      ) : step === 'waiting' ? (
         <>
-          <Text color="muted">Enter the Aadhaar OTP</Text>
-          <OtpBoxes value={code} onChange={v => {setCode(v); if (v.length === 6) {checkOtp(v);}}} />
+          <Card><Text variant="h3">Finish in DigiLocker</Text><Text color="muted">When you are done in the browser, come back and tap the button below.</Text></Card>
+          <Button label="I've finished" loading={working} onPress={() => checkDigilocker(false)} />
+          <Button variant="link" label="Start again" onPress={() => {setStep('aadhaar'); setError(null);}} />
         </>
       ) : step === 'selfie' ? (
         <View style={styles.centre}>

@@ -1,6 +1,5 @@
 export const isMobile = (v: string): boolean => /^[6-9]\d{9}$/.test(v);
 export const isPan = (v: string): boolean => /^[A-Z]{5}\d{4}[A-Z]$/.test(v.toUpperCase());
-export const isAadhaar = (v: string): boolean => /^\d{12}$/.test(v.replace(/\s/g, ''));
 export const isDob = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v) && Date.parse(v) < Date.now();
 export const isUpiId = (v: string): boolean => /^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(v);
 
@@ -12,7 +11,6 @@ export const messages = {
   otp: 'That code is incorrect. Check the SMS and try again.',
   name: 'Enter your name',
   pan: 'PAN looks like ABCDE1234F: 5 letters, 4 numbers, 1 letter',
-  aadhaar: 'Aadhaar has 12 digits',
   consent: 'Please give consent to continue',
   consumer: 'Enter a valid number (at least 6 characters)',
   recharge: 'Enter a valid 10-digit number',

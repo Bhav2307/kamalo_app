@@ -5,6 +5,7 @@ import {pushToServer} from '../sync/push';
 import {syncFromServer} from '../sync/thunks';
 import {authActions} from './slice';
 import * as authApi from './api';
+import {digilockerTxn} from './digilockerTxn';
 import type {LoginResult} from './types';
 
 export const requestOtp = createAsyncThunk('auth/requestOtp', async (phone: string) => {
@@ -17,6 +18,14 @@ export const submitPan = createAsyncThunk('auth/submitPan', async ({pan, dob}: {
   await authApi.verifyPan(pan, dob);
   return pan.toUpperCase();
 });
+/** Returns the KYC level afterwards: the server may grant full KYC here, or still want the selfie. */
+export const confirmDigilocker = createAsyncThunk<RootState['auth']['kyc'], string, {state: RootState; dispatch: AppDispatch}>(
+  'auth/confirmDigilocker', async (txnId, {dispatch, getState}) => {
+    await authApi.verifyDigilocker(txnId);
+    await digilockerTxn.clear();
+    await dispatch(syncFromServer());
+    return getState().auth.kyc;
+  });
 export const submitSelfie = createAsyncThunk('auth/submitSelfie', async () => {
   await authApi.liveness();
 });

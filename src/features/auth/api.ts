@@ -3,8 +3,8 @@ import {endpoints} from '../../services/endpoints';
 import type {ServerUser} from '../sync/types';
 import type {AuthUser, LoginResult} from './types';
 
-/** Values the Aadhaar and selfie steps pass to each other. They are short-lived and need not survive a restart. */
-const kycSession: {txnId: string | null; livenessToken: string | null} = {txnId: null, livenessToken: null};
+/** DigiLocker verify hands this to the selfie step. It is short-lived and need not survive a restart. */
+const kycSession: {livenessToken: string | null} = {livenessToken: null};
 
 export const sendOtp = (phone: string) => api.post<{request_id: string; expires_in: number}>(endpoints.otpSend, {phone});
 interface ApiUser {
@@ -23,16 +23,12 @@ export const verifyOtp = async (phone: string, code: string, requestId: string |
   const res = await api.post<VerifyResult>(endpoints.otpVerify, {phone, otp: code, request_id: requestId});
   return {token: res.access_token ?? res.token ?? '', refreshToken: res.refresh_token ?? null, isNew: !!res.is_new, user: res.user ? toUser(res.user) : null};
 };
-export const verifyPan = (pan: string, dob: string) => api.post(endpoints.panVerify, {pan, dob});
-/** Needs the full 12 digits. The server keeps only the last 4. */
-export const aadhaarOtp = async (aadhaar: string) => {
-  const res = await api.post<{txn_id?: string}>(endpoints.aadhaarOtp, {aadhaar, consent: true});
-  kycSession.txnId = res.txn_id ?? null;
-  return res;
-};
-export const aadhaarVerify = async (otp: string) => {
-  const res = await api.post<{liveness_token?: string}>(endpoints.aadhaarVerify, {txn_id: kycSession.txnId, otp});
-  kycSession.livenessToken = res.liveness_token ?? null;
+export const verifyPan = (pan: string, dob: string) => api.post(endpoints.panVerify, {pan: pan.toUpperCase(), dob, consent: true});
+/** The user signs in to DigiLocker at `url`. `txn_id` is what verify needs afterwards. */
+export const startDigilocker = () => api.post<{url?: string; txn_id?: string}>(endpoints.digilockerStart, {consent: true});
+export const verifyDigilocker = async (txnId: string) => {
+  const res = await api.post<{liveness_token?: string} | null>(endpoints.digilockerVerify, {txn_id: txnId});
+  kycSession.livenessToken = res?.liveness_token ?? null;
   return res;
 };
 export const liveness = () => api.post(endpoints.liveness, {liveness_token: kycSession.livenessToken, frames: 24});
