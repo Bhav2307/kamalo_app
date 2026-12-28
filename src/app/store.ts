@@ -10,14 +10,13 @@ import orders from '../features/orders/slice';
 import rewards from '../features/rewards/slice';
 import support from '../features/support/slice';
 import wallet from '../features/wallet/slice';
-import {env} from '../services/env';
 
 const combined = combineReducers({auth, auto, business, card, home, loans, notifications, orders, rewards, support, wallet});
 export type RootState = ReturnType<typeof combined>;
 
-/** Slices that survive a restart. Temporary things (chat, banner, loading flags) start fresh. */
+/** Slices that survive a restart. The card number and CVV are never written to the phone. Temporary things (chat, banner, loading flags) start fresh. */
 export const persisted = (s: RootState) => ({
-  auth: {...s.auth, status: 'idle' as const, error: null}, auto: s.auto, business: s.business, card: s.card, loans: s.loans,
+  auth: {...s.auth, status: 'idle' as const, error: null}, auto: s.auto, business: s.business, card: {...s.card, num: undefined, cvv: undefined}, loans: s.loans,
   notifications: {...s.notifications, banner: null, toast: null}, orders: s.orders, rewards: s.rewards,
   support: {...s.support, chat: []}, wallet: s.wallet,
 });
@@ -25,9 +24,9 @@ export const persisted = (s: RootState) => ({
 const reduce = (state: RootState | undefined, action: UnknownAction): RootState =>
   action.type === 'app/hydrate' ? combined({...combined(state, action), ...(action.payload as Partial<RootState>)}, action) : combined(state, action);
 
-/** With a server, signing out forgets everything about the user. The next person on this phone starts empty. The demo keeps its data. */
+/** Signing out forgets everything about the user. The next person on this phone starts empty. */
 const root = (state: RootState | undefined, action: UnknownAction): RootState => {
-  if (state && !env.useMock && action.type === 'auth/logout') {return {...combined(undefined, action), home: state.home};}
+  if (state && action.type === 'auth/logout') {return {...combined(undefined, action), home: state.home};}
   return reduce(state, action);
 };
 

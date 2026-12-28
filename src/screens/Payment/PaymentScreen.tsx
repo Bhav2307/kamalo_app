@@ -1,10 +1,9 @@
 import React, {useState} from 'react';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {Button, Icon, ProgressBar, Text} from '../../components/atoms';
-import {ChipRow, ListItem, OtpBoxes, PinPad, Row} from '../../components/molecules';
+import {EmptyState, ListItem, OtpBoxes, PinPad, Row} from '../../components/molecules';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {BANKS, PAY_METHODS, PayMethodId} from '../../data/catalog';
-import {selectTestTools} from '../../features/auth/selectors';
 import {pay} from '../../features/orders/thunks';
 import {PayResult} from '../../features/orders/types';
 import {selectCoins} from '../../features/rewards/selectors';
@@ -35,12 +34,12 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
     return first ? METHOD_VALUE[first.id] : 'UPI';
   });
   const [useCoins, setUseCoins] = useState(false);
-  const [outcome, setOutcome] = useState('Success');
   const [code, setCode] = useState('');
   const [result, setResult] = useState<PayResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const testTools = useAppSelector(selectTestTools);
+  const testMode = useAppSelector(s => s.auth.testMode); // the server marks test accounts
+  const unknown = error === messages.payUnknown;
   const topUp = request.kind === 'walletAdd';
   const discount = useCoins && !request.noCoins ? coinDiscount(request.amount, coins) : 0;
   const due = request.amount - discount;
@@ -48,7 +47,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
 
   const run = async () => {
     setStep('processing');
-    const res = await dispatch(pay({request, method, useCoins, outcome: outcome === 'Success' ? 'success' : 'failure'}));
+    const res = await dispatch(pay({request, method, useCoins}));
     if (pay.fulfilled.match(res)) {setResult(res.payload); setError(null);} else {setResult(null); setError(res.error.message ?? 'Payment could not be completed');}
     setStep('result');
   };
@@ -80,9 +79,9 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
             return <ListItem key={m.id} icon={METHOD_ICON[m.id]} title={m.label} sub={sub}
               right={method === value ? <Icon name="check" color="good" /> : <View />} onPress={off ? undefined : () => setMethod(value)} />;
           })}
-          {testTools ? <><Text variant="small" color="muted">Test outcome</Text><ChipRow options={['Success', 'Failure']} value={outcome} onChange={setOutcome} /></> : null}
-          <Button label={`PAY ${inr(due)}`} onPress={start} />
-          {testTools ? <Text variant="small" color="faint" center>Test mode · no real money moves</Text> : null}
+          {methods.length ? null : <EmptyState text="Payment methods could not be loaded. Please try again later." />}
+          <Button label={`PAY ${inr(due)}`} disabled={!methods.some(m => m.enabled && METHOD_VALUE[m.id] === method)} onPress={start} />
+          {testMode ? <Text variant="small" color="faint" center>Test mode · no real money moves</Text> : null}
         </>
       ) : step === 'pin' ? (
         <>
@@ -97,6 +96,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
       ) : step === 'bank' ? (
         <>
           <Text variant="h3">Choose your bank</Text>
+          {BANKS.length ? null : <EmptyState text="Banks could not be loaded. Choose another way to pay." action="Back" onAction={() => setStep('choose')} />}
           {BANKS.map(b => <ListItem key={b} icon="globe" tone="sky" title={b} onPress={run} />)}
         </>
       ) : step === 'processing' ? (
@@ -120,11 +120,11 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
       ) : (
         <View style={styles.centre}>
           <Icon name="close" color="bad" size={size.coinXl} />
-          <Text variant="h2">Payment failed</Text>
+          <Text variant="h2">{unknown ? 'Payment not confirmed' : 'Payment failed'}</Text>
           <Text color="muted" center>{error ?? 'Bank did not confirm the payment in time'}</Text>
           <View style={styles.wide}>
             {result ? <><Row label="Amount" value={inr(result.amount)} /><Row label="Reference" value={result.txId} /><Row label="Method" value={method} /></> : null}
-            <Button label="Retry" onPress={() => {setOutcome('Success'); setStep('choose');}} />
+            {unknown ? <Button label="Check My Orders" onPress={() => navigation.replace('Transactions')} /> : <Button label="Retry" onPress={() => setStep('choose')} />}
             {result && method !== 'KAMALO Wallet'
               ? <Button variant="ghost" label="Track refund" onPress={() => navigation.replace('RefundStatus', {id: result.txId})} />
               : <Button variant="ghost" label="Close" onPress={() => navigation.goBack()} />}

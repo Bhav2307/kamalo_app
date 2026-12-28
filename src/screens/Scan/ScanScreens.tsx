@@ -4,28 +4,21 @@ import {Camera, CameraType} from 'react-native-camera-kit';
 import {Badge, Button, Text} from '../../components/atoms';
 import {Card, ChipRow, FormField, ListItem, Section} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {useAppSelector, useToast} from '../../hooks';
-import {selectTestTools} from '../../features/auth/selectors';
+import {useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {Payee, recentPayees, resolveQr, resolveVpa} from '../../features/upi/api';
 import {colors, radius, size, space} from '../../theme';
 import {copy} from '../../utils/clipboard';
 import {fmt, inr} from '../../utils/format';
 import {APP_SETTINGS} from '../../data/catalog';
-import {env} from '../../services/env';
 import {isMerchant, parseUpiQr, upiCoins} from '../../utils/rules';
 import {isMobile, isUpiId, messages, upiAmountError} from '../../utils/validators';
 
 /** What the server said about a payee. Without its word nothing is called verified. */
 const checked = (p: Payee) => ({...(p.verified === undefined ? {} : {verified: p.verified}), ...(p.is_merchant === undefined ? {} : {merchant: p.is_merchant})});
-const SAMPLES = {
-  shop: 'upi://pay?pa=sharmakirana@upi&pn=Sharma%20Kirana%20Store&mc=5411',
-  bill: 'upi://pay?pa=uppcl@upi&pn=UPPCL%20Power&am=1240&mc=4900&tn=Bill',
-};
 
 export const ScannerScreen = ({navigation}: ScreenProps<'Scanner'>) => {
   const [granted, setGranted] = useState<boolean | null>(null);
-  const testTools = useAppSelector(selectTestTools);
   const [torch, setTorch] = useState(false);
   const handled = useRef(false);
   const ask = async () => {
@@ -41,7 +34,7 @@ export const ScannerScreen = ({navigation}: ScreenProps<'Scanner'>) => {
     // The server reads the code first. If it cannot, the app reads it itself.
     const payee = await resolveQr(text);
     const upi = payee ? {pa: payee.pa, pn: payee.pn || payee.pa, ...(payee.amount_locked && payee.amount ? {am: payee.amount} : {}), ...(payee.note ? {tn: payee.note} : {}), ...(payee.mc ? {mc: payee.mc} : {}), ...checked(payee)} : parseUpiQr(text);
-    if (upi) {navigation.navigate('UpiPay', payee ? upi : {...upi, verified: env.useMock});} else {navigation.navigate('QrResult', {text});}
+    if (upi) {navigation.navigate('UpiPay', payee ? upi : {...upi, verified: false});} else {navigation.navigate('QrResult', {text});}
   };
   return (
     <ScreenLayout title="Scan & Pay" onBack={() => navigation.goBack()}>
@@ -55,7 +48,6 @@ export const ScannerScreen = ({navigation}: ScreenProps<'Scanner'>) => {
       <Text variant="small" color="muted" center>Works with any UPI QR · BHIM · GPay · PhonePe · Paytm</Text>
       {granted ? <Button variant="ghost" label={torch ? 'Torch off' : 'Torch'} onPress={() => setTorch(!torch)} /> : null}
       <Button label="Enter UPI ID" onPress={() => navigation.navigate('ManualUpi')} />
-      {testTools ? <><Button variant="ghost" label="Sample shop QR" onPress={() => read(SAMPLES.shop)} /><Button variant="ghost" label="Sample bill QR" onPress={() => read(SAMPLES.bill)} /></> : null}
     </ScreenLayout>
   );
 };
@@ -75,19 +67,17 @@ export const QrResultScreen = ({navigation, route}: ScreenProps<'QrResult'>) => 
 };
 
 export const ManualUpiScreen = ({navigation}: ScreenProps<'ManualUpi'>) => {
-  const local: {pa: string; pn: string; mc?: string}[] = useAppSelector(s => s.orders.items).filter(x => x.kind === 'merchant').slice(0, 4).map(r => ({pa: 'recent@upi', pn: r.title}));
-  const [server, setServer] = useState<{pa: string; pn: string; mc?: string}[]>([]);
+  const [recent, setRecent] = useState<{pa: string; pn: string; mc?: string}[]>([]);
   const [id, setId] = useState('');
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {recentPayees().then(r => setServer(r.slice(0, 4)));}, []);
-  const recent = server.length || !env.useMock ? server : local; // the demo's own list has no real UPI IDs
+  useEffect(() => {recentPayees().then(r => setRecent(r.slice(0, 4)));}, []);
   const go = async () => {
     const v = id.trim();
     if (!isUpiId(v) && !isMobile(v)) {setError(messages.upi); return;}
     // The server checks the ID and gives the payee's name. If it cannot, the app uses what was typed.
     const payee = await resolveVpa(v);
     if (payee) {navigation.navigate('UpiPay', {pa: payee.pa, pn: payee.pn || payee.pa, ...(payee.mc ? {mc: payee.mc} : {}), ...checked(payee)}); return;}
-    navigation.navigate('UpiPay', {...(isUpiId(v) ? {pa: v, pn: v.split('@')[0]} : {pa: `${v}@upi`, pn: v}), verified: env.useMock});
+    navigation.navigate('UpiPay', {...(isUpiId(v) ? {pa: v, pn: v.split('@')[0]} : {pa: `${v}@upi`, pn: v}), verified: false});
   };
   return (
     <ScreenLayout title="Pay by UPI ID" onBack={() => navigation.goBack()}>

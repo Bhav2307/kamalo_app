@@ -1,6 +1,5 @@
 import {createAsyncThunk} from '@reduxjs/toolkit';
 import type {AppDispatch, RootState} from '../../app/store';
-import {env} from '../../services/env';
 import {pushToServer} from '../sync/push';
 import {getSecrets, issueCard, updateCard} from './api';
 import {cardActions} from './slice';
@@ -20,7 +19,6 @@ export const changeCardLimit = (limit: number) => (dispatch: AppDispatch, getSta
 
 /** The server keeps neither the number nor the CVV. They are asked for each time the user shows the details. */
 export const loadCardSecrets = () => async (dispatch: AppDispatch): Promise<string | undefined> => {
-  if (env.useMock) {return undefined;}
   try {
     const s = await getSecrets();
     const num = s.number.replace(/(\d{4})(?=\d)/g, '$1 ');

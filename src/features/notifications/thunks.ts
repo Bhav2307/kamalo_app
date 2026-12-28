@@ -7,14 +7,16 @@ import {Notice} from '../../types/models';
 import {uid} from '../../utils/format';
 import {noticeActions} from './slice';
 
+/** Shows a banner for something that just happened in the app. The inbox itself holds only what the server sent. */
 export const notify = createAsyncThunk<void, Pick<Notice, 'cat' | 'title' | 'body' | 'link'>, {state: RootState}>(
   'notifications/notify',
   async (n, {dispatch, getState}) => {
-    dispatch(noticeActions.add({notice: {...n, id: uid('N'), ts: Date.now(), read: false}, show: getState().auth.prefs[n.cat]}));
+    if (getState().auth.prefs[n.cat]) {dispatch(noticeActions.showBanner({...n, id: uid('N'), ts: Date.now(), read: false}));}
   },
 );
 
-export const readNotice = (id: string) => (dispatch: AppDispatch) => {
+export const readNotice = (id: string) => (dispatch: AppDispatch, getState: () => RootState) => {
+  if (!getState().notifications.items.some(n => n.id === id)) {return;} // a banner the server does not know
   dispatch(noticeActions.markRead(id));
   dispatch(pushToServer(() => api.put(endpoints.notificationRead(id))));
 };

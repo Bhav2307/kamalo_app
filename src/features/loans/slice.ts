@@ -6,7 +6,7 @@ import {LoanState} from './types';
 const slice = createSlice({
   name: 'loans',
   initialState: {items: [], status: 'idle', error: null} as LoanState,
-  reducers: {applyServer: (s, a: PayloadAction<Loan[]>) => {s.items = a.payload;}, reset: () => ({items: [], status: 'idle' as const, error: null})},
+  reducers: {applyServer: (s, a: PayloadAction<Loan[]>) => {s.items = a.payload;}},
   extraReducers: b => {
     b.addCase(acceptLoan.pending, s => {s.status = 'loading'; s.error = null;});
     b.addCase(acceptLoan.fulfilled, (s, a) => {s.status = 'idle'; s.items.unshift(a.payload);});

@@ -1,4 +1,4 @@
-/** With a server (USE_MOCK=false): nothing made up may reach the user, and no screen may crash while there is no data. */
+/** Nothing made up may reach the user, and no screen may crash while there is no data. */
 import React from 'react';
 import TestRenderer, {act} from 'react-test-renderer';
 import {NavigationContainer} from '@react-navigation/native';
@@ -6,7 +6,7 @@ import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {Provider} from 'react-redux';
 import {makeStore} from '../app/store';
 import {BOOSTERS, FAQ, HERO, LENDERS, LOANS, MERCHANTS, OFFERS, PLANS, PRODUCTS, voucherValues} from '../data/catalog';
-import {applyCatalog, clearDemoCatalog} from '../features/home/catalog';
+import {applyCatalog} from '../features/home/catalog';
 import {redeem} from '../features/rewards/thunks';
 import {syncFromServer} from '../features/sync/thunks';
 import {toSegment} from '../features/sync/mappers';
@@ -15,12 +15,12 @@ import {RootNavigator} from '../navigation/RootNavigator';
 import {setFetch, setTokenProvider} from '../services/apiClient';
 import {balance} from '../utils/rules';
 
-jest.mock('../services/env', () => ({env: {baseUrl: 'https://api.test.invalid', apiRoot: '/v1', useMock: false, timeoutMs: 1000}}));
+jest.mock('../services/env', () => ({env: {baseUrl: 'https://api.test.invalid', apiRoot: '/v1', timeoutMs: 1000}}));
 jest.mock('react-native-camera-kit', () => ({Camera: () => null, CameraType: {Back: 'back'}}));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
 const user = {id: 'u1', phone: '9000000002', name: 'Test User', email: '', onboarded: true, lang: 'en', interests: [], prefs: {offers: true, coins: true, payments: true, auto: true},
-  kyc: 'full', pan_masked: '', referral_code: 'ABC', recent_brands: ['swg'], demo_state: null, fail_payments: false, test_mode: false, segment: 'near'};
+  kyc: 'full', pan_masked: '', referral_code: 'ABC', recent_brands: ['swg'], test_mode: false, segment: 'near'};
 const voucher = {id: 'OV1', kind: 'giftcard', title: 'Amazon Voucher ₹100', brand: 'amz', amount: 0, coins: 0, coins_used: 10000, status: 'success', method: 'Coins', revealed: false, has_code: true, at: new Date().toISOString()};
 let orders: unknown[] = [];
 let redeemReply: object = {voucher_id: 'V1', order: voucher};
@@ -57,12 +57,12 @@ const go = async (name: string, params?: object) => {
   await act(async () => {(navigationRef.navigate as (n: string, p?: object) => void)(name, params); await jest.advanceTimersByTimeAsync(50);});
 };
 
-beforeAll(() => {jest.useFakeTimers(); clearDemoCatalog();});
+beforeAll(() => {jest.useFakeTimers();});
 beforeEach(() => {orders = []; redeemReply = {voucher_id: 'V1', order: voucher}; setFetch(backend(true));});
 afterAll(() => {setFetch(null); setTokenProvider(() => null); jest.useRealTimers();});
 
-describe('live mode', () => {
-  it('starts a user with nothing instead of the demo account', () => {
+describe('only server data', () => {
+  it('starts a user with nothing ', () => {
     const s = makeStore().getState();
     expect(balance(s.rewards.ledger)).toBe(0);
     expect([s.orders.items, s.wallet.txns, s.auto.mandates, s.notifications.items, s.rewards.recent]).toEqual([[], [], [], [], []]);
@@ -77,7 +77,7 @@ describe('live mode', () => {
       ['Tabs', {screen: 'Home'}], ['Tabs', {screen: 'Shop'}], ['Tabs', {screen: 'Auto'}], ['Tabs', {screen: 'Fincado'}], ['Profile'], ['PersonalDetails'], ['Language'], ['NotificationSettings'],
       ['Notifications'], ['Ledger'], ['HowCoins'], ['Vouchers'], ['Orders'], ['Transactions'], ['OrderDetails', {id: 'x'}], ['RefundStatus', {id: 'x'}], ['Help'], ['Chat'], ['TicketForm'], ['Tickets'],
       ['Kyc'], ['Wallet'], ['Card'], ['Money'], ['Loan', {key: 'personal'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}], ['AutoApprove', {purpose: 'Rent', amount: 100}],
-      ['MandateDetails', {id: 'x'}], ['Scanner'], ['ManualUpi'], ['UpiPay', {pa: 'a@upi', pn: 'A'}], ['ApiActivity'], ['OfferSheet', {id: 'amz'}], ['ProductSheet', {name: 'x'}],
+      ['MandateDetails', {id: 'x'}], ['Scanner'], ['ManualUpi'], ['UpiPay', {pa: 'a@upi', pn: 'A'}], ['OfferSheet', {id: 'amz'}], ['ProductSheet', {name: 'x'}],
       ['MerchantSheet', {name: 'x'}], ['RedeemSheet'], ['VoucherSheet', {brand: 'amz'}], ['AddMoney'], ['SendMoney'], ['AutoAdd'], ['ReferSheet'],
     ];
     for (const [name, params] of routes) {await go(name, params);}

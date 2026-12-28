@@ -1,6 +1,5 @@
 /** Business rules of KAMALO, kept pure so that they can be tested without the UI. */
-import {Ledger, LedgerKind, Lot} from '../types/models';
-import {uid} from './format';
+import {Ledger, Lot} from '../types/models';
 
 export const DAY = 86400000;
 /**
@@ -30,11 +29,6 @@ export const emptyLedger = (): Ledger => ({lots: [], entries: []});
 const live = (l: Ledger, now: number): Lot[] => l.lots.filter(x => x.left > 0 && x.exp > now).sort((a, b) => a.exp - b.exp);
 export const balance = (l: Ledger, now = Date.now()): number => l.lots.reduce((s, x) => s + (x.exp > now ? x.left : 0), 0);
 
-export const addLot = (l: Ledger, amt: number, desc: string, ts = Date.now(), kind: LedgerKind = 'earn'): Ledger => {
-  const lot: Lot = {id: uid('LT'), amt, left: amt, earned: ts, exp: ts + LIFE_DAYS * DAY, src: desc};
-  return {lots: [...l.lots, lot], entries: [{id: uid('LG'), ts, kind, coins: amt, desc, lots: [{id: lot.id, used: amt}]}, ...l.entries]};
-};
-
 /** First in, first out: the lots that expire first are used first. Returns null if there are not enough Coins. */
 export const planBurn = (l: Ledger, coins: number, now = Date.now()): {lot: Lot; used: number}[] | null => {
   const out: {lot: Lot; used: number}[] = [];
@@ -46,25 +40,6 @@ export const planBurn = (l: Ledger, coins: number, now = Date.now()): {lot: Lot;
     need -= used;
   }
   return need > 0 ? null : out;
-};
-
-export const burn = (l: Ledger, coins: number, desc: string, now = Date.now()): Ledger => {
-  const plan = planBurn(l, coins, now);
-  if (!plan || coins <= 0) {return l;}
-  const used = new Map(plan.map(p => [p.lot.id, p.used]));
-  return {
-    lots: l.lots.map(x => (used.has(x.id) ? {...x, left: x.left - (used.get(x.id) as number)} : x)),
-    entries: [{id: uid('LG'), ts: now, kind: 'burn', coins: -coins, desc, lots: plan.map(p => ({id: p.lot.id, used: p.used}))}, ...l.entries],
-  };
-};
-
-export const expire = (l: Ledger, now = Date.now()): Ledger => {
-  const dead = l.lots.filter(x => x.exp <= now && x.left > 0);
-  if (!dead.length) {return l;}
-  return {
-    lots: l.lots.map(x => (x.exp <= now ? {...x, left: 0} : x)),
-    entries: [...dead.map(x => ({id: uid('LG'), ts: x.exp, kind: 'expire' as const, coins: -x.left, desc: `Expired · ${x.src}`, lots: [{id: x.id, used: x.left}]})), ...l.entries],
-  };
 };
 
 export const ledgerTotals = (l: Ledger) => ({

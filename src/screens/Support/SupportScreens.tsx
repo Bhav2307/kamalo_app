@@ -29,7 +29,7 @@ export const HelpScreen = ({navigation}: ScreenProps<'Help'>) => {
       <Button label="Chat with us" icon="chat" onPress={() => navigation.navigate('Chat')} />
       <Button variant="ghost" label="Raise a ticket" onPress={() => navigation.navigate('TicketForm')} />
       {tickets.length ? <Button variant="ghost" label={`My tickets (${tickets.length})`} onPress={() => navigation.navigate('Tickets')} /> : null}
-      <Card><Text variant="title">{APP_SETTINGS.support.officer}</Text><Row label="Email" value={APP_SETTINGS.support.email} /><Row label="Hours" value={APP_SETTINGS.support.hours} /></Card>
+      {APP_SETTINGS.support.email ? <Card><Text variant="title">{APP_SETTINGS.support.officer}</Text><Row label="Email" value={APP_SETTINGS.support.email} />{APP_SETTINGS.support.hours ? <Row label="Hours" value={APP_SETTINGS.support.hours} /> : null}</Card> : null}
     </ScreenLayout>
   );
 };

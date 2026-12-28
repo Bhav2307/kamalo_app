@@ -4,12 +4,10 @@ import {Button, Coin, Chip, Gap, Icon, IconBox, Input, ProgressBar, Text} from '
 import {FormField, ListItem, OtpBoxes} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {HOME_CONTENT, INTERESTS} from '../../data/catalog';
-import {applyUserState} from '../../app/demo';
 import {authActions} from '../../features/auth/slice';
 import {completeOnboarding, confirmOtp, requestOtp} from '../../features/auth/thunks';
 import {loadHome} from '../../features/home/thunks';
 import {syncFromServer} from '../../features/sync/thunks';
-import {env} from '../../services/env';
 import {noticeActions} from '../../features/notifications/slice';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
@@ -40,7 +38,7 @@ export const LoginScreen = ({navigation}: ScreenProps<'Login'>) => {
         onChangeText={t => {setPhone(t.replace(/\D/g, '')); setError(null);}} onSubmitEditing={submit} />
       <Button label="Get OTP" loading={status === 'loading'} onPress={submit} />
       <Text variant="small" color="muted" center>By continuing you agree to the KAMALO Terms and Privacy Policy.</Text>
-      <Text variant="small" color="faint" center>Bank-grade security{env.useMock ? ' · Test build' : ''}</Text>
+      <Text variant="small" color="faint" center>Bank-grade security</Text>
     </ScreenLayout>
   );
 };
@@ -48,7 +46,6 @@ export const LoginScreen = ({navigation}: ScreenProps<'Login'>) => {
 export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
   const dispatch = useAppDispatch();
   const {phone, onboarded, name, status} = useAppSelector(s => s.auth);
-  const rewardsPreset = useAppSelector(s => s.rewards.preset);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [left, setLeft] = useState(30);
@@ -64,12 +61,8 @@ export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
     const res = await dispatch(confirmOtp({phone, code: v}));
     if (confirmOtp.rejected.match(res)) {setError(res.error.message ?? messages.otp); setCode(''); return;}
     const {user} = res.payload;
-    if (env.useMock) {
-      if (user) {applyUserState(dispatch, user, rewardsPreset);}
-    } else {
-      // Load this user's Coins, orders, wallet and the rest before the first screen is drawn.
-      await Promise.all([dispatch(syncFromServer()), dispatch(loadHome())]);
-    }
+    // Load this user's Coins, orders, wallet and the rest before the first screen is drawn.
+    await Promise.all([dispatch(syncFromServer()), dispatch(loadHome())]);
     if (user ? user.onboarded : onboarded) {
       const first = (user?.name ?? name).split(' ')[0];
       navigation.reset({index: 0, routes: [{name: 'Tabs'}]});
@@ -83,7 +76,6 @@ export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
       <Text color="muted">Enter the 6-digit code sent to +91 {phone}</Text>
       <OtpBoxes value={code} onChange={change} invalid={!!error} />
       {error ? <Text color="bad">{error}</Text> : null}
-      {env.useMock ? <Text variant="small" color="faint">Test build: any 6 digits except 000000.</Text> : null}
       {left ? <Text color="muted" center>Resend code in {left} s</Text>
         : <Button variant="link" label="Resend code" onPress={() => {setLeft(30); setCode(''); dispatch(requestOtp(phone)); dispatch(noticeActions.toast('New code sent'));}} />}
     </ScreenLayout>
@@ -167,11 +159,8 @@ export const WelcomeGiftScreen = ({navigation}: ScreenProps<'WelcomeGift'>) => {
       <ListItem icon="star" tone="violet" title={`${fmt(SILVER - HOME_CONTENT.welcomeBonus)} to Silver`} sub="Earn Coins on every spend" />
       <Button label="START MY FIRST KAMALO" onPress={async () => {
         const res = await dispatch(completeOnboarding());
-console.log('resresresres',res)
         if (completeOnboarding.rejected.match(res)) {toast(res.error.message ?? 'Could not finish setting up'); return;}
         navigation.reset({index: 0, routes: [{name: 'Tabs'}]});
-        // With the server, the welcome notice is already in its inbox.
-        if (env.useMock) {dispatch(notify({cat: 'coins', title: 'Welcome bonus added', body: `${fmt(HOME_CONTENT.welcomeBonus)} Coins are in your account.`, link: {screen: 'Ledger'}}));}
       }} />
       <Gap />
     </ScreenLayout>

@@ -1,4 +1,6 @@
+import {createBackend} from '../../jest/backend';
 import {makeStore} from '../app/store';
+import {OFFERS} from '../data/catalog';
 import {confirmOtp, requestOtp, submitPan} from '../features/auth/thunks';
 import {createMandate} from '../features/auto/thunks';
 import {addOffer, openShop} from '../features/business/thunks';
@@ -8,97 +10,99 @@ import {acceptLoan} from '../features/loans/thunks';
 import {pay} from '../features/orders/thunks';
 import {redeem} from '../features/rewards/thunks';
 import {raiseTicket} from '../features/support/thunks';
-import {setFetch} from '../services/apiClient';
-import {mockControls, mockFetch} from '../services/mockServer';
+import {syncFromServer} from '../features/sync/thunks';
+import {setFetch, setTokenProvider} from '../services/apiClient';
 import {PayRequest} from '../types/models';
-import {balance} from '../utils/rules';
+import {messages} from '../utils/validators';
 
-const request: PayRequest = {kind: 'giftcard', title: 'Amazon Gift Card ₹1,000', brand: 'amz', amount: 975, coins: 1500};
-const down = async () => ({ok: false, status: 503, json: async () => ({error: 'SERVICE_UNAVAILABLE', message: 'down'})});
+const request: PayRequest = {kind: 'giftcard', title: 'Amazon Gift Card ₹1,000', brand: 'amz', amount: 975, coins: 1500, server: {purpose: 'offer', offer: 'amz'}};
+let backend: ReturnType<typeof createBackend>;
+const confirms = () => backend.seen.filter(c => c.path === '/v1/payments/confirm').length;
+const signedIn = async () => {
+  const store = makeStore();
+  store.dispatch({type: 'auth/setTokens', payload: {accessToken: 'a', refreshToken: 'r'}});
+  setTokenProvider(() => 'a');
+  await store.dispatch(syncFromServer());
+  return store;
+};
+beforeEach(() => {backend = createBackend(); setFetch(backend.fetch);});
+afterAll(() => {setFetch(null); setTokenProvider(() => null);});
 
-beforeEach(() => {
-  mockControls.scale = 0;
-  mockControls.failPayments = false;
-  setFetch(jest.fn(mockFetch));
-});
-
-describe('login user', () => {
-  it('stores the user the server returns when the OTP is verified', async () => {
-    setFetch(async () => ({ok: true, status: 200, json: async () => ({code: 200, status: 'T', data: {
-      access_token: 'a', refresh_token: 'r', is_new: false,
-      user: {id: 'u1', phone: '9100000009', name: 'Arjun Reddy', email: 'arjun.reddy@example.com', onboarded: true, lang: 'en', interests: ['Fuel'],
-        prefs: {offers: true, coins: false, payments: true, auto: true}, kyc: 'full', pan_masked: 'AB•••••08F', referral_code: 'VAGDMTT', recent_brands: ['ele'], demo_state: 'silver', fail_payments: false, test_mode: true},
-    }})}));
-    const store = makeStore();
-    await store.dispatch(confirmOtp({phone: '9100000009', code: '123456'}));
-    expect(store.getState().auth).toMatchObject({
-      loggedIn: true, token: 'a', userId: 'u1', name: 'Arjun Reddy', email: 'arjun.reddy@example.com', onboarded: true, kyc: 'full',
-      panMasked: 'AB•••••08F', referralCode: 'VAGDMTT', interests: ['Fuel'], testMode: true,
-    });
-    expect(store.getState().auth.prefs.coins).toBe(false);
-  });
-});
-
-describe('thunks with a mocked fetch', () => {
-  it('logs in and keeps the token; refuses 000000', async () => {
+describe('login', () => {
+  it('refuses a wrong code and keeps the user the server returns for the right one', async () => {
     const store = makeStore();
     await store.dispatch(requestOtp('9876543210'));
     await store.dispatch(confirmOtp({phone: '9876543210', code: '000000'}));
-    expect(store.getState().auth.loggedIn).toBe(false);
-    expect(store.getState().auth.error).toContain('incorrect');
+    expect(store.getState().auth).toMatchObject({loggedIn: false, error: 'The code is incorrect'});
     await store.dispatch(confirmOtp({phone: '9876543210', code: '123456'}));
-    expect(store.getState().auth.token).toBeTruthy();
+    expect(store.getState().auth).toMatchObject({loggedIn: true, token: 'a', name: 'Test User', kyc: 'full', testMode: false});
   });
-  it('pays with coins: 24,500 becomes 16,300', async () => {
-    const store = makeStore();
-    await store.dispatch(pay({request, method: 'UPI', useCoins: true, outcome: 'success'}));
-    const s = store.getState();
-    expect(s.orders.items[0]).toMatchObject({status: 'success', amount: 878, coinsUsed: 9700});
-    expect(balance(s.rewards.ledger)).toBe(16300);
+});
+
+describe('payment', () => {
+  it('shows the order and Coins the server confirmed', async () => {
+    const store = await signedIn();
+    const res = await store.dispatch(pay({request, method: 'UPI', useCoins: true}));
+    expect(res.payload).toEqual({txId: 'TX1', ok: true, amount: 975, coins: 1500});
+    expect(backend.seen.find(c => c.path === '/v1/payments/intents')!.body).toMatchObject({purpose: 'offer', offer: 'amz', method: 'upi', use_coins: true});
   });
-  it('a failed payment keeps the coins and waits for a refund', async () => {
-    const store = makeStore();
-    await store.dispatch(pay({request, method: 'UPI', useCoins: true, outcome: 'failure'}));
-    expect(store.getState().orders.items[0].status).toBe('refund_pending');
-    expect(balance(store.getState().rewards.ledger)).toBe(24500);
+  it('cannot run twice at the same time', async () => {
+    const store = await signedIn();
+    const [first, second] = await Promise.all([1, 2].map(() => store.dispatch(pay({request, method: 'UPI', useCoins: false}))));
+    expect([pay.fulfilled.match(first), pay.rejected.match(second)]).toEqual([true, true]);
+    expect(confirms()).toBe(1);
   });
-  it('cannot pay twice at the same time', async () => {
-    const store = makeStore();
-    const before = store.getState().orders.items.length;
-    const a = store.dispatch(pay({request, method: 'UPI', useCoins: false, outcome: 'success'}));
-    const b = store.dispatch(pay({request, method: 'UPI', useCoins: false, outcome: 'success'}));
-    const [, second] = await Promise.all([a, b]);
-    expect(pay.rejected.match(second)).toBe(true);
-    expect(store.getState().orders.items).toHaveLength(before + 1);
+  it('refuses a wallet payment above the balance before calling the server', async () => {
+    const store = await signedIn();
+    const res = await store.dispatch(pay({request: {...request, amount: 5000}, method: 'KAMALO Wallet', useCoins: false}));
+    expect(pay.rejected.match(res) && res.error.message).toBe(messages.walletLow);
+    expect(confirms()).toBe(0);
   });
-  it('refuses a wallet payment above the balance', async () => {
-    const store = makeStore();
-    const res = await store.dispatch(pay({request: {...request, amount: 5000}, method: 'KAMALO Wallet', useCoins: false, outcome: 'success'}));
-    expect(pay.rejected.match(res)).toBe(true);
+  it('does not call a lost answer a failure', async () => {
+    const store = await signedIn();
+    backend.answers['POST /v1/payments/confirm'] = () => [503, {}, 'down'];
+    const res = await store.dispatch(pay({request, method: 'UPI', useCoins: false}));
+    expect(pay.rejected.match(res) && res.error.message).toBe(messages.payUnknown);
+    backend.answers['POST /v1/payments/confirm'] = () => {throw new Error('offline');};
+    const again = await store.dispatch(pay({request, method: 'UPI', useCoins: false}));
+    expect(pay.rejected.match(again) && again.error.message).toBe(messages.payUnknown);
+    expect(store.getState().orders.items).toEqual([]);
   });
+  it('makes nothing up when the payment cannot start', async () => {
+    const store = await signedIn();
+    backend.answers['POST /v1/payments/intents'] = () => [422, {}, 'Offer has ended'];
+    const res = await store.dispatch(pay({request, method: 'UPI', useCoins: false}));
+    expect(pay.rejected.match(res) && res.error.message).toBe('Offer has ended');
+    expect(store.getState().orders.items).toEqual([]);
+  });
+});
+
+describe('other actions', () => {
   it('covers home, voucher, PAN, mandate, card, loan, shop and ticket', async () => {
-    const store = makeStore();
+    const store = await signedIn();
     await store.dispatch(loadHome());
-    await store.dispatch(redeem({brand: 'amz', value: 100}));
+    const voucher = await store.dispatch(redeem({brand: 'amz', value: 100}));
     await store.dispatch(submitPan({pan: 'abcde1234f', dob: '1990-01-15'}));
     await store.dispatch(createMandate({purpose: 'Rent', amount: 15000}));
     await store.dispatch(applyCard());
-    await store.dispatch(acceptLoan({key: 'personal', loan: {name: 'Personal Loan', amt: 270000, lender: 'L', emi: 24179, tenure: 12, ts: 1}}));
+    const loan = await store.dispatch(acceptLoan({key: 'personal', loan: {name: 'Personal Loan', amt: 270000, lender: 'L', emi: 24179, tenure: 12, ts: 1}, app: {income: 50000, employment: 'Salaried', lender: 'A', otp: '123456'}}));
     await store.dispatch(openShop({name: 'N', cat: 'Grocery', city: '', prod: 'P', price: 499, disc: 10, upi: 'a@upi'}));
     await store.dispatch(addOffer({prod: 'Q', price: 299}));
     await store.dispatch(raiseTicket({cat: 'Gift cards', order: '', desc: 'something is wrong'}));
     const s = store.getState();
     expect(s.home.status).toBe('ready');
-    expect(balance(s.rewards.ledger)).toBe(14500);
-    expect(s.auth).toMatchObject({kyc: 'min', pan: 'ABCDE1234F'});
-    expect(s.auto.mandates[0].n).toBe('Rent');
-    expect(s.card.status).toBe('active');
-    expect(s.loans.items).toHaveLength(1);
+    expect(OFFERS).toHaveLength(3);
+    expect(voucher.payload).toBe('TX1');
+    expect(backend.seen.find(c => c.path === '/v1/rewards/redeem')!.body).toMatchObject({brand: 'amazon', value: 100});
+    expect(s.auth.kyc).toBe('min');
+    expect(s.auto.mandates[0].id).toBe('UM2');
+    expect(s.card).toMatchObject({status: 'active', last4: '2222'});
+    expect(acceptLoan.fulfilled.match(loan) && loan.payload.id).toBe('LN1');
     expect(s.business.shop!.offers).toHaveLength(2);
-    expect(s.support.tickets[0].id).toMatch(/^TKT\d{6}$/);
+    expect(s.support.tickets[0].id).toBe('TKT1');
   });
   it('turns a server error into a rejected state', async () => {
-    setFetch(down);
+    setFetch(async () => ({ok: false, status: 503, json: async () => ({error: 'SERVICE_UNAVAILABLE', message: 'down'})}));
     const store = makeStore();
     await store.dispatch(loadHome());
     await store.dispatch(applyCard());

@@ -1,8 +1,4 @@
-/**
- * KAMALO 1.3.0 has no backend. It only writes these calls to an in-app log.
- * The clone really sends them through fetch, so that API testing is possible.
- * Endpoints marked "clone" did not appear in the original at all.
- */
+/** Every path the app calls. /v1 is swapped for the API root of the configured URL. */
 export const endpoints = {
   banners: '/v1/home/banners?placement=home_top',
   hotOffers: (city: string) => `/v1/offers/hot?city=${encodeURIComponent(city)}&limit=12`,
@@ -10,7 +6,7 @@ export const endpoints = {
   rewards: '/v1/rewards/balance',
   giftcards: '/v1/catalog/giftcards?featured=true',
   otpSend: '/v1/auth/otp/send',
-  otpVerify: '/v1/auth/otp/verify', // clone
+  otpVerify: '/v1/auth/otp/verify',
   paymentIntent: '/v1/payments/intents',
   paymentConfirm: '/v1/payments/confirm',
   redeem: '/v1/rewards/redeem',
@@ -23,11 +19,9 @@ export const endpoints = {
   cardSecrets: '/v1/cards/secrets',
   merchantOffers: '/v1/merchants/offers',
   tickets: '/v1/support/tickets',
-  lending: (type: string) => `/v1/lending/products/${type}`,
   mandateIntent: '/v1/upi/mandates/intent',
   bills: (biller: string, ref: string) => `/v1/bbps/bills?biller=${encodeURIComponent(biller)}&ref=${encodeURIComponent(ref)}`,
   qrResolve: '/v1/upi/qr/resolve',
-  // Added when the app was connected to the KAMALO backend (docs/API_SPEC.md of kamalo-backend).
   logout: '/v1/auth/logout',
   profile: '/v1/profile',
   onboarding: '/v1/profile/onboarding',
@@ -46,13 +40,11 @@ export const endpoints = {
   transactions: '/v1/orders/transactions?limit=100',
   order: (id: string) => `/v1/orders/${encodeURIComponent(id)}`,
   orderReveal: (id: string) => `/v1/orders/${encodeURIComponent(id)}/reveal`,
-  orderTestRefund: (id: string) => `/v1/orders/${encodeURIComponent(id)}/test-refund`,
   vpaResolve: '/v1/upi/vpa/resolve',
   recentPayees: '/v1/upi/recent',
   mandates: '/v1/upi/mandates',
   mandate: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}`,
   mandateApprove: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}/approve`,
-  mandateTestAlert: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}/test-alert`,
   billers: '/v1/bbps/billers',
   plans: '/v1/bbps/plans',
   kyc: '/v1/kyc',
@@ -77,9 +69,4 @@ export const endpoints = {
   autoCommunity: '/v1/auto/community',
   payMethods: '/v1/payments/methods',
   categories: '/v1/catalog/categories',
-  testNotification: '/v1/testing/notification',
-  testFailPayments: '/v1/testing/fail-payments',
-  testFastForward: '/v1/testing/fast-forward',
-  testState: '/v1/testing/state',
-  testReset: '/v1/testing/reset',
 } as const;

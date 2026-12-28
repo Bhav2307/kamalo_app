@@ -7,13 +7,9 @@ import {selectCoins, selectExpiry} from '../../features/rewards/selectors';
 import {useAppSelector} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {size} from '../../theme';
-import {demoValue} from '../../utils/demo';
 import {coinValue, fmt, fmtDate, inr} from '../../utils/format';
 import {RULES, SILVER, silverPct} from '../../utils/rules';
 import {messages} from '../../utils/validators';
-
-/** Only for the demo's own boosters. The server's boosters carry their id (sid). */
-const BOOSTER_IDS: Record<string, string> = {blk: 'grocery', htl: 'travel', hp: 'fuel'};
 
 const Journey = ({coins, add}: {coins: number; add: number}) => (
   <>
@@ -33,11 +29,11 @@ export const OfferSheet = ({navigation, route}: ScreenProps<'OfferSheet'>) => {
   const {id, booster, first} = route.params;
   const base = OFFERS.find(o => o.id === id);
   const boost = booster ? BOOSTERS.find(b => b.id === id) : undefined;
-  if (!base) {return <Gone onClose={() => navigation.goBack()} />;}
-  const welcome = APP_SETTINGS.welcomeOffer;
-  const spend = first ? welcome.denomination : boost?.spend ?? base.spend;
-  const save = first ? welcome.save : boost?.save ?? base.save;
-  const earn = first ? welcome.coins : boost?.coins ?? base.coins;
+  const welcome = first ? APP_SETTINGS.welcomeOffer : null;
+  if (!base || (first && !welcome) || (booster && !boost)) {return <Gone onClose={() => navigation.goBack()} />;}
+  const spend = welcome?.denomination ?? boost?.spend ?? base.spend;
+  const save = welcome?.save ?? boost?.save ?? base.save;
+  const earn = welcome?.coins ?? boost?.coins ?? base.coins;
   const title = `${boost?.title ?? BRANDS[id].n} ${inr(spend)}`;
   const bill = BRANDS[id].c === 'Bills';
   return (
@@ -51,7 +47,7 @@ export const OfferSheet = ({navigation, route}: ScreenProps<'OfferSheet'>) => {
       <Button label={`BUY NOW · ${inr(spend - save)}`} onPress={() => {
         if (bill) {navigation.replace('Bills'); return;}
         navigation.replace('Payment', {request: {kind: base.gc ? 'giftcard' : 'offer', title: base.gc ? `${BRANDS[id].n} Gift Card ${inr(spend)}` : title, brand: id, amount: spend - save, coins: earn,
-          server: first ? {purpose: 'first_transaction'} : booster ? {purpose: 'booster', booster: boost?.sid ?? BOOSTER_IDS[id] ?? id} : {purpose: 'offer', offer: id}}});
+          server: first ? {purpose: 'first_transaction'} : booster ? {purpose: 'booster', booster: boost?.sid ?? id} : {purpose: 'offer', offer: id}}});
       }} />
     </SheetLayout>
   );
@@ -74,7 +70,7 @@ export const ProductSheet = ({navigation, route}: ScreenProps<'ProductSheet'>) =
 
 export const MerchantSheet = ({navigation, route}: ScreenProps<'MerchantSheet'>) => {
   const m = MERCHANTS.find(x => x.n === route.params.name);
-  const [amount, setAmount] = useState(demoValue('1000'));
+  const [amount, setAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
   if (!m) {return <Gone onClose={() => navigation.goBack()} />;}
   return (

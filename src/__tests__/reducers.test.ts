@@ -1,15 +1,14 @@
 import auth, {authActions, initialAuth} from '../features/auth/slice';
-import auto, {autoActions, autoFor} from '../features/auto/slice';
+import auto, {autoActions} from '../features/auto/slice';
 import business, {businessActions} from '../features/business/slice';
 import card, {cardActions} from '../features/card/slice';
 import home, {homeActions} from '../features/home/slice';
 import loans, {loanActions} from '../features/loans/slice';
 import notifications, {noticeActions} from '../features/notifications/slice';
-import orders, {ordersActions, ordersFor} from '../features/orders/slice';
-import rewards, {rewardsActions, rewardsFor} from '../features/rewards/slice';
+import orders, {ordersActions} from '../features/orders/slice';
+import rewards, {rewardsActions} from '../features/rewards/slice';
 import support, {supportActions} from '../features/support/slice';
 import wallet, {walletActions} from '../features/wallet/slice';
-import {balance} from '../utils/rules';
 
 describe('reducers', () => {
   it('auth: an empty name keeps the old one', () => {
@@ -17,33 +16,36 @@ describe('reducers', () => {
     expect([s.name, s.email]).toEqual(['A B', 'x']);
   });
   it('auto: pauses and cancels a mandate', () => {
-    const s = autoFor('active');
-    const id = s.mandates[0].id;
+    const id = 'UM1';
+    const s = auto(undefined, autoActions.applyServer([{id, n: 'Rent', amt: 100, on: true, next: '5 Jan', history: []}]));
     expect(auto(s, autoActions.toggle(id)).mandates[0].on).toBe(false);
-    expect(auto(s, autoActions.cancel(id)).mandates).toHaveLength(2);
+    expect(auto(s, autoActions.cancel(id)).mandates).toEqual([]);
   });
   it('card: keeps the limit in range', () => {
     const s = card(undefined, {type: 'x'});
     expect(card(s, cardActions.setLimit(5)).limit).toBe(1000);
     expect(card(s, cardActions.toggle('frozen')).frozen).toBe(true);
   });
-  it('rewards: the fourth Drive tick pays 2,000 coins once', () => {
-    let s = rewardsFor('active');
-    const before = balance(s.ledger);
-    [1, 2, 3, 3].forEach(i => {s = rewards(s, rewardsActions.tickDrive(i));});
-    expect(balance(s.ledger) - before).toBe(2000);
+  it('rewards: a field the server left out stays as it is', () => {
+    const s = rewards(rewards(undefined, rewardsActions.applyServer({streak: 4})), rewardsActions.applyServer({goldEarn: 10}));
+    expect([s.streak, s.goldEarn]).toEqual([4, 10]);
   });
-  it('orders: only a pending refund can be credited', () => {
-    const s = ordersFor('active');
-    const ok = s.items.find(t => t.status === 'success')!;
-    expect(orders(s, ordersActions.markRefunded(ok.id)).items.find(t => t.id === ok.id)!.status).toBe('success');
+  it('orders: a known order is updated, a new one goes on top', () => {
+    const tx = (id: string, status: 'success' | 'refund_pending') => ({id, ts: 1, kind: 'offer' as const, title: id, brand: null, amount: 1, coins: 0, status, method: 'UPI'});
+    let s = orders(undefined, ordersActions.upsert(tx('A', 'refund_pending')));
+    s = orders(orders(s, ordersActions.upsert(tx('B', 'success'))), ordersActions.upsert(tx('A', 'success')));
+    expect(s.items.map(t => [t.id, t.status])).toEqual([['B', 'success'], ['A', 'success']]);
+  });
+  it('card: hiding the details removes the number and CVV', () => {
+    const s = card(card(undefined, cardActions.setSecrets({num: '6521', cvv: '123'})), cardActions.clearSecrets());
+    expect([s.num, s.cvv]).toEqual([undefined, undefined]);
   });
   it('wallet, notifications, home, support, loans, business', () => {
-    expect(wallet({bal: 100, txns: []}, walletActions.move({title: 't', amt: -40})).bal).toBe(60);
+    expect(wallet(undefined, walletActions.applyServer({bal: 60, txns: []})).bal).toBe(60);
     expect(notifications(undefined, noticeActions.markAllRead()).items.every(n => n.read)).toBe(true);
     expect(home(undefined, homeActions.setShopCat('Fuel')).shopCat).toBe('Fuel');
     expect(support(undefined, supportActions.say({me: true, t: 'hi'})).chat).toHaveLength(1);
-    expect(loans(undefined, loanActions.reset()).items).toEqual([]);
-    expect(business(undefined, businessActions.sampleTraffic()).shop).toBeNull();
+    expect(loans(undefined, loanActions.applyServer([])).items).toEqual([]);
+    expect(business(undefined, businessActions.applyServer(null)).shop).toBeNull();
   });
 });

@@ -27,10 +27,7 @@ const resolve = async (p: Purchase): Promise<Record<string, unknown>> => {
 export interface Intent {intent_id: string; payable?: number; coins_used?: number; coins_to_earn?: number}
 export interface Confirmed {status?: string; order?: ServerOrder; coins_credited?: number; coins_used?: number; balance?: number}
 
-export const createIntent = async (body: {amount: number; method: string; coins_used: number; purpose: string}, purchase?: Purchase, useCoins = false) =>
-  purchase
-    ? api.post<Intent>(endpoints.paymentIntent, {...(await resolve(purchase)), method: METHOD_ID[body.method] ?? 'upi', use_coins: useCoins, request_id: uid('RQ')})
-    : api.post<Intent>(endpoints.paymentIntent, body);
+export const createIntent = async (purchase: Purchase, method: string, useCoins: boolean) =>
+  api.post<Intent>(endpoints.paymentIntent, {...(await resolve(purchase)), method: METHOD_ID[method] ?? 'upi', use_coins: useCoins, request_id: uid('RQ')});
 
-export const confirmPayment = (body: {intent_id: string; coins: number; outcome: string}, serverMode = false) =>
-  api.post<Confirmed>(endpoints.paymentConfirm, serverMode ? {intent_id: body.intent_id, ...(body.outcome === 'failure' ? {test_outcome: 'failure'} : {})} : body);
+export const confirmPayment = (intentId: string) => api.post<Confirmed>(endpoints.paymentConfirm, {intent_id: intentId});

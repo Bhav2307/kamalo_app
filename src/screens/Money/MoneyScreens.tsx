@@ -7,11 +7,9 @@ import {APP_SETTINGS, LENDERS, LOANS} from '../../data/catalog';
 import {selectLoans} from '../../features/loans/selectors';
 import {LoanOffers, lendingKfs, lendingOffers} from '../../features/loans/api';
 import {acceptLoan, submitFunding} from '../../features/loans/thunks';
-import {env} from '../../services/env';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {size, space} from '../../theme';
-import {demoValue} from '../../utils/demo';
 import {inr} from '../../utils/format';
 import {loanMax, LoanProduct, loanQuote, loanStart} from '../../utils/rules';
 import {messages} from '../../utils/validators';
@@ -46,7 +44,7 @@ const LoanFlow = ({navigation, p}: ScreenProps<'Loan'> & {p: LoanProduct}) => {
   const {status, error: failure} = useAppSelector(selectLoans);
   const [step, setStep] = useState<'check' | 'offers' | 'kfs' | 'sign' | 'done'>('check');
   const [job, setJob] = useState(APP_SETTINGS.loanForm.employment[0]);
-  const [incomeText, setIncomeText] = useState(demoValue('45000'));
+  const [incomeText, setIncomeText] = useState('');
   const income = Number(incomeText) || 0;
   const [offers, setOffers] = useState<LoanOffers | null>(null);
   const [employer, setEmployer] = useState('');
@@ -96,17 +94,15 @@ const LoanFlow = ({navigation, p}: ScreenProps<'Loan'> & {p: LoanProduct}) => {
             if (!(income > 0)) {setError(messages.income); return;}
             setError(null);
             let start = loanStart(p, income);
-            if (!env.useMock) {
-              // The server decides who may borrow and how much. Its message is shown as it is.
-              setChecking(true);
-              try {
-                const o = await lendingOffers(p.key, income);
-                start = o.initial_amount || start;
-                setOffers(o); setLender(0);
-                if (o.initial_tenure) {setTenure(o.initial_tenure);}
-              } catch (e) {setError((e as Error).message); setChecking(false); return;}
-              setChecking(false);
-            }
+            // The server decides who may borrow and how much. Its message is shown as it is.
+            setChecking(true);
+            try {
+              const o = await lendingOffers(p.key, income);
+              start = o.initial_amount || start;
+              setOffers(o); setLender(0);
+              if (o.initial_tenure) {setTenure(o.initial_tenure);}
+            } catch (e) {setError((e as Error).message); setChecking(false); return;}
+            setChecking(false);
             setAmount(Math.max(p.min, start)); setStep('offers');
           }} />
         </>
@@ -126,11 +122,9 @@ const LoanFlow = ({navigation, p}: ScreenProps<'Loan'> & {p: LoanProduct}) => {
           {error ? <Text color="bad">{error}</Text> : null}
           <Button label="Continue" loading={checking} disabled={!chosen} onPress={async () => {
             setKfs(null);
-            if (!env.useMock) {
-              setChecking(true);
-              try {setKfs(await lendingKfs({type: p.key, income, lender: lenderId, amount, tenure}));} catch (e) {setError((e as Error).message); setChecking(false); return;}
-              setChecking(false);
-            }
+            setChecking(true);
+            try {setKfs(await lendingKfs({type: p.key, income, lender: lenderId, amount, tenure}));} catch (e) {setError((e as Error).message); setChecking(false); return;}
+            setChecking(false);
             setStep('kfs');
           }} />
         </>

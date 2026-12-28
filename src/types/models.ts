@@ -40,7 +40,7 @@ export interface Merchant { n: string; c: string; d: string; save: number; coins
 export interface PayRequest {
   kind: TxKind | 'voucher' | 'walletAdd';
   title: string; brand: string | null; amount: number; coins: number;
-  noCoins?: boolean; ref?: string; payee?: Payee;
-  /** What the server should sell. Without it the checkout sends only the amount, as the built-in mock expects. */
-  server?: {purpose: string; [key: string]: unknown};
+  noCoins?: boolean; payee?: Payee;
+  /** What the server should sell. It works out the price from this. */
+  server: {purpose: string; [key: string]: unknown};
 }

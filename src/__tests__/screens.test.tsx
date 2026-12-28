@@ -3,14 +3,13 @@ import TestRenderer, {act} from 'react-test-renderer';
 import {NavigationContainer} from '@react-navigation/native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {Provider} from 'react-redux';
-import {loadDemoState} from '../app/demo';
 import {store} from '../app/store';
-import {authActions} from '../features/auth/slice';
 import {loadHome} from '../features/home/thunks';
 import {navigationRef} from '../navigation/ref';
 import {RootNavigator} from '../navigation/RootNavigator';
-import {setFetch} from '../services/apiClient';
-import {mockControls, mockFetch} from '../services/mockServer';
+import {setFetch, setTokenProvider} from '../services/apiClient';
+import {syncFromServer} from '../features/sync/thunks';
+import {createBackend} from '../../jest/backend';
 import {balance} from '../utils/rules';
 
 jest.mock('react-native-camera-kit', () => ({Camera: () => null, CameraType: {Back: 'back'}}));
@@ -51,10 +50,12 @@ const mount = async (initial: 'Login' | 'Tabs') => {
   return tree;
 };
 
-beforeAll(() => {jest.useFakeTimers(); mockControls.scale = 0; setFetch(mockFetch);});
+beforeAll(() => {jest.useFakeTimers(); setTokenProvider(() => store.getState().auth.token); setFetch(createBackend().fetch);});
+afterAll(() => {setFetch(null); setTokenProvider(() => null); jest.useRealTimers();});
 
 describe('flows', () => {
   it('logs in, onboards and lands on Home with 1,000 coins', async () => {
+    setFetch(createBackend({onboarded: false}).fetch);
     const tree = await mount('Login');
     await press(tree, 'Get OTP');
     expect(textOf(tree)).toContain('10-digit mobile number');
@@ -78,7 +79,8 @@ describe('flows', () => {
   });
 
   it('buys a gift card from the offer sheet and earns coins', async () => {
-    act(() => {loadDemoState(store.dispatch, 'active'); store.dispatch(authActions.finishOnboarding());});
+    setFetch(createBackend().fetch);
+    await act(async () => {await store.dispatch(loadHome()); await store.dispatch(syncFromServer());});
     const tree = await mount('Tabs');
     const before = store.getState().orders.items.length;
     await go('OfferSheet', {id: 'amz'});
@@ -108,7 +110,7 @@ describe('flows', () => {
       ['Orders'], ['Transactions'], ['OrderDetails', {id: order}], ['RefundStatus', {id: order}], ['Help'], ['Chat'], ['TicketForm'], ['Tickets'],
       ['Kyc'], ['Wallet'], ['Card'], ['Money'], ['Loan', {key: 'personal'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}],
       ['AutoApprove', {purpose: 'Rent', amount: 15000}], ['MandateDetails', {id: mandate}], ['Scanner'], ['ManualUpi'],
-      ['UpiPay', {pa: 'a@upi', pn: 'Test Store'}], ['QrResult', {text: 'hello'}], ['ApiActivity'],
+      ['UpiPay', {pa: 'a@upi', pn: 'Test Store'}], ['QrResult', {text: 'hello'}],
       ['OfferSheet', {id: 'blk', booster: true}], ['ProductSheet', {name: 'x'}], ['MerchantSheet', {name: 'x'}], ['RedeemSheet'], ['VoucherSheet', {brand: 'amz'}],
       ['AddMoney'], ['SendMoney'], ['AutoAdd'], ['ReferSheet'],
     ];

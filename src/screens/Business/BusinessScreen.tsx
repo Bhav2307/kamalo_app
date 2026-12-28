@@ -3,17 +3,13 @@ import {StyleSheet, View} from 'react-native';
 import {Button, ProgressBar, Text} from '../../components/atoms';
 import {Band, Card, ChipRow, FormField, Row, Section, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {businessActions} from '../../features/business/slice';
 import {addOffer, openShop, refreshShop, removeOffer} from '../../features/business/thunks';
-import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {space} from '../../theme';
 import {copy} from '../../utils/clipboard';
 import {inr} from '../../utils/format';
 import {APP_SETTINGS} from '../../data/catalog';
-import {env} from '../../services/env';
-import {demoValue} from '../../utils/demo';
 import {RULES} from '../../utils/rules';
 import {isUpiId, messages} from '../../utils/validators';
 
@@ -23,10 +19,10 @@ export const BusinessScreen = ({navigation}: ScreenProps<'Business'>) => {
   const {shop, status, error} = useAppSelector(s => s.business);
   useEffect(() => {dispatch(refreshShop());}, [dispatch]);
   const [step, setStep] = useState(1);
-  const [d, setD] = useState({name: '', cat: APP_SETTINGS.businessCategories[0], city: '', prod: '', price: demoValue('499'), disc: 10, upi: ''});
+  const [d, setD] = useState({name: '', cat: APP_SETTINGS.businessCategories[0], city: '', prod: '', price: '', disc: 10, upi: ''});
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [extra, setExtra] = useState({prod: '', price: demoValue('299')});
+  const [extra, setExtra] = useState({prod: '', price: ''});
   const set = (patch: Partial<typeof d>) => {setD({...d, ...patch}); setProblem(null);};
   const next = () => {
     if (step === 1 && !d.name.trim()) {setProblem('name'); return;}
@@ -35,21 +31,13 @@ export const BusinessScreen = ({navigation}: ScreenProps<'Business'>) => {
     if (step === 3 && !isUpiId(d.upi)) {setProblem(messages.shopUpi); return;}
     setStep(step + 1);
   };
-  const publish = async () => {
-    const res = await dispatch(openShop({...d, price: Number(d.price)}));
-    if (openShop.fulfilled.match(res) && env.useMock) {
-      // Only the built-in demo makes up traffic. With the server the numbers are real.
-      setTimeout(() => {
-        dispatch(businessActions.sampleTraffic());
-        dispatch(notify({cat: 'payments', title: 'New order!', body: `A customer bought ${d.prod}.`, link: {screen: 'Business'}}));
-      }, 7000);
-    }
-  };
+  const publish = () => dispatch(openShop({...d, price: Number(d.price)}));
+  const link = shop?.link || APP_SETTINGS.links.shopBase;
   if (shop) {
     return (
       <ScreenLayout title={shop.name} onBack={() => navigation.goBack()}>
-        <Band g="emerald" eyebrow={[shop.cat, shop.city].filter(Boolean).join(' · ')} title="Your shop is live" text={shop.link ?? APP_SETTINGS.links.shopBase} />
-        <Button variant="ghost" label="Copy shop link" onPress={() => {copy(shop.link ?? APP_SETTINGS.links.shopBase); toast('Shop link copied');}} />
+        <Band g="emerald" eyebrow={[shop.cat, shop.city].filter(Boolean).join(' · ')} title="Your shop is live" text={link || undefined} />
+        {link ? <Button variant="ghost" label="Copy shop link" onPress={() => {copy(link); toast('Shop link copied');}} /> : null}
         <StatRow><Stat label="Views" value={String(shop.views)} /><Stat label="Orders" value={String(shop.orders)} /><Stat label="Earnings" value={inr(shop.earn)} tone="good" /></StatRow>
         <Section title="Offers">
           <Card>{shop.offers.map(o => (
@@ -65,7 +53,7 @@ export const BusinessScreen = ({navigation}: ScreenProps<'Business'>) => {
               <Button label="Publish" onPress={() => {
                 if (!extra.prod.trim() || !(Number(extra.price) > 0)) {toast('Enter a product and its price'); return;}
                 dispatch(addOffer({prod: extra.prod.trim(), price: Number(extra.price)}));
-                setAdding(false); setExtra({prod: '', price: demoValue('299')});
+                setAdding(false); setExtra({prod: '', price: ''});
               }} />
             </Card>
           ) : <Button label="Add offer" icon="plus" onPress={() => setAdding(true)} />}

@@ -5,8 +5,6 @@ import {Card, ListItem, Row, Section, Stat, StatRow} from '../../components/mole
 import {APP_SETTINGS, BOOSTERS, COMMUNITY_EMPTY, HOME_CONTENT} from '../../data/catalog';
 import {selectCommunity} from '../../features/auto/selectors';
 import {selectCoins, selectExpiry, selectTotals} from '../../features/rewards/selectors';
-import {env} from '../../services/env';
-import {rewardsActions} from '../../features/rewards/slice';
 import {noticeActions} from '../../features/notifications/slice';
 import {useAppDispatch, useAppSelector} from '../../hooks';
 import {copy} from '../../utils/clipboard';
@@ -69,17 +67,17 @@ export const FincadoScreen = () => {
       {HOME_CONTENT.drive.steps.length ? <Section title="Today's Drive">
         <Card>
           <Text color="muted">{rewards.drive.filter(Boolean).length}/{HOME_CONTENT.drive.steps.length} · finish all for {fmt(HOME_CONTENT.drive.reward)} Coins</Text>
-          {HOME_CONTENT.drive.steps.map((d, i) => <ListItem key={d} icon={rewards.drive[i] ? 'check' : 'target'} tone={rewards.drive[i] ? 'good' : 'muted'} title={d} onPress={() => {if (env.useMock) {dispatch(rewardsActions.tickDrive(i));}}} />)}
+          {HOME_CONTENT.drive.steps.map((d, i) => <ListItem key={d} icon={rewards.drive[i] ? 'check' : 'target'} tone={rewards.drive[i] ? 'good' : 'muted'} title={d} />)}
         </Card>
       </Section> : null}
       <Card><Text variant="title">Your weekly streak</Text><Text variant="h2" color="amber">{rewards.streak} weeks</Text></Card>
       {HOME_CONTENT.deal ? (
-        <Card><Text variant="title">{HOME_CONTENT.deal.title}</Text><Text color="muted">{HOME_CONTENT.deal.text}</Text><Button label={HOME_CONTENT.deal.cta} onPress={() => nav.navigate('OfferSheet', {id: HOME_CONTENT.deal?.offerId ?? 'hp'})} /></Card>
+        <Card><Text variant="title">{HOME_CONTENT.deal.title}</Text><Text color="muted">{HOME_CONTENT.deal.text}</Text><Button label={HOME_CONTENT.deal.cta} onPress={() => HOME_CONTENT.deal && nav.navigate('OfferSheet', {id: HOME_CONTENT.deal.offerId})} /></Card>
       ) : null}
       <Card>
         <Text variant="title">My Community</Text><Row label="Active members" value={fmt(community.active)} /><Row label="Community Coins" value={fmt(community.coins)} />
         <Button variant="ghost" label="SHARE WITH COMMUNITY" onPress={refer} />
-        <Button variant="link" label="Copy link" onPress={() => {copy(`${APP_SETTINGS.links.referralBase}/${referralCode}`); dispatch(noticeActions.toast('Link copied'));}} />
+        <Button variant="link" label="Copy link" disabled={!referralCode || !APP_SETTINGS.links.referralBase} onPress={() => {copy(`${APP_SETTINGS.links.referralBase}/${referralCode}`); dispatch(noticeActions.toast('Link copied'));}} />
       </Card>
       <Card>
         <ListItem icon="clock" tone="teal" title="Coin ledger" onPress={() => nav.navigate('Ledger')} />

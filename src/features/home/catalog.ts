@@ -1,9 +1,8 @@
 /**
  * Puts the server's catalogue into the lists the screens already read (data/catalog.ts).
- * A list the server sent empty, or did not send, is left as it is, so the app always has something to show.
+ * A part the server did not send is left as it is. An empty content list means there is nothing to show.
  */
 import {APP_SETTINGS, APP_CONFIG, HeroSlide, PAY_LIMITS, VOUCHERS_BY_BRAND, AUTO_CATEGORIES, HOME_CONTENT, LIMITS, PAY_METHODS, PayMethodId, BANKS, BILLERS, BOOSTERS, BRANDS, FAQ, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PLANS, PRODUCTS, SHOP_CATEGORIES, SYNONYMS, TICKET_TOPICS, VOUCHER_BRANDS} from '../../data/catalog';
-import {env} from '../../services/env';
 import {gradients} from '../../theme';
 import type {GradientName} from '../../theme';
 import {applyRules, LoanProduct, RULES, RulesPayload} from '../../utils/rules';
@@ -11,7 +10,7 @@ import {applyRules, LoanProduct, RULES, RulesPayload} from '../../utils/rules';
 export interface ServerOffer {id: string; brand: string; category: string; spend: number; save: number; coins: number; giftcard: boolean; sponsored: boolean; letter: string; cta: string; valid_till?: string | null}
 interface ServerBooster {id: string; title: string; multiplier: string; spend: number; save: number; coins: number; ends_in_days: number; cta: string; offer: ServerOffer}
 interface ServerBanner {id: string; kicker?: string; title: string; text?: string; tag?: string; cta?: string; color?: string; action?: string}
-interface ServerGiftCard {id: string; offer_id: string; denominations: number[]}
+interface ServerGiftCard {id: string; offer_id: string; denominations: number[]; name?: string; brand?: string; category?: string; letter?: string}
 interface ServerProduct {name: string; category: string; price: number; old_price: number; coins: number; delivery_text?: string}
 interface ServerMerchant {name: string; category: string; distance_km: number; save: number; coins: number; min_spend?: number}
 interface ServerBiller {name: string; category: string}
@@ -53,20 +52,8 @@ const isLoan = (l: LoanProduct): boolean =>
   !!l && !!l.key && !!l.name && l.max > l.min && l.rate?.length > 0 && l.fee?.length === l.rate.length && Array.isArray(l.tenures) && l.tenures.length > 0 && (l.kyc === 'min' || l.kyc === 'full');
 /** For settings the app cannot work without: an empty answer keeps what is there. */
 const swap = <T>(list: T[], next: T[] | undefined) => {if (next?.length) {list.splice(0, list.length, ...next);}};
-/** For content: with a server, an empty answer means there is nothing to show. The demo keeps its own content. */
-const replace = <T>(list: T[], next: T[] | undefined) => {if (next && (next.length || !env.useMock)) {list.splice(0, list.length, ...next);}};
-const clearMap = (map: Record<string, unknown>) => Object.keys(map).forEach(k => {delete map[k];});
-
-/**
- * Empties the built-in content before the first server call, so that demo offers, shops, plans or lenders are never shown to a real user.
- * BRANDS stays: it only turns a brand id into a name. Settings such as languages stay, because onboarding needs them.
- */
-export const clearDemoCatalog = (): void => {
-  [HERO, OFFERS, BOOSTERS, PRODUCTS, MERCHANTS, VOUCHER_BRANDS, PLANS, AUTO_CATEGORIES, FAQ, BANKS, LENDERS, LOANS, HOME_CONTENT.ticker, HOME_CONTENT.hunt.steps, HOME_CONTENT.drive.steps]
-    .forEach(list => {list.length = 0;});
-  clearMap(BILLERS);
-  HOME_CONTENT.deal = null;
-};
+/** For content: an empty answer means there is nothing to show. */
+const replace = <T>(list: T[], next: T[] | undefined) => {if (next) {list.splice(0, list.length, ...next);}};
 
 /** The ticker takes 1 to 10 lines. The hunt and the drive need exactly 4 steps, because the server tracks 4 flags for each. */
 const applyHomeContent = (h: HomeContentPayload | undefined): void => {
@@ -74,7 +61,7 @@ const applyHomeContent = (h: HomeContentPayload | undefined): void => {
   swap(HOME_CONTENT.ticker, h.ticker?.filter(t => !!t.text).slice(0, 10).map(t => t.text));
   (['hunt', 'drive'] as const).forEach(k => {
     const src = h[k];
-    if (src?.steps?.length === 4 && src.steps.every(x => !!x.title)) {HOME_CONTENT[k].steps.splice(0, 4, ...src.steps.map(x => x.title));}
+    if (src?.steps?.length === 4 && src.steps.every(x => !!x.title)) {HOME_CONTENT[k].steps.splice(0, HOME_CONTENT[k].steps.length, ...src.steps.map(x => x.title));}
     if (positive(src?.reward_coins)) {HOME_CONTENT[k].reward = src.reward_coins;}
   });
   const d = h.deal_of_the_day;
@@ -83,11 +70,12 @@ const applyHomeContent = (h: HomeContentPayload | undefined): void => {
 };
 
 const METHOD_IDS: PayMethodId[] = ['upi', 'wallet', 'card', 'netbanking'];
+const METHOD_LABEL: Record<PayMethodId, string> = {upi: 'UPI', wallet: 'KAMALO Wallet', card: 'Card', netbanking: 'Netbanking'};
 /** Takes the server's methods, in its order. Unknown ids are dropped, because the payment calls only know these four. */
 export const applyPayMethods = (items: ServerPayMethod[] | undefined): void => {
   const known = (items ?? []).filter(m => METHOD_IDS.includes(m.id as PayMethodId));
   const next = known.map(m => ({
-    id: m.id as PayMethodId, label: m.label?.trim() || (PAY_METHODS.find(x => x.id === m.id)?.label ?? m.id), enabled: m.enabled !== false,
+    id: m.id as PayMethodId, label: m.label?.trim() || METHOD_LABEL[m.id as PayMethodId], enabled: m.enabled !== false,
     ...(m.note ? {note: m.note.slice(0, 60)} : {}),
   }));
   swap(PAY_METHODS, next);
@@ -135,9 +123,14 @@ export const applyCatalog = (c: CatalogPayload): void => {
   replace(BOOSTERS, c.boosters?.filter(b => b.offer && b.offer.id in BRANDS).map(b => ({id: b.offer.id, sid: b.id, mult: b.multiplier, title: b.title, spend: b.spend, coins: b.coins, save: b.save, cta: b.cta, ends: b.ends_in_days})));
   replace(PRODUCTS, c.products?.map(p => ({n: p.name, p: p.price, m: p.old_price, c: p.coins, cat: p.category, ...(p.delivery_text ? {delivery: p.delivery_text} : {})})));
   replace(MERCHANTS, c.merchants?.map(m => ({n: m.name, c: m.category, d: `${m.distance_km} km`, save: m.save, coins: m.coins, ...(positive(m.min_spend) ? {minSpend: m.min_spend} : {})})));
-  const cards = (c.giftcards ?? []).filter(g => g.offer_id in BRANDS);
+  const cards = (c.giftcards ?? []).filter(g => !!g.offer_id && g.denominations?.length > 0);
+  // A gift card may be of a brand that has no offer right now.
+  cards.filter(g => !(g.offer_id in BRANDS)).forEach(g => {
+    const n = g.name || g.brand || g.id.charAt(0).toUpperCase() + g.id.slice(1);
+    BRANDS[g.offer_id] = {n, c: g.category ?? 'Gift card', i: g.letter || n.charAt(0)};
+  });
   replace(VOUCHER_BRANDS, c.giftcards && cards.map(g => g.offer_id));
-  cards.forEach(g => {if (g.denominations?.length) {VOUCHERS_BY_BRAND[g.offer_id] = g.denominations;}});
+  cards.forEach(g => {VOUCHERS_BY_BRAND[g.offer_id] = g.denominations;});
   if (c.billers?.billers.length) {
     Object.keys(BILLERS).forEach(k => {delete BILLERS[k];});
     c.billers.categories.forEach(cat => {BILLERS[cat] = c.billers!.billers.filter(b => b.category === cat).map(b => b.name);});
@@ -177,13 +170,11 @@ export const applyCatalog = (c: CatalogPayload): void => {
       Object.assign(SYNONYMS, c.categories.synonyms);
     }
   }
-  // The server's slides replace the built-in ones: any number, in its order. The built-in mock sends no text, so the demo keeps its own.
+  // Any number of slides, in the server's order.
   const colours = Object.keys(gradients) as GradientName[];
   const slides = c.banners?.filter(b => b.title && b.kicker).map((b, i): HeroSlide => {
-    const own = HERO.find(x => x.k === b.id);
-    const colour = b.color && b.color in gradients ? (b.color as GradientName) : own?.g ?? colours[i % colours.length];
-    const action = b.action ?? own?.a;
-    return {k: b.id, eb: b.kicker ?? '', h: b.title.replace(/\s*\n\s*/g, ' '), p: b.text ?? '', cta: b.cta ?? 'SEE MORE', tag: b.tag ?? '', g: colour, ...(action ? {a: action} : {})};
+    const colour = b.color && b.color in gradients ? (b.color as GradientName) : colours[i % colours.length];
+    return {k: b.id, eb: b.kicker ?? '', h: b.title.replace(/\s*\n\s*/g, ' '), p: b.text ?? '', cta: b.cta ?? 'SEE MORE', tag: b.tag ?? '', g: colour, ...(b.action ? {a: b.action} : {})};
   });
   replace(HERO, slides);
 };

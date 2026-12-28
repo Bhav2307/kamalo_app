@@ -1,8 +1,11 @@
 import {applyCatalog} from '../features/home/catalog';
 import {BANKS, HERO, INTERESTS, LANGUAGES, LOANS, SHOP_CATEGORIES, SYNONYMS} from '../data/catalog';
+import {gradients} from '../theme';
 import {applyRules, coinDiscount, RULES, SILVER, silverPct} from '../utils/rules';
 
 describe('server-driven config', () => {
+  BANKS.push('Bank One'); SHOP_CATEGORIES.push('Hot'); SYNONYMS.gas = 'fuel';
+  LOANS.push({key: 'p', name: 'P', hint: '', min: 1, max: 2, rate: [1], fee: [1], tenures: [1], kyc: 'min'});
   const keep = {banks: [...BANKS], shop: [...SHOP_CATEGORIES], loans: [...LOANS], interests: [...INTERESTS], langs: [...LANGUAGES], syn: {...SYNONYMS}, hero: HERO.map(h => ({...h}))};
   afterEach(() => {
     BANKS.splice(0, BANKS.length, ...keep.banks); SHOP_CATEGORIES.splice(0, SHOP_CATEGORIES.length, ...keep.shop); LOANS.splice(0, LOANS.length, ...keep.loans);
@@ -26,7 +29,7 @@ describe('server-driven config', () => {
     expect(coinDiscount(1000, 99999)).toBe(200);
   });
 
-  it('keeps the static data when the server sends nothing or junk', () => {
+  it('keeps what it has when the server sends nothing or junk', () => {
     applyCatalog({config: {banks: [], rules: {silver: -5, life_days: NaN as unknown as number}, loans: [{key: 'x'} as never]}, categories: {shop: [], synonyms: {}}});
     expect(BANKS).toEqual(keep.banks);
     expect(SHOP_CATEGORIES).toEqual(keep.shop);
@@ -39,6 +42,6 @@ describe('server-driven config', () => {
   it('takes a known banner colour and action only', () => {
     applyCatalog({banners: [{id: 'fuel', kicker: 'k', title: 't', color: 'emerald', action: 'tab:Shop'}, {id: 'diwali', kicker: 'k', title: 't', color: 'nope'}]});
     expect(HERO.find(h => h.k === 'fuel')).toMatchObject({g: 'emerald', a: 'tab:Shop'});
-    expect(HERO.find(h => h.k === 'diwali')?.g).toBe('festive');
+    expect(Object.keys(gradients)).toContain(HERO.find(h => h.k === 'diwali')?.g);
   });
 });

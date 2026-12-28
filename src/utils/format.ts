@@ -22,4 +22,3 @@ export const fmtDateTime = (ts: number): string => {
   return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${h}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'am' : 'pm'}`;
 };
 export const uid = (prefix: string): string => prefix + Math.random().toString(36).slice(2, 8).toUpperCase() + String(Date.now()).slice(-4);
-export const randomDigits = (n: number): string => Array.from({length: n}, () => Math.floor(Math.random() * 10)).join('');

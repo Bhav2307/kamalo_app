@@ -1,32 +1,17 @@
-import {addLot, balance, burn, coinDiscount, emiOf, emptyLedger, expire, hasSilver, loanQuote, parseUpiQr, upiCoins, DAY} from '../utils/rules';
-import {LOANS} from '../data/catalog';
-import {seedLedger} from '../data/seed';
+import {balance, coinDiscount, emiOf, hasSilver, loanQuote, parseUpiQr, planBurn, upiCoins, DAY} from '../utils/rules';
 import {addMoneyError, isPan, upiAmountError} from '../utils/validators';
 import {inr} from '../utils/format';
 
 const now = Date.now();
 
 describe('coin ledger', () => {
-  it('uses the lot that expires first', () => {
-    let l = addLot(emptyLedger(), 100, 'new', now - DAY);
-    l = addLot(l, 50, 'old', now - 80 * DAY);
-    l = burn(l, 70, 'spend', now);
-    expect(l.lots.find(x => x.src === 'old')!.left).toBe(0);
-    expect(l.lots.find(x => x.src === 'new')!.left).toBe(80);
-    expect(balance(l, now)).toBe(80);
+  const lot = (id: string, left: number, exp: number) => ({id, amt: left, left, earned: now, exp, src: id});
+  const ledger = {entries: [], lots: [lot('new', 100, now + 89 * DAY), lot('old', 50, now + 10 * DAY), lot('expired', 30, now - DAY)]};
+  it('plans to use the lot that expires first, and never an expired one', () => {
+    expect(planBurn(ledger, 70, now)!.map(p => [p.lot.id, p.used])).toEqual([['old', 50], ['new', 20]]);
+    expect(planBurn(ledger, 151, now)).toBeNull();
   });
-  it('does not go below zero', () => {
-    const l = addLot(emptyLedger(), 10, 'a', now);
-    expect(burn(l, 11, 'x', now)).toBe(l);
-  });
-  it('expires a lot after 90 days', () => {
-    const l = expire(addLot(emptyLedger(), 10, 'a', now - 91 * DAY), now);
-    expect(balance(l, now)).toBe(0);
-    expect(l.entries[0].kind).toBe('expire');
-  });
-  it.each([['active', 24500], ['new', 1000], ['near', 26800], ['silver', 42500], ['expiring', 18200]] as const)('seeds the %s balance', (p, coins) => {
-    expect(balance(seedLedger(p))).toBe(coins);
-  });
+  it('does not count expired Coins', () => {expect(balance(ledger, now)).toBe(150);});
 });
 
 describe('money rules', () => {
@@ -35,7 +20,7 @@ describe('money rules', () => {
     expect(coinDiscount(975, 500)).toBe(5);
   });
   it('matches the documented loan example', () => {
-    const q = loanQuote(LOANS[1], 0, 270000, 12);
+    const q = loanQuote({key: 'personal', name: 'Personal Loan', hint: '', min: 10000, max: 1000000, rate: [13.5], fee: [1.5], tenures: [12], kyc: 'full'}, 0, 270000, 12);
     expect([q.emi, q.fee, q.interest, q.total]).toEqual([24179, 4050, 20148, 294198]);
     expect(emiOf(1200, 0, 12)).toBe(100);
   });

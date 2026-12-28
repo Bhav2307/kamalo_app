@@ -26,6 +26,7 @@ export const messages = {
   income: 'Enter your monthly income',
   walletBalance: 'Not enough wallet balance',
   walletLow: 'Wallet balance is low. Add money or pick another method.',
+  payUnknown: 'We could not confirm this payment. Check My Orders before you pay again.',
   ticket: 'Add a few more details (at least 10 characters)',
   kfs: 'Please accept the Key Fact Statement',
   shopUpi: 'UPI ID looks like name@bank',

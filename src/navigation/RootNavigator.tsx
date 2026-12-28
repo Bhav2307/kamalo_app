@@ -56,7 +56,7 @@ const Tabs = () => (
 const screens = {
   Login: A.LoginScreen, Otp: A.OtpScreen, Intro: A.IntroScreen, ProfileSetup: A.ProfileSetupScreen, Interests: A.InterestsScreen, WelcomeGift: A.WelcomeGiftScreen,
   Tabs,
-  Profile: P.ProfileScreen, PersonalDetails: P.PersonalDetailsScreen, Language: P.LanguageScreen, ApiActivity: P.ApiActivityScreen,
+  Profile: P.ProfileScreen, PersonalDetails: P.PersonalDetailsScreen, Language: P.LanguageScreen,
   NotificationSettings: N.NotificationSettingsScreen, Notifications: N.NotificationsScreen,
   Ledger: C.LedgerScreen, HowCoins: C.HowCoinsScreen, Vouchers: C.VouchersScreen,
   Orders: Or.OrdersScreen, Transactions: Or.TransactionsScreen, OrderDetails: Or.OrderDetailsScreen, RefundStatus: Or.RefundStatusScreen,

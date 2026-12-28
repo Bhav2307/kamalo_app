@@ -10,7 +10,7 @@ const STATUSES: TxStatus[] = ['success', 'refund_pending', 'refunded', 'failed']
 export const toUser = (u: ServerUser): AuthUser => ({
   id: u.id, phone: u.phone, name: u.name, email: u.email, onboarded: u.onboarded, lang: u.lang === 'hi' ? 'hi' : 'en', interests: u.interests ?? [],
   prefs: u.prefs, kyc: u.kyc === 'full' || u.kyc === 'min' ? u.kyc : 'none', panMasked: u.pan_masked ?? '', referralCode: u.referral_code ?? '',
-  recentBrands: u.recent_brands ?? [], demoState: u.demo_state, failPayments: !!u.fail_payments, testMode: !!u.test_mode,
+  recentBrands: u.recent_brands ?? [], testMode: !!u.test_mode,
 });
 
 export const toTransaction = (o: ServerOrder): Transaction => {

@@ -1,6 +1,5 @@
 import {createAsyncThunk} from '@reduxjs/toolkit';
 import type {RootState} from '../../app/store';
-import {env} from '../../services/env';
 import {authActions} from '../auth/slice';
 import {autoActions} from '../auto/slice';
 import {businessActions} from '../business/slice';
@@ -22,10 +21,9 @@ const flags = (items?: {done: boolean}[]) => (items && items.length === 4 ? item
 /**
  * Loads the user's data from the backend into the slices. Every part is fetched on its own, so one failing call
  * leaves the rest of the screen working from what is already on the device.
- * With the built-in mock (USE_MOCK=true) there is nothing to load, so the demo data stays as it is.
  */
 export const syncFromServer = createAsyncThunk<number, void, {state: RootState}>('sync/all', async (_, {dispatch, getState}) => {
-  if (env.useMock || !getState().auth.token) {return 0;}
+  if (!getState().auth.token) {return 0;}
   const [profile, balance, lots, ledger, missions, orders, wallet, passbook, mandates, card, loans, shop, notices, tickets, community, methods, breakdown, journey] = await Promise.allSettled([
     server.getProfile(), server.getBalance(), server.getLots(), server.getLedger(), server.getMissions(), server.getOrders(), server.getWallet(),
     server.getPassbook(), server.getMandates(), server.getCard(), server.getLoans(), server.getShop(), server.getNotifications(), server.getTickets(),

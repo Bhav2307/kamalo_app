@@ -12,7 +12,7 @@ describe('apiClient with the real backend shape', () => {
     expect(await api.get('/v1/rewards/balance')).toEqual({coins: 5});
   });
 
-  it('still accepts a bare payload (mock server)', async () => {
+  it('still accepts a bare payload', async () => {
     setFetch(async () => res(200, {items: []}));
     expect(await api.get('/v1/x')).toEqual({items: []});
   });

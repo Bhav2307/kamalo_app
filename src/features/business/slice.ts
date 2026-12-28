@@ -8,13 +8,6 @@ const slice = createSlice({
   initialState: {shop: null, status: 'idle', error: null} as BusinessState,
   reducers: {
     applyServer: (s, a: PayloadAction<Business | null>) => {s.shop = a.payload;},
-    reset: () => ({shop: null, status: 'idle' as const, error: null}),
-    /** The original adds sample views and orders a few seconds after publishing. */
-    sampleTraffic: s => {
-      if (!s.shop) {return;}
-      const o = s.shop.offers[0];
-      s.shop.views += 38; s.shop.orders += 2; s.shop.earn += Math.round(o.price * (1 - o.disc / 100)) * 2;
-    },
   },
   extraReducers: b => {
     b.addCase(openShop.pending, s => {s.status = 'loading'; s.error = null;});

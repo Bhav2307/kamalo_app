@@ -7,12 +7,12 @@ import {PAY_METHODS} from '../data/catalog';
 import {balance} from '../utils/rules';
 import {setFetch, setTokenProvider} from '../services/apiClient';
 
-jest.mock('../services/env', () => ({env: {baseUrl: 'https://api.test.invalid', useMock: false, timeoutMs: 1000}}));
+jest.mock('../services/env', () => ({env: {baseUrl: 'https://api.test.invalid', timeoutMs: 1000}}));
 
 const order = {id: 'TX1', kind: 'offer', title: 'HP Pay', brand: 'hp', amount: 1980, coins: 2000, coins_used: 0, status: 'success', method: 'UPI', revealed: false, at: '2026-12-24T15:56:38.834Z'};
 const mandate = {id: 'UM1', purpose: 'Rent', amount: 15000, on: true, status: 'ACTIVE', next_debit: '2027-01-05T00:00:00.000Z', history: []};
 const user = {id: 'u1', phone: '9000000002', name: 'Test User', email: '', onboarded: true, lang: 'en', interests: ['Fuel', 'Bills'], prefs: {offers: true, coins: true, payments: true, auto: true},
-  kyc: 'full', pan_masked: 'AB••••34F', referral_code: 'AJSKY6V', recent_brands: ['hp'], demo_state: null, fail_payments: false, test_mode: true};
+  kyc: 'full', pan_masked: 'AB••••34F', referral_code: 'AJSKY6V', recent_brands: ['hp'], test_mode: true};
 const now = Date.parse('2026-12-24T00:00:00Z');
 
 const seen: {method: string; path: string; body: any}[] = [];
@@ -93,18 +93,18 @@ describe('against the backend', () => {
   });
   it('pays by what is being bought and takes the order and Coins from the server', async () => {
     const store = stateWithLogin();
-    const res = await store.dispatch(pay({request: {kind: 'offer', title: 'HP Pay ₹2,000', brand: 'hp', amount: 1980, coins: 2000, server: {purpose: 'offer', offer: 'hp'}}, method: 'UPI', useCoins: false, outcome: 'success'}));
+    const res = await store.dispatch(pay({request: {kind: 'offer', title: 'HP Pay ₹2,000', brand: 'hp', amount: 1980, coins: 2000, server: {purpose: 'offer', offer: 'hp'}}, method: 'UPI', useCoins: false}));
     expect(pay.fulfilled.match(res) && res.payload).toMatchObject({txId: 'TX1', ok: true, coins: 2000});
     const intent = seen.find(c => c.path === '/v1/payments/intents')!;
     expect(intent.body).toMatchObject({purpose: 'offer', offer: 'hp', method: 'upi', use_coins: false});
     expect(intent.body.amount).toBeUndefined(); // the server works out the price
     expect(seen.find(c => c.path === '/v1/payments/confirm')!.body).toEqual({intent_id: 'PI1'});
   });
-  it('sends test_outcome only when the test switch asks for a failure', async () => {
+  it('shows a payment the bank refused as failed, with its refund', async () => {
     const store = stateWithLogin();
     answers['POST /v1/payments/confirm'] = () => [402, {status: 'FAILED', order: {...order, status: 'refund_pending'}}];
-    const res = await store.dispatch(pay({request: {kind: 'offer', title: 'HP', brand: 'hp', amount: 1980, coins: 2000, server: {purpose: 'offer', offer: 'hp'}}, method: 'UPI', useCoins: false, outcome: 'failure'}));
-    expect(seen.find(c => c.path === '/v1/payments/confirm')!.body).toEqual({intent_id: 'PI1', test_outcome: 'failure'});
+    const res = await store.dispatch(pay({request: {kind: 'offer', title: 'HP', brand: 'hp', amount: 1980, coins: 2000, server: {purpose: 'offer', offer: 'hp'}}, method: 'UPI', useCoins: false}));
+    expect(seen.find(c => c.path === '/v1/payments/confirm')!.body).toEqual({intent_id: 'PI1'});
     expect(pay.fulfilled.match(res) && res.payload).toMatchObject({ok: false, txId: 'TX1'});
     expect(store.getState().orders.items.find(t => t.id === 'TX1')!.status).toBe('refund_pending');
     answers['POST /v1/payments/confirm'] = () => [200, {status: 'SUCCESS', order, coins_credited: 2000}];

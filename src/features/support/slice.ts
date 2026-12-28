@@ -8,7 +8,6 @@ const slice = createSlice({
   name: 'support',
   initialState: initial,
   reducers: {
-    reset: () => initial,
     applyServer: (s, a: PayloadAction<Ticket[]>) => {s.tickets = a.payload;},
     say: (s, a: PayloadAction<{me: boolean; t: string}>) => {s.chat.push(a.payload);},
   },

@@ -88,6 +88,7 @@ export const VoucherSheet = ({navigation, route}: ScreenProps<'VoucherSheet'>) =
   const [value, setValue] = useState(voucherValues(brand)[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  if (!BRANDS[brand] || !value) {return <SheetLayout onClose={() => navigation.goBack()}><EmptyState text="This is not available any more." action="Close" onAction={() => navigation.goBack()} /></SheetLayout>;}
   const cost = value * RULES.coinsPerRupee;
   const plan = planBurn(ledger, cost);
   const go = async () => {

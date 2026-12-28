@@ -1,13 +1,14 @@
 import {applyCatalog, applyPayMethods} from '../features/home/catalog';
-import {PAY_METHODS, HOME_CONTENT, LIMITS} from '../data/catalog';
+import {BRANDS, PAY_METHODS, HOME_CONTENT, LIMITS} from '../data/catalog';
 import {toCommunity} from '../features/sync/mappers';
-import autoReducer, {autoActions, autoFor} from '../features/auto/slice';
-import {mockFetch} from '../services/mockServer';
+import autoReducer, {autoActions} from '../features/auto/slice';
 
 const step = (id: string, title: string) => ({id, title});
 const four = ['a', 'b', 'c', 'd'].map(x => step(x, `Step ${x}`));
 
 describe('server-driven home content', () => {
+  BRANDS.amz = {n: 'Amazon', c: 'Shopping', i: 'A'};
+  Object.assign(HOME_CONTENT, {ticker: ['Old line'], hunt: {reward: 1, steps: ['1', '2', '3', '4']}, drive: {reward: 2, steps: ['1', '2', '3', '4']}, deal: {offerId: 'amz', title: 'Old', text: '', cta: 'GO'}, welcomeBonus: 5});
   const keep = JSON.parse(JSON.stringify({content: HOME_CONTENT, limits: LIMITS, methods: PAY_METHODS}));
   afterEach(() => {
     Object.assign(HOME_CONTENT, JSON.parse(JSON.stringify(keep.content)));
@@ -27,7 +28,7 @@ describe('server-driven home content', () => {
     expect(HOME_CONTENT.welcomeBonus).toBe(1200);
   });
 
-  it('keeps the built-in content for empty, short or invalid data', () => {
+  it('keeps what it has for empty, short or invalid data', () => {
     applyCatalog({content: {
       ticker: [], hunt: {reward_coins: -1, steps: four.slice(0, 3)}, drive: {steps: [...four.slice(0, 3), step('x', '')]},
       deal_of_the_day: {offer_id: 'unknown', title: 'Deal', text: '', cta: ''}, welcome_bonus_coins: 0,
@@ -67,16 +68,7 @@ describe('server-driven home content', () => {
     const c = toCommunity({invited: 3, active_this_month: 1, community_coins: 90, month: {spending: 500, auto_coins: 250, community_coins: 90, total_coins: 340}});
     expect(c).toEqual({invited: 3, active: 1, coins: 90, month: {spending: 500, autoCoins: 250, communityCoins: 90, total: 340}});
     expect(toCommunity({} as never).month.total).toBe(0);
-    const s = autoReducer(autoFor('active'), autoActions.applyCommunity(c));
+    const s = autoReducer(undefined, autoActions.applyCommunity(c));
     expect(s.community).toEqual(c);
-  });
-
-  it('is what the built-in mock answers, so offline mode matches the contract', async () => {
-    const res = await mockFetch('/v1/home/content', {method: 'GET'});
-    const body = (await res.json()) as {ticker: unknown[]; hunt: {steps: unknown[]}; drive: {steps: unknown[]}; deal_of_the_day: {offer_id: string}};
-    expect(body.ticker).toHaveLength(6);
-    expect(body.hunt.steps).toHaveLength(4);
-    expect(body.drive.steps).toHaveLength(4);
-    expect(body.deal_of_the_day.offer_id).toBe('hp');
   });
 });

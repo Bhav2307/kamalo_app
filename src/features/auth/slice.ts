@@ -5,8 +5,8 @@ import {AuthState, AuthUser} from './types';
 
 export const initialAuth: AuthState = {
   userId: null, panMasked: '', referralCode: '', testMode: false,
-  loggedIn: false, onboarded: false, token: null, refreshToken: null, requestId: null, phone: '', name: '', email: '', kyc: 'none', pan: '', lang: 'en', interests: [],
-  prefs: {offers: true, coins: true, payments: true, auto: true}, failNext: false, status: 'idle', error: null,
+  loggedIn: false, onboarded: false, token: null, refreshToken: null, requestId: null, phone: '', name: '', email: '', kyc: 'none', lang: 'en', interests: [],
+  prefs: {offers: true, coins: true, payments: true, auto: true}, status: 'idle', error: null,
 };
 
 const slice = createSlice({
@@ -18,14 +18,13 @@ const slice = createSlice({
     setInterests: (s, a: PayloadAction<string[]>) => {s.interests = a.payload;},
     setLang: (s, a: PayloadAction<Lang>) => {s.lang = a.payload;},
     togglePref: (s, a: PayloadAction<keyof AuthState['prefs']>) => {s.prefs[a.payload] = !s.prefs[a.payload];},
-    toggleFail: s => {s.failNext = !s.failNext;},
     finishOnboarding: s => {s.onboarded = true; s.loggedIn = true;},
     logout: s => {s.loggedIn = false; s.userId = null; s.token = null; s.refreshToken = null; s.requestId = null;},
     /** Copies the server's view of the user into the slice. The tokens and the current login flow are left alone. */
     applyUser: (s, a: PayloadAction<AuthUser>) => {
       const u = a.payload;
       s.userId = u.id; s.phone = u.phone || s.phone; s.name = u.name; s.email = u.email; s.onboarded = u.onboarded; s.lang = u.lang; s.interests = u.interests;
-      s.prefs = u.prefs; s.kyc = u.kyc; s.panMasked = u.panMasked; s.referralCode = u.referralCode; s.failNext = u.failPayments; s.testMode = u.testMode;
+      s.prefs = u.prefs; s.kyc = u.kyc; s.panMasked = u.panMasked; s.referralCode = u.referralCode; s.testMode = u.testMode;
     },
     setTokens: (s, a: PayloadAction<{accessToken: string; refreshToken: string}>) => {s.token = a.payload.accessToken; s.refreshToken = a.payload.refreshToken;},
   },
@@ -40,11 +39,11 @@ const slice = createSlice({
       if (!user) {return;}
       s.userId = user.id; s.phone = user.phone || s.phone; s.name = user.name; s.email = user.email; s.onboarded = user.onboarded; s.lang = user.lang;
       s.interests = user.interests; s.prefs = user.prefs; s.kyc = user.kyc; s.panMasked = user.panMasked; s.referralCode = user.referralCode;
-      s.failNext = user.failPayments; s.testMode = user.testMode;
+      s.testMode = user.testMode;
     });
     b.addCase(confirmOtp.rejected, (s, a) => {s.status = 'error'; s.error = a.error.message ?? 'Could not check the code';});
     b.addCase(submitPan.pending, s => {s.status = 'loading'; s.error = null;});
-    b.addCase(submitPan.fulfilled, (s, a) => {s.status = 'idle'; s.pan = a.payload; s.panMasked = `${a.payload.slice(0, 2)}•••••${a.payload.slice(-3)}`; s.kyc = 'min';});
+    b.addCase(submitPan.fulfilled, (s, a) => {s.status = 'idle'; s.panMasked = `${a.payload.slice(0, 2)}•••••${a.payload.slice(-3)}`; s.kyc = 'min';});
     b.addCase(submitPan.rejected, (s, a) => {s.status = 'error'; s.error = a.error.message ?? 'Could not check the PAN';});
     b.addCase(submitSelfie.pending, s => {s.status = 'loading'; s.error = null;});
     b.addCase(submitSelfie.fulfilled, s => {s.status = 'idle'; s.kyc = 'full';});

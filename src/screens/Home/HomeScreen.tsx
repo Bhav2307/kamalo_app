@@ -10,8 +10,6 @@ import {homeActions} from '../../features/home/slice';
 import {loadHome} from '../../features/home/thunks';
 import {syncFromServer} from '../../features/sync/thunks';
 import {selectCoins, selectExpiry} from '../../features/rewards/selectors';
-import {env} from '../../services/env';
-import {rewardsActions} from '../../features/rewards/slice';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import {colors, radius, size, space, Tone} from '../../theme';
 import {coinValue, fmt, inr} from '../../utils/format';
@@ -44,18 +42,14 @@ export const HomeScreen = () => {
   const offer = (id: string, booster?: boolean) => nav.navigate('OfferSheet', {id, booster});
   const tab = (screen: 'Shop' | 'Auto' | 'Fincado') => nav.navigate('Tabs', {screen});
 
-  const heroAction: Record<string, () => void> = {
-    fuel: () => offer('hp'), diwali: () => tab('Shop'), grocery: () => offer('blk', true), travel: () => offer('htl', true),
-    bills: () => nav.navigate('Bills'), silver: () => tab('Fincado'),
-  };
-  /** A server-set target such as offer:hp, booster:blk, tab:Shop or screen:Bills. Anything unknown falls back to the app's own. */
+  /** A server-set target such as offer:hp, booster:blk, tab:Shop or screen:Bills. Without one the banner opens the shop. */
   const runHero = (h: (typeof HERO)[number]) => {
     const [kind, arg] = (h.a ?? '').split(':');
     if (kind === 'offer' && arg && BRANDS[arg]) {return offer(arg);}
     if (kind === 'booster' && arg && BRANDS[arg]) {return offer(arg, true);}
     if (kind === 'tab' && (arg === 'Shop' || arg === 'Auto' || arg === 'Fincado')) {return tab(arg);}
     if (kind === 'screen' && (arg === 'Bills' || arg === 'Wallet' || arg === 'Vouchers' || arg === 'Card' || arg === 'Money' || arg === 'Ledger' || arg === 'Orders')) {return nav.navigate(arg);}
-    return (heroAction[h.k] ?? (() => tab('Shop')))();
+    return tab('Shop');
   };
   const refresh = () => {dispatch(loadHome()); dispatch(syncFromServer());};
   const recent = rewards.recent.filter(id => BRANDS[id] && OFFERS.some(o => o.id === id));
@@ -72,14 +66,17 @@ export const HomeScreen = () => {
   const results = found.length === 1 && found[0].gc
     ? [1, 2, 5].map(k => ({...found[0], spend: found[0].spend * k, save: found[0].save * k, coins: found[0].coins * k}))
     : found;
-  const deals = home.mart === 'Deals' ? PRODUCTS.filter(p => (p.m - p.p) / p.m >= 0.25) : PRODUCTS.filter(p => p.cat === home.mart);
+  // The stored pick may not exist in the server's list, so fall back to the list's first entry.
+  const mart = MART_CATEGORIES.includes(home.mart) ? home.mart : MART_CATEGORIES[0] ?? '';
+  const deals = mart === 'Deals' ? PRODUCTS.filter(p => (p.m - p.p) / p.m >= 0.25) : PRODUCTS.filter(p => p.cat === mart);
   const loading = home.status === 'loading';
+  const welcome = APP_SETTINGS.welcomeOffer;
 
   const sections: Record<string, React.ReactNode> = {
-    welcome: (
+    welcome: !welcome ? null : (
       <Section title="Welcome to KAMALO">
-        <Card><Text>Your first {inr(APP_SETTINGS.welcomeOffer.denomination)} {BRANDS[APP_SETTINGS.welcomeOffer.offerId]?.n ?? ''} gift card saves {inr(APP_SETTINGS.welcomeOffer.save)} and earns {fmt(APP_SETTINGS.welcomeOffer.coins)} Coins.</Text>
-          <Button label="START MY FIRST KAMALO" onPress={() => nav.navigate('OfferSheet', {id: APP_SETTINGS.welcomeOffer.offerId, first: true})} /></Card>
+        <Card><Text>Your first {inr(welcome.denomination)} {BRANDS[welcome.offerId]?.n ?? ''} gift card saves {inr(welcome.save)} and earns {fmt(welcome.coins)} Coins.</Text>
+          <Button label="START MY FIRST KAMALO" onPress={() => nav.navigate('OfferSheet', {id: welcome.offerId, first: true})} /></Card>
         <OfferList offers={OFFERS.filter(o => o.gc).slice(0, 3)} onPress={o => offer(o.id)} />
       </Section>
     ),
@@ -152,8 +149,8 @@ export const HomeScreen = () => {
     ),
     mart: (
       <Section title="KAMALO Mart">
-        <ChipRow options={MART_CATEGORIES} value={home.mart} onChange={v => dispatch(homeActions.setMart(v))} />
-        {home.mart === 'Local'
+        <ChipRow options={MART_CATEGORIES} value={mart} onChange={v => dispatch(homeActions.setMart(v))} />
+        {mart === 'Local'
           ? <Card>{MERCHANTS.map(m => <ListItem key={m.n} icon="store" tone="lime" title={m.n} sub={`${m.c} · ${m.d}`} onPress={() => nav.navigate('MerchantSheet', {name: m.n})} />)}</Card>
           : !deals.length ? <EmptyState text="Nothing here yet." /> : <ProductList products={deals} onPress={p => nav.navigate('ProductSheet', {name: p.n})} />}
       </Section>
@@ -162,7 +159,7 @@ export const HomeScreen = () => {
       <Section title={t('KAMALO Treasure Hunt')}>
         <Card>
           <Text color="muted">{rewards.mission.filter(Boolean).length}/{HOME_CONTENT.hunt.steps.length} done · complete all for {fmt(HOME_CONTENT.hunt.reward)} Coins</Text>
-          {HOME_CONTENT.hunt.steps.map((h, i) => <ListItem key={h} icon={rewards.mission[i] ? 'check' : 'target'} tone={rewards.mission[i] ? 'good' : 'muted'} title={h} onPress={() => {if (env.useMock) {dispatch(rewardsActions.tickMission(i));}}} />)}
+          {HOME_CONTENT.hunt.steps.map((h, i) => <ListItem key={h} icon={rewards.mission[i] ? 'check' : 'target'} tone={rewards.mission[i] ? 'good' : 'muted'} title={h} />)}
         </Card>
       </Section>
     ),

@@ -7,8 +7,7 @@ import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {APP_SETTINGS, AUTO_CATEGORIES, COMMUNITY_EMPTY} from '../../data/catalog';
 import {selectAutoTotals, selectCommunity, selectMandates} from '../../features/auto/selectors';
-import {selectTestTools} from '../../features/auth/selectors';
-import {createMandate, removeMandate, sendPreDebitAlert, toggleMandate} from '../../features/auto/thunks';
+import {createMandate, removeMandate, toggleMandate} from '../../features/auto/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
@@ -141,7 +140,6 @@ export const MandateDetailsScreen = ({navigation, route}: ScreenProps<'MandateDe
   const dispatch = useAppDispatch();
   const toast = useToast();
   const m = useAppSelector(s => s.auto.mandates.find(x => x.id === route.params.id));
-  const testTools = useAppSelector(selectTestTools);
   const [confirm, setConfirm] = useState(false);
   if (!m) {return <ScreenLayout title="Mandate" onBack={() => navigation.goBack()}><EmptyState text="Mandate not found." /></ScreenLayout>;}
   return (
@@ -151,7 +149,6 @@ export const MandateDetailsScreen = ({navigation, route}: ScreenProps<'MandateDe
       <Section title="Past debits">
         {m.history.length ? <Card>{m.history.map(h => <Row key={h.ts} label={fmtDate(h.ts)} value={`${inr(h.amt)} · ${h.ok ? 'Paid' : 'Failed'}`} />)}</Card> : <Text color="muted">No debits yet.</Text>}
       </Section>
-      {testTools ? <Button variant="ghost" label="Test: send pre-debit alert" onPress={() => dispatch(sendPreDebitAlert(m.id))} /> : null}
       <Button label={m.on ? 'Pause' : 'Resume'} onPress={() => dispatch(toggleMandate(m.id))} />
       {confirm ? (
         <Card style={styles.danger}>

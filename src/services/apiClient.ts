@@ -1,4 +1,3 @@
-import {mockFetch} from './mockServer';
 import {env} from './env';
 
 export class ApiError extends Error {
@@ -7,12 +6,10 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
-export interface ApiLogEntry {id: string; ts: number; method: string; path: string; status: number; req?: unknown; res?: unknown; ms: number}
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Pick<Response, 'ok' | 'status' | 'json'>>;
 let fetchImpl: FetchLike | null = null;
 let tokenProvider: () => string | null = () => null;
-const listeners: ((e: ApiLogEntry) => void)[] = [];
 
 /** Lets the store supply the refresh token and receive new tokens, without this file importing the store. */
 export interface SessionHandlers {
@@ -25,11 +22,10 @@ export const setSessionHandlers = (h: SessionHandlers | null) => {session = h;};
 
 export const setFetch = (f: FetchLike | null) => {fetchImpl = f;};
 export const setTokenProvider = (p: () => string | null) => {tokenProvider = p;};
-export const onApiCall = (l: (e: ApiLogEntry) => void) => {listeners.push(l);};
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 interface Envelope {code: number; status: 'T' | 'F'; info?: string; data?: unknown; message?: string}
-/** The real backend wraps every answer as {code, status, data, message}. The mock sends the bare payload. */
+/** The backend wraps every answer as {code, status, data, message}. A bare payload is accepted too. */
 const isEnvelope = (x: unknown): x is Envelope =>
   !!x && typeof x === 'object' && 'code' in x && 'data' in x && ((x as Envelope).status === 'T' || (x as Envelope).status === 'F');
 
@@ -56,19 +52,15 @@ const request = async <T>(method: Method, path: string, body?: unknown, noRefres
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), env.timeoutMs);
   const token = tokenProvider();
-  const started = Date.now();
-  const log = (status: number, res: unknown) =>
-    listeners.forEach(l => l({id: `${started}-${Math.random()}`, ts: started, method, path, status, req: body, res, ms: Date.now() - started}));
-  const send: FetchLike = fetchImpl ?? (env.useMock ? mockFetch : (u, i) => fetch(u, i));
+  const send: FetchLike = fetchImpl ?? ((u, i) => fetch(u, i));
   try {
-    const response = await send(env.baseUrl + (fetchImpl || env.useMock ? path : path.replace(/^\/v1(?=\/)/, env.apiRoot)), {
+    const response = await send(env.baseUrl + (fetchImpl ? path : path.replace(/^\/v1(?=\/)/, env.apiRoot)), {
       method,
       headers: {Accept: 'application/json', 'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {})},
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
     const raw = await response.json().catch(() => null);
-    log(response.status, raw);
     const payload = isEnvelope(raw) ? raw.data : raw;
     if (!response.ok || (isEnvelope(raw) && raw.status === 'F')) {
       const e = (isEnvelope(raw) ? raw : (raw ?? {})) as {error?: string; reason?: string; info?: string; message?: string; retryable?: boolean};
@@ -84,7 +76,6 @@ const request = async <T>(method: Method, path: string, body?: unknown, noRefres
       throw error;
     }
     const timedOut = (error as Error).name === 'AbortError';
-    log(0, {error: timedOut ? 'TIMEOUT' : 'NETWORK'});
     throw new ApiError(0, timedOut ? 'TIMEOUT' : 'NETWORK', timedOut ? 'The request took too long' : 'No connection to the server', true);
   } finally {
     clearTimeout(timer);

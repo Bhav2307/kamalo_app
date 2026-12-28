@@ -1,7 +1,5 @@
 import {createAsyncThunk} from '@reduxjs/toolkit';
-import {loadDemoState} from '../../app/demo';
 import type {AppDispatch, RootState} from '../../app/store';
-import {env} from '../../services/env';
 import {toUser} from '../sync/mappers';
 import {pushToServer} from '../sync/push';
 import {syncFromServer} from '../sync/thunks';
@@ -23,13 +21,8 @@ export const submitSelfie = createAsyncThunk('auth/submitSelfie', async () => {
   await authApi.liveness();
 });
 
-/** Ends onboarding. The server adds the 1,000 welcome Coins; the built-in demo adds them itself. */
+/** Ends onboarding. The server adds the 1,000 welcome Coins. */
 export const completeOnboarding = createAsyncThunk<void, void, {state: RootState; dispatch: AppDispatch}>('auth/completeOnboarding', async (_, {dispatch, getState}) => {
-  if (env.useMock) {
-    loadDemoState(dispatch, 'new');
-    dispatch(authActions.finishOnboarding());
-    return;
-  }
   const {name, lang, interests} = getState().auth;
   const res = await authApi.finishOnboardingRemote({name: name.trim(), lang, interests});
   dispatch(authActions.applyUser(toUser(res.user)));
@@ -52,6 +45,6 @@ export const togglePref = (key: keyof RootState['auth']['prefs']) => (dispatch: 
 };
 /** The server is told first so that the refresh token stops working. The user is signed out on the device whatever the answer. */
 export const logoutUser = () => async (dispatch: AppDispatch) => {
-  if (!env.useMock) {try {await authApi.logoutRemote();} catch {/* signing out on the device does not wait for the server */}}
+  try {await authApi.logoutRemote();} catch {/* signing out on the device does not wait for the server */}
   dispatch(authActions.logout());
 };

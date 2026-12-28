@@ -1,8 +1,6 @@
-# KAMALO (React Native copy)
+# KAMALO
 
-A React Native CLI copy of the KAMALO 1.3.0 Android app for testing screens, flows and API calls. Demo data only; no real money, keys or accounts.
-
-**Status:** type check, lint and tests pass, and the JavaScript bundle builds. It has **not** yet been built with Gradle or run on a device.
+The KAMALO rewards and payments app (React Native CLI). All user data and catalogue content comes from the KAMALO API; the app has no offline or demo mode.
 
 ## Setup
 
@@ -21,8 +19,7 @@ Copy-Item .env.example .env
 
 | Name | Meaning |
 |---|---|
-| `API_BASE_URL` | Server address |
-| `USE_MOCK` | `true` answers every call inside the app; `false` sends real requests |
+| `API_BASE_URL` | Server address, required. `https://host` or `https://host/v1/api`. Release builds accept https only; debug builds also allow the development servers listed in `android/app/src/debug/res/xml/network_security_config.xml` |
 | `API_TIMEOUT_MS` | Request timeout in milliseconds |
 
 Rebuild the app after changing `.env`. Values in `.env` are packed into the app, so never put secrets there.
@@ -37,7 +34,7 @@ npx react-native start
 npx react-native run-android
 ```
 
-It installs as `com.kamalo.loyaltics`, beside the original app.
+It installs as `com.kamalo.loyaltics`.
 
 ## Test
 
@@ -65,11 +62,6 @@ cd android
 
 The APK is written to `android/app/build/outputs/apk/release/`. It is signed with the debug key from the template: fine for testing, not for publishing.
 
-## Using it
-
-Log in with any 10-digit number starting 6 to 9 and any 6-digit code except `000000`.
-Profile has testing tools: user states, forced payment failure, 30 days ahead, reset, and API activity (speed and server errors).
-
 ## Folders
 
-`src/app` store and root, `src/theme` colours, sizes and fonts, `src/components` atoms/molecules/organisms/templates, `src/screens`, `src/features` (one Redux folder each), `src/services` (fetch wrapper, endpoints, mock, storage), `src/navigation`, `src/__tests__`.
+`src/app` store and root, `src/theme` colours, sizes and fonts, `src/components` atoms/molecules/organisms/templates, `src/screens`, `src/features` (one Redux folder each), `src/services` (fetch wrapper, endpoints, storage), `src/navigation`, `src/__tests__`. `jest/backend.ts` is a stand-in API used by the tests only.

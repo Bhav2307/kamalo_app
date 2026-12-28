@@ -11,7 +11,7 @@ const slice = createSlice({
     applyServer: (s, a: PayloadAction<Omit<Card, 'num' | 'cvv'>>) => {Object.assign(s, a.payload);},
     setSecrets: (s, a: PayloadAction<{num: string; cvv: string}>) => {s.num = a.payload.num; s.cvv = a.payload.cvv;},
     /** The number and CVV are not kept. They leave the state when the details are hidden. */
-    clearSecrets: s => {if (s.last4) {s.num = undefined; s.cvv = undefined;}},
+    clearSecrets: s => {s.num = undefined; s.cvv = undefined;},
     toggle: (s, a: PayloadAction<'frozen' | 'online' | 'pos' | 'contactless'>) => {s[a.payload] = !s[a.payload];},
     setLimit: (s, a: PayloadAction<number>) => {s.limit = Math.min(100000, Math.max(1000, a.payload));},
   },
@@ -19,7 +19,7 @@ const slice = createSlice({
     b.addCase(applyCard.pending, s => {s.request = 'loading'; s.error = null;});
     b.addCase(applyCard.fulfilled, (s, a) => {
       s.request = 'idle'; s.status = 'active'; s.frozen = false;
-      s.num = a.payload.number.replace(/(\d{4})(?=\d)/g, '$1 '); s.cvv = a.payload.cvv; s.exp = a.payload.expiry;
+      s.num = a.payload.number.replace(/(\d{4})(?=\d)/g, '$1 '); s.cvv = a.payload.cvv; s.last4 = a.payload.number.slice(-4); s.exp = a.payload.expiry;
     });
     b.addCase(applyCard.rejected, (s, a) => {s.request = 'error'; s.error = a.error.message ?? 'Could not issue the card';});
   },

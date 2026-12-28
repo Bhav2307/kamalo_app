@@ -4,14 +4,12 @@ import {Button, Chip, Text} from '../../components/atoms';
 import {Band, Card, ChipRow, EmptyState, FormField, ListItem, PinPad, Section} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {APP_SETTINGS, LIMITS, PEOPLE} from '../../data/catalog';
-import {env} from '../../services/env';
+import {APP_SETTINGS, LIMITS} from '../../data/catalog';
 import {selectWallet} from '../../features/wallet/selectors';
 import {sendMoney} from '../../features/wallet/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {fmtDateTime, inr} from '../../utils/format';
-import {demoValue} from '../../utils/demo';
 import {addMoneyError, sendMoneyError} from '../../utils/validators';
 
 export const WalletScreen = ({navigation}: ScreenProps<'Wallet'>) => {
@@ -50,7 +48,7 @@ export const WalletScreen = ({navigation}: ScreenProps<'Wallet'>) => {
 
 export const AddMoneySheet = ({navigation}: ScreenProps<'AddMoney'>) => {
   const kyc = useAppSelector(s => s.auth.kyc);
-  const [amount, setAmount] = useState(demoValue('1000'));
+  const [amount, setAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
@@ -70,17 +68,16 @@ export const SendMoneySheet = ({navigation}: ScreenProps<'SendMoney'>) => {
   const dispatch = useAppDispatch();
   const toast = useToast();
   const balance = useAppSelector(s => s.wallet.bal);
-  const people = useAppSelector(s => s.wallet.people);
-  const contacts: {id: string; name: string; sub?: string}[] = people?.length ? people : !env.useMock ? [] : PEOPLE.map(([name, sub]) => ({id: name, name, sub}));
+  const contacts = useAppSelector(s => s.wallet.people) ?? [];
   const [person, setPerson] = useState<{id: string; name: string} | null>(null);
-  const [amount, setAmount] = useState(demoValue('500'));
+  const [amount, setAmount] = useState('');
   const [pin, setPin] = useState('');
   const [step, setStep] = useState<'who' | 'amount' | 'pin' | 'done'>('who');
   const [error, setError] = useState<string | null>(null);
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       <Text variant="h3">Send money</Text>
-      {step === 'who' && !contacts.length ? <EmptyState text="No contacts to send to yet." /> : step === 'who' ? contacts.map(c => <ListItem key={c.id} icon="user" tone="sky" title={c.name} sub={c.sub} onPress={() => {setPerson(c); setStep('amount');}} />)
+      {step === 'who' && !contacts.length ? <EmptyState text="No contacts to send to yet." /> : step === 'who' ? contacts.map(c => <ListItem key={c.id} icon="user" tone="sky" title={c.name} onPress={() => {setPerson(c); setStep('amount');}} />)
         : step === 'amount' ? (
           <>
             <Text color="muted">To {person?.name}</Text>
