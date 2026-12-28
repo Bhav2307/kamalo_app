@@ -47,6 +47,7 @@ export const createBackend = ({onboarded = true} = {}) => {
     'GET /v1/catalog/merchants': list([{id: 'm1', name: 'Corner Store', category: 'Grocery', distance_km: 0.4, save: 20, coins: 300}]),
     'GET /v1/catalog/categories': () => [200, {shop: ['Hot', 'Fuel'], mart: ['Deals', 'Electronics', 'Local'], synonyms: {}}],
     'GET /v1/bbps/billers': () => [200, {categories: ['Electricity', 'Mobile'], billers: [{code: 'e1', name: 'City Power', category: 'Electricity'}, {code: 'o1', name: 'Operator', category: 'Mobile'}]}],
+    'GET /v1/bbps/plans': list([{code: 'PLAN_A', price: 299, days: 28, data: '1.5 GB/day', popular: true, coins: 150}, {code: 'PLAN_B', price: 719, days: 84, data: '2 GB/day', popular: false, coins: 360}]),
     'GET /v1/config': () => [200, {interests: ['Fuel', 'Food', 'Bills'], banks: ['Bank One'], lenders: ['Lender One'], loans: [{key: 'personal', name: 'Personal Loan', hint: 'h', min: 10000, max: 500000, rate: [13.5], fee: [1.5], tenures: [6, 12], kyc: 'full'}],
       welcome_offer: {offer_id: 'amz', denomination: 1000, save: 50, coins: 2000}}],
     'GET /v1/home/content': () => [200, {ticker: [{id: 't', text: 'Hello'}], welcome_bonus_coins: 1000}],

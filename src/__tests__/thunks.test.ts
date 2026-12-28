@@ -1,6 +1,6 @@
 import {createBackend} from '../../jest/backend';
 import {makeStore} from '../app/store';
-import {OFFERS} from '../data/catalog';
+import {BANKS, HERO, LOANS, OFFERS, PLANS} from '../data/catalog';
 import {confirmOtp, requestOtp, submitPan} from '../features/auth/thunks';
 import {createMandate} from '../features/auto/thunks';
 import {addOffer, openShop} from '../features/business/thunks';
@@ -74,6 +74,23 @@ describe('payment', () => {
     const res = await store.dispatch(pay({request, method: 'UPI', useCoins: false}));
     expect(pay.rejected.match(res) && res.error.message).toBe('Offer has ended');
     expect(store.getState().orders.items).toEqual([]);
+  });
+});
+
+describe('recharge plans', () => {
+  it('reads the plans from {items} and still loads the rest of the catalogue', async () => {
+    const store = await signedIn();
+    [PLANS, BANKS, LOANS, HERO].forEach(l => l.splice(0, l.length));
+    await store.dispatch(loadHome());
+    expect(store.getState().home.status).toBe('ready');
+    expect(PLANS).toEqual([{price: 299, text: '28 days · 1.5 GB/day', popular: true, coins: 150}, {price: 719, text: '84 days · 2 GB/day', coins: 360}]);
+    // These are filled after the plans, so a crash there left them empty.
+    expect([BANKS.length, LOANS.length, HERO.length]).toEqual([1, 1, 1]);
+  });
+  it("sends the server's own code of the chosen plan", async () => {
+    const store = await signedIn();
+    await store.dispatch(pay({request: {kind: 'bill', title: 'Recharge', brand: null, amount: 299, coins: 150, server: {purpose: 'recharge', number: '9876543210', operatorName: 'Operator', planPrice: 299}}, method: 'UPI', useCoins: false}));
+    expect(backend.seen.find(c => c.path === '/v1/payments/intents')!.body).toMatchObject({purpose: 'recharge', operator: 'o1', plan: 'PLAN_A'});
   });
 });
 

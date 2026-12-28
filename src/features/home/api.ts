@@ -15,7 +15,7 @@ export const fetchHome = async (): Promise<CatalogPayload> => {
   const [offers, products, merchants, billers, plans, autoItems, faqs, config, categories, content] = await Promise.allSettled([
     items<NonNullable<CatalogPayload['offers']>[number]>(api.get(endpoints.offers)), items<NonNullable<CatalogPayload['products']>[number]>(api.get(endpoints.products)),
     items<NonNullable<CatalogPayload['merchants']>[number]>(api.get(endpoints.catalogMerchants)), api.get<NonNullable<CatalogPayload['billers']>>(endpoints.billers),
-    api.get<NonNullable<CatalogPayload['plans']>>(endpoints.plans), items<NonNullable<CatalogPayload['autoItems']>[number]>(api.get(endpoints.autoItems)),
+    items<NonNullable<CatalogPayload['plans']>[number]>(api.get(endpoints.plans)), items<NonNullable<CatalogPayload['autoItems']>[number]>(api.get(endpoints.autoItems)),
     api.get<NonNullable<CatalogPayload['faqs']>>(endpoints.faqs),
     api.get<NonNullable<CatalogPayload['config']>>(endpoints.config), api.get<NonNullable<CatalogPayload['categories']>>(endpoints.categories),
     api.get<NonNullable<CatalogPayload['content']>>(endpoints.homeContent),
