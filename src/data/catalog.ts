@@ -6,6 +6,32 @@ import type {GradientName} from '../theme';
 /** Settings the server can change. The city is sent with the hot-offers call. */
 export const APP_CONFIG = {city: 'greater-noida'};
 
+/** Home and Fincado texts that the server can change (GET /v1/home/content). These are the built-in defaults. */
+export interface DealOfTheDay {offerId: string; title: string; text: string; cta: string}
+export const HOME_CONTENT: {
+  ticker: string[]; hunt: {reward: number; steps: string[]}; drive: {reward: number; steps: string[]}; deal: DealOfTheDay | null; welcomeBonus: number;
+} = {
+  ticker: ['3X Coins on Blinkit groceries', 'Fuel 2X on HP Pay', 'PVR INOX ₹50 off', '+5,000 Coins on weekend stays', 'Electricity bill: 1,250 Coins', 'Swiggy ₹40 off'],
+  hunt: {reward: 1000, steps: ['Sign in', 'Make 1 transaction', 'Invite a friend', 'Set up Auto KAMALO']},
+  drive: {reward: 2000, steps: ['Open KAMALO', 'Make 1 transaction', 'Invite 1 person', 'Share a deal']},
+  deal: {offerId: 'hp', title: 'Deal of the Day', text: 'HP Pay · save ₹20 and earn 2,000 Coins', cta: 'DO IT NOW'},
+  welcomeBonus: 1000,
+};
+
+/** Payment methods (GET /v1/payments/methods). The order is the display order. */
+export type PayMethodId = 'upi' | 'wallet' | 'card' | 'netbanking';
+export interface PayMethodInfo {id: PayMethodId; label: string; enabled: boolean; note?: string}
+export const PAY_METHODS: PayMethodInfo[] = [
+  {id: 'upi', label: 'UPI', enabled: true}, {id: 'wallet', label: 'KAMALO Wallet', enabled: true},
+  {id: 'card', label: 'Visa •• 4417', enabled: true}, {id: 'netbanking', label: 'Netbanking', enabled: true},
+];
+
+/** Rupee limits shown on the KYC and Wallet screens (GET /v1/config, key "limits"). */
+export const LIMITS = {walletMonthly: 10000, walletBalance: 200000};
+
+/** Shown on the Auto screen until the server sends the user's own numbers (GET /v1/auto/community). */
+export const COMMUNITY_DEMO = {invited: 37, active: 12, coins: 6500, month: {spending: 12000, autoCoins: 6500, communityCoins: 50, total: 18550}};
+
 export const BRANDS: Record<string, {n: string; c: string; i: string}> = {
   hp: {n: 'HP Pay', c: 'Fuel', i: 'HP'}, amz: {n: 'Amazon', c: 'Shopping', i: 'a'}, blk: {n: 'Blinkit', c: 'Grocery', i: 'b'},
   flp: {n: 'Flipkart', c: 'Shopping', i: 'F'}, pvr: {n: 'PVR INOX', c: 'Movies', i: 'P'}, swg: {n: 'Swiggy', c: 'Food', i: 'S'},

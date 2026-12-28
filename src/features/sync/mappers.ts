@@ -1,7 +1,7 @@
-import {Business, Card, Ledger, Loan, Mandate, Notice, NotifCat, Ticket, Transaction, TxKind, TxStatus, WalletTxn} from '../../types/models';
+import {Business, Card, Community, Ledger, Loan, Mandate, Notice, NotifCat, Ticket, Transaction, TxKind, TxStatus, WalletTxn} from '../../types/models';
 import {fmtDate} from '../../utils/format';
 import type {AuthUser} from '../auth/types';
-import type {ServerCard, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWalletEntry} from './types';
+import type {ServerCard, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWalletEntry} from './types';
 
 const ts = (iso?: string | null): number => {const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : Date.now();};
 const KINDS: TxKind[] = ['giftcard', 'offer', 'bill', 'product', 'merchant', 'wallet', 'loan'];
@@ -64,3 +64,8 @@ export const toTicket = (t: ServerTicket): Ticket => ({id: t.id, ts: ts(t.at), c
 export const toLoan = (l: ServerLoan): Loan => ({name: l.name, amt: l.amount, lender: l.lender, emi: l.emi, tenure: l.tenure, ts: ts(l.at)});
 
 export const toWalletTxn = (e: ServerWalletEntry): WalletTxn => ({id: e.id, ts: ts(e.at), title: e.title, amt: e.amount});
+
+export const toCommunity = (c: ServerCommunity): Community => ({
+  invited: c.invited ?? 0, active: c.active_this_month ?? 0, coins: c.community_coins ?? 0,
+  month: {spending: c.month?.spending ?? 0, autoCoins: c.month?.auto_coins ?? 0, communityCoins: c.month?.community_coins ?? 0, total: c.month?.total_coins ?? 0},
+});

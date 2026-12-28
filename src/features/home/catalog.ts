@@ -2,7 +2,7 @@
  * Puts the server's catalogue into the lists the screens already read (data/catalog.ts).
  * A list the server sent empty, or did not send, is left as it is, so the app always has something to show.
  */
-import {APP_CONFIG, AUTO_CATEGORIES, BANKS, BILLERS, BOOSTERS, BRANDS, FAQ, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PLANS, PRODUCTS, SHOP_CATEGORIES, SYNONYMS, TICKET_TOPICS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../../data/catalog';
+import {APP_CONFIG, AUTO_CATEGORIES, HOME_CONTENT, LIMITS, PAY_METHODS, PayMethodId, BANKS, BILLERS, BOOSTERS, BRANDS, FAQ, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PLANS, PRODUCTS, SHOP_CATEGORIES, SYNONYMS, TICKET_TOPICS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../../data/catalog';
 import {gradients} from '../../theme';
 import {applyRules, LoanProduct, RulesPayload} from '../../utils/rules';
 
@@ -25,14 +25,50 @@ export interface CatalogPayload {
   config?: {
     rules?: RulesPayload; city?: string; interests?: string[]; banks?: string[]; lenders?: string[];
     languages?: {code: string; name: string; sub?: string}[]; loans?: LoanProduct[];
+    limits?: {min_kyc?: {wallet_monthly?: number}; full_kyc?: {wallet_balance?: number}};
   };
+  /** GET /v1/home/content */
+  content?: HomeContentPayload;
   /** GET /v1/catalog/categories */
   categories?: {shop?: string[]; mart?: string[]; synonyms?: Record<string, string>};
 }
 
+interface ServerStep {id: string; title: string}
+export interface HomeContentPayload {
+  ticker?: {id: string; text: string}[]; hunt?: {reward_coins?: number; steps?: ServerStep[]}; drive?: {reward_coins?: number; steps?: ServerStep[]};
+  deal_of_the_day?: {offer_id: string; title: string; text: string; cta: string} | null; welcome_bonus_coins?: number;
+}
+export interface ServerPayMethod {id: string; label?: string; enabled?: boolean; note?: string}
+
+const positive = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
 const isLoan = (l: LoanProduct): boolean =>
   !!l && !!l.key && !!l.name && l.max > l.min && l.rate?.length === 2 && l.fee?.length === 2 && Array.isArray(l.tenures) && l.tenures.length > 0 && (l.kyc === 'min' || l.kyc === 'full');
 const swap = <T>(list: T[], next: T[] | undefined) => {if (next?.length) {list.splice(0, list.length, ...next);}};
+
+/** The ticker takes 1 to 10 lines. The hunt and the drive need exactly 4 steps, because the server tracks 4 flags for each. */
+const applyHomeContent = (h: HomeContentPayload | undefined): void => {
+  if (!h) {return;}
+  swap(HOME_CONTENT.ticker, h.ticker?.filter(t => !!t.text).slice(0, 10).map(t => t.text));
+  (['hunt', 'drive'] as const).forEach(k => {
+    const src = h[k];
+    if (src?.steps?.length === 4 && src.steps.every(x => !!x.title)) {HOME_CONTENT[k].steps.splice(0, 4, ...src.steps.map(x => x.title));}
+    if (positive(src?.reward_coins)) {HOME_CONTENT[k].reward = src.reward_coins;}
+  });
+  const d = h.deal_of_the_day;
+  if (d === null) {HOME_CONTENT.deal = null;} else if (d && d.offer_id in BRANDS && d.title) {HOME_CONTENT.deal = {offerId: d.offer_id, title: d.title, text: d.text ?? '', cta: d.cta || 'DO IT NOW'};}
+  if (positive(h.welcome_bonus_coins)) {HOME_CONTENT.welcomeBonus = h.welcome_bonus_coins;}
+};
+
+const METHOD_IDS: PayMethodId[] = ['upi', 'wallet', 'card', 'netbanking'];
+/** Takes the server's methods, in its order. Unknown ids are dropped, because the payment calls only know these four. */
+export const applyPayMethods = (items: ServerPayMethod[] | undefined): void => {
+  const known = (items ?? []).filter(m => METHOD_IDS.includes(m.id as PayMethodId));
+  const next = known.map(m => ({
+    id: m.id as PayMethodId, label: m.label?.trim() || (PAY_METHODS.find(x => x.id === m.id)?.label ?? m.id), enabled: m.enabled !== false,
+    ...(m.note ? {note: m.note.slice(0, 60)} : {}),
+  }));
+  swap(PAY_METHODS, next);
+};
 
 export const applyCatalog = (c: CatalogPayload): void => {
   const offers = (c.offers ?? []).filter(o => o.brand && o.category);
@@ -71,7 +107,10 @@ export const applyCatalog = (c: CatalogPayload): void => {
     swap(LENDERS, cfg.lenders?.length === 2 ? cfg.lenders : undefined); // the loan screens compare exactly two lenders
     swap(LANGUAGES, cfg.languages?.map(l => [l.code, l.name, l.sub ?? l.name] as string[]));
     swap(LOANS, cfg.loans?.filter(isLoan));
+    if (positive(cfg.limits?.min_kyc?.wallet_monthly)) {LIMITS.walletMonthly = cfg.limits.min_kyc.wallet_monthly;}
+    if (positive(cfg.limits?.full_kyc?.wallet_balance)) {LIMITS.walletBalance = cfg.limits.full_kyc.wallet_balance;}
   }
+  applyHomeContent(c.content);
   if (c.categories) {
     swap(SHOP_CATEGORIES, c.categories.shop);
     swap(MART_CATEGORIES, c.categories.mart);

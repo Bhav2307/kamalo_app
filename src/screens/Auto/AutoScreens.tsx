@@ -5,8 +5,8 @@ import {Button, Icon, ProgressBar, Text, Toggle} from '../../components/atoms';
 import {Card, EmptyState, ListItem, PinPad, Row, SearchBar, Section, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {AUTO_CATEGORIES} from '../../data/catalog';
-import {selectAutoTotals, selectMandates} from '../../features/auto/selectors';
+import {AUTO_CATEGORIES, COMMUNITY_DEMO} from '../../data/catalog';
+import {selectAutoTotals, selectCommunity, selectMandates} from '../../features/auto/selectors';
 import {createMandate, removeMandate, sendPreDebitAlert, toggleMandate} from '../../features/auto/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
@@ -23,6 +23,7 @@ export const AutoScreen = () => {
   const dispatch = useAppDispatch();
   const list = useAppSelector(selectMandates);
   const totals = useAppSelector(selectAutoTotals);
+  const community = useAppSelector(selectCommunity) ?? COMMUNITY_DEMO;
   return (
     <TabShell>
       <View style={styles.between}><Text variant="h2">{t('Auto KAMALO')}</Text><Button small label="Add" icon="plus" onPress={() => nav.navigate('AutoAdd')} /></View>
@@ -47,10 +48,10 @@ export const AutoScreen = () => {
       <Button variant="ghost" label="SEE RECOMMENDED APPS" onPress={() => nav.navigate('AutoAdd')} />
       <Card>
         <Text variant="title">Community</Text>
-        <Row label="Members you invited" value="37" /><Row label="Active this month" value="12" /><Row label="Community Coins" value="6,500" />
+        <Row label="Members you invited" value={fmt(community.invited)} /><Row label="Active this month" value={fmt(community.active)} /><Row label="Community Coins" value={fmt(community.coins)} />
         <Button label="INVITE YOUR COMMUNITY" onPress={() => nav.navigate('ReferSheet')} />
       </Card>
-      <Card><Text variant="title">This month</Text><Row label="Spending" value="12,000" /><Row label="Auto KAMALO" value="6,500" /><Row label="Community" value="50" /><Row label="Total" value="18,550 Coins" tone="copperHi" /></Card>
+      <Card><Text variant="title">This month</Text><Row label="Spending" value={fmt(community.month.spending)} /><Row label="Auto KAMALO" value={fmt(community.month.autoCoins)} /><Row label="Community" value={fmt(community.month.communityCoins)} /><Row label="Total" value={`${fmt(community.month.total)} Coins`} tone="copperHi" /></Card>
     </TabShell>
   );
 };

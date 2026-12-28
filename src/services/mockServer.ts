@@ -1,5 +1,5 @@
 /** In-app stand-in for a server. Response shapes follow the log entries of the original app. */
-import {APP_CONFIG, BANKS, BOOSTERS, BRANDS, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, OFFERS, SHOP_CATEGORIES, SYNONYMS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../data/catalog';
+import {APP_CONFIG, BANKS, HOME_CONTENT, LIMITS, BOOSTERS, BRANDS, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, OFFERS, SHOP_CATEGORIES, SYNONYMS, VOUCHER_BRANDS, VOUCHER_VALUES} from '../data/catalog';
 import {GOLD, LIFE_DAYS, RULES, SILVER} from '../utils/rules';
 import {randomDigits, uid} from '../utils/format';
 
@@ -23,8 +23,20 @@ export const mockFetch = async (url: string, init: RequestInit = {}) => {
   if (get && route === '/v1/config') {
     return reply(200, {
       rules: {silver: SILVER, gold: GOLD, life_days: LIFE_DAYS, coins_per_rupee: RULES.coinsPerRupee, coin_cap_pct: RULES.coinCapPct, upi_merchant_pct: RULES.upiMerchantPct, upi_person_pct: RULES.upiPersonPct, auto_pct: RULES.autoPct},
+      limits: {min_kyc: {wallet_monthly: LIMITS.walletMonthly}, full_kyc: {wallet_balance: LIMITS.walletBalance}},
       city: APP_CONFIG.city, interests: INTERESTS, banks: BANKS, lenders: LENDERS, loans: LOANS,
       languages: LANGUAGES.map(([code, name, sub]) => ({code, name, sub})),
+    });
+  }
+  if (get && route === '/v1/home/content') {
+    const steps = (ids: string[], titles: string[]) => titles.map((title, i) => ({id: ids[i], title}));
+    const d = HOME_CONTENT.deal;
+    return reply(200, {
+      ticker: HOME_CONTENT.ticker.map((text, i) => ({id: `t${i + 1}`, text})),
+      hunt: {reward_coins: HOME_CONTENT.hunt.reward, steps: steps(['signin', 'txn', 'invite', 'auto'], HOME_CONTENT.hunt.steps)},
+      drive: {reward_coins: HOME_CONTENT.drive.reward, steps: steps(['open', 'txn', 'invite', 'share'], HOME_CONTENT.drive.steps)},
+      deal_of_the_day: d ? {offer_id: d.offerId, title: d.title, text: d.text, cta: d.cta} : null,
+      welcome_bonus_coins: HOME_CONTENT.welcomeBonus,
     });
   }
   if (get && route === '/v1/catalog/categories') {return reply(200, {shop: SHOP_CATEGORIES, mart: MART_CATEGORIES, synonyms: SYNONYMS});}

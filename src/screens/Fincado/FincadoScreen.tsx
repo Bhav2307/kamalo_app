@@ -2,6 +2,7 @@ import React from 'react';
 import {useNavigation} from '@react-navigation/native';
 import {Button, ProgressBar, Text} from '../../components/atoms';
 import {Card, ListItem, Row, Section, Stat, StatRow} from '../../components/molecules';
+import {HOME_CONTENT} from '../../data/catalog';
 import {selectCoins, selectExpiry, selectTotals} from '../../features/rewards/selectors';
 import {env} from '../../services/env';
 import {rewardsActions} from '../../features/rewards/slice';
@@ -12,12 +13,11 @@ import {coinValue, fmt, inr} from '../../utils/format';
 import {GOLD, hasSilver, SILVER, silverPct, toSilver} from '../../utils/rules';
 import {TabShell} from '../shared/TabShell';
 
-const DRIVE = ['Open KAMALO', 'Make 1 transaction', 'Invite 1 person', 'Share a deal'];
-
 export const FincadoScreen = () => {
   const nav = useNavigation();
   const dispatch = useAppDispatch();
   const rewards = useAppSelector(s => s.rewards);
+  useAppSelector(s => s.home.catalogAt); // redraws this screen when the server's home content arrives
   const referralCode = useAppSelector(s => s.auth.referralCode);
   const coins = useAppSelector(selectCoins);
   const expiry = useAppSelector(selectExpiry);
@@ -63,12 +63,14 @@ export const FincadoScreen = () => {
       <Card><Text variant="title">Coin split</Text><Row label="Shopping" value="59%" /><Row label="Bills" value="35%" /><Row label="Other" value="6%" /></Card>
       <Section title="Today's Drive">
         <Card>
-          <Text color="muted">{rewards.drive.filter(Boolean).length}/4 · finish all for 2,000 Coins</Text>
-          {DRIVE.map((d, i) => <ListItem key={d} icon={rewards.drive[i] ? 'check' : 'target'} tone={rewards.drive[i] ? 'good' : 'muted'} title={d} onPress={() => {if (env.useMock) {dispatch(rewardsActions.tickDrive(i));}}} />)}
+          <Text color="muted">{rewards.drive.filter(Boolean).length}/4 · finish all for {fmt(HOME_CONTENT.drive.reward)} Coins</Text>
+          {HOME_CONTENT.drive.steps.map((d, i) => <ListItem key={d} icon={rewards.drive[i] ? 'check' : 'target'} tone={rewards.drive[i] ? 'good' : 'muted'} title={d} onPress={() => {if (env.useMock) {dispatch(rewardsActions.tickDrive(i));}}} />)}
         </Card>
       </Section>
       <Card><Text variant="title">Your weekly streak</Text><Text variant="h2" color="amber">{rewards.streak} weeks</Text></Card>
-      <Card><Text variant="title">Deal of the Day</Text><Text color="muted">HP Pay · save ₹20 and earn 2,000 Coins</Text><Button label="DO IT NOW" onPress={() => nav.navigate('OfferSheet', {id: 'hp'})} /></Card>
+      {HOME_CONTENT.deal ? (
+        <Card><Text variant="title">{HOME_CONTENT.deal.title}</Text><Text color="muted">{HOME_CONTENT.deal.text}</Text><Button label={HOME_CONTENT.deal.cta} onPress={() => nav.navigate('OfferSheet', {id: HOME_CONTENT.deal?.offerId ?? 'hp'})} /></Card>
+      ) : null}
       <Card>
         <Text variant="title">My Community</Text><Row label="Active members" value="87" /><Row label="Community Coins" value="15,000" />
         <Button variant="ghost" label="SHARE WITH COMMUNITY" onPress={refer} />

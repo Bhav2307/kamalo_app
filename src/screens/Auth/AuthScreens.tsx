@@ -3,7 +3,7 @@ import {Pressable, StyleSheet, View} from 'react-native';
 import {Button, Coin, Chip, Gap, Icon, IconBox, Input, ProgressBar, Text} from '../../components/atoms';
 import {FormField, ListItem, OtpBoxes} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {INTERESTS} from '../../data/catalog';
+import {HOME_CONTENT, INTERESTS} from '../../data/catalog';
 import {applyUserState} from '../../app/demo';
 import {authActions} from '../../features/auth/slice';
 import {completeOnboarding, confirmOtp, requestOtp} from '../../features/auth/thunks';
@@ -159,19 +159,19 @@ export const WelcomeGiftScreen = ({navigation}: ScreenProps<'WelcomeGift'>) => {
     <ScreenLayout>
       <View style={styles.centre}>
         <Coin s={size.coinXl} />
-        <Text variant="big">1,000</Text>
+        <Text variant="big">{fmt(HOME_CONTENT.welcomeBonus)}</Text>
         <Text variant="title" color="copperHi" center>Coins are yours. Welcome to KAMALO!</Text>
       </View>
-      <ListItem icon="money" tone="good" title={`Worth ${inr(coinValue(1000))}`} sub={`${RULES.coinsPerRupee} Coins = ₹1`} />
+      <ListItem icon="money" tone="good" title={`Worth ${inr(coinValue(HOME_CONTENT.welcomeBonus))}`} sub={`${RULES.coinsPerRupee} Coins = ₹1`} />
       <ListItem icon="clock" tone="amber" title={`Valid for ${LIFE_DAYS} days`} sub="Oldest Coins are used first" />
-      <ListItem icon="star" tone="violet" title={`${fmt(SILVER - 1000)} to Silver`} sub="Earn Coins on every spend" />
+      <ListItem icon="star" tone="violet" title={`${fmt(SILVER - HOME_CONTENT.welcomeBonus)} to Silver`} sub="Earn Coins on every spend" />
       <Button label="START MY FIRST KAMALO" onPress={async () => {
         const res = await dispatch(completeOnboarding());
 console.log('resresresres',res)
         if (completeOnboarding.rejected.match(res)) {toast(res.error.message ?? 'Could not finish setting up'); return;}
         navigation.reset({index: 0, routes: [{name: 'Tabs'}]});
         // With the server, the welcome notice is already in its inbox.
-        if (env.useMock) {dispatch(notify({cat: 'coins', title: 'Welcome bonus added', body: '1,000 Coins are in your account.', link: {screen: 'Ledger'}}));}
+        if (env.useMock) {dispatch(notify({cat: 'coins', title: 'Welcome bonus added', body: `${fmt(HOME_CONTENT.welcomeBonus)} Coins are in your account.`, link: {screen: 'Ledger'}}));}
       }} />
       <Gap />
     </ScreenLayout>

@@ -8,3 +8,4 @@ export const selectAutoTotals = createSelector(selectMandates, m => {
   const monthly = active.reduce((s, x) => s + x.amt, 0);
   return {count: active.length, monthly, coins: autoCoins(monthly)};
 });
+export const selectCommunity = (s: RootState) => s.auto.community;

@@ -24,6 +24,7 @@ export interface Loan { name: string; amt: number; lender: string; emi: number; 
 export interface Ticket { id: string; ts: number; cat: string; order: string; desc: string; status: 'Open' }
 export interface ShopOffer { id?: string; prod: string; price: number; disc: number }
 export interface Business { name: string; cat: string; city: string; upi: string; offers: ShopOffer[]; views: number; orders: number; earn: number; ts: number; link?: string }
+export interface Community { invited: number; active: number; coins: number; month: {spending: number; autoCoins: number; communityCoins: number; total: number} }
 export interface Payee { pa: string; pn: string; mc?: string }
 
 export interface Offer { id: string; spend: number; save: number; coins: number; cta: string; gc?: boolean; partner?: boolean }

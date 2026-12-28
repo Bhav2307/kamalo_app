@@ -1,6 +1,7 @@
 import {api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
-import type {ServerCard, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWalletEntry} from './types';
+import type {ServerPayMethod} from '../home/catalog';
+import type {ServerCard, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWalletEntry} from './types';
 
 interface Balance {gold: {earn: number; silver_achievers: number}; streak: {count: number}}
 interface Missions {treasure: {items: {done: boolean}[]}; drive: {items: {done: boolean}[]}}
@@ -19,3 +20,5 @@ export const getLoans = () => api.get<{loans: ServerLoan[]}>(endpoints.lendingPr
 export const getShop = () => api.get<ServerShop | null>(endpoints.myShop);
 export const getNotifications = () => api.get<{items: ServerNotice[]}>(endpoints.notifications);
 export const getTickets = () => api.get<ServerTicket[]>(endpoints.myTickets);
+export const getCommunity = () => api.get<ServerCommunity>(endpoints.autoCommunity);
+export const getPayMethods = () => api.get<{items: ServerPayMethod[]}>(endpoints.payMethods);

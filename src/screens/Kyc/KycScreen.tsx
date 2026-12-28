@@ -3,12 +3,14 @@ import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {Button, Icon, ProgressBar, Text, Toggle} from '../../components/atoms';
 import {Card, FormField, ListItem, OtpBoxes} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
+import {LIMITS} from '../../data/catalog';
 import {aadhaarOtp, aadhaarVerify} from '../../features/auth/api';
 import {submitPan, submitSelfie} from '../../features/auth/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, size, space} from '../../theme';
+import {inr} from '../../utils/format';
 import {isAadhaar, isPan, messages} from '../../utils/validators';
 
 type Step = 'intro' | 'pan' | 'min' | 'aadhaar' | 'otp' | 'selfie' | 'done';
@@ -57,7 +59,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
       {error ? <Text color="bad">{error}</Text> : null}
       {step === 'intro' ? (
         <>
-          <Card><ListItem icon="wallet" tone="violet" title="Minimum KYC" sub="PAN · Wallet up to ₹10,000 a month" /><ListItem icon="shield" tone="good" title="Full KYC" sub="Aadhaar and selfie · Card, transfers, loans" /></Card>
+          <Card><ListItem icon="wallet" tone="violet" title="Minimum KYC" sub={`PAN · Wallet up to ${inr(LIMITS.walletMonthly)} a month`} /><ListItem icon="shield" tone="good" title="Full KYC" sub="Aadhaar and selfie · Card, transfers, loans" /></Card>
           <Button label="Start with PAN" onPress={() => setStep('pan')} />
           <Button variant="link" label="Maybe later" onPress={() => navigation.goBack()} />
         </>

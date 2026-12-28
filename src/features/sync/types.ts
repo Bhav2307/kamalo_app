@@ -19,6 +19,10 @@ export interface ServerNotice {id: string; cat: string; title: string; body: str
 export interface ServerTicket {id: string; category: string; order_id: string; desc: string; status: string; reply?: string; at: string}
 export interface ServerLoan {id: string; name: string; lender: string; amount: number; emi: number; tenure: number; at: string}
 export interface ServerWalletEntry {id: string; kind: string; title: string; amount: number; at: string}
+export interface ServerCommunity {
+  invited: number; active_this_month: number; community_coins: number;
+  month: {spending: number; auto_coins: number; community_coins: number; total_coins: number};
+}
 export interface ServerUser {
   id: string; phone: string; name: string; email: string; onboarded: boolean; lang: string; interests: string[];
   prefs: {offers: boolean; coins: boolean; payments: boolean; auto: boolean}; kyc: string; pan_masked: string; referral_code: string;

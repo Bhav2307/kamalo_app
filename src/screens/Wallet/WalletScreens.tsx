@@ -4,7 +4,7 @@ import {Button, Chip, Text} from '../../components/atoms';
 import {Band, Card, ChipRow, EmptyState, FormField, ListItem, PinPad, Section} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {PEOPLE} from '../../data/catalog';
+import {LIMITS, PEOPLE} from '../../data/catalog';
 import {selectWallet} from '../../features/wallet/selectors';
 import {sendMoney} from '../../features/wallet/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
@@ -30,7 +30,7 @@ export const WalletScreen = ({navigation}: ScreenProps<'Wallet'>) => {
         </>
       ) : (
         <>
-          <Band g="violet" eyebrow="Wallet balance" title={inr(wallet.bal)} text={`Limit ${kyc === 'full' ? '₹2,00,000' : '₹10,000 a month'}`} />
+          <Band g="violet" eyebrow="Wallet balance" title={inr(wallet.bal)} text={`Limit ${kyc === 'full' ? inr(LIMITS.walletBalance) : `${inr(LIMITS.walletMonthly)} a month`}`} />
           <Button label="Add money" icon="plus" onPress={() => navigation.navigate('AddMoney')} />
           <Button variant="ghost" label="Send" icon="send" onPress={() => navigation.navigate(kyc === 'full' ? 'SendMoney' : 'Kyc')} />
           <Button variant="ghost" label="Scan & pay" icon="scan" onPress={() => navigation.navigate('Scanner')} />

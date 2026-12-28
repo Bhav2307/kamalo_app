@@ -3,6 +3,7 @@ import {makeStore} from '../app/store';
 import {createMandate, toggleMandate} from '../features/auto/thunks';
 import {revealOrder, pay} from '../features/orders/thunks';
 import {syncFromServer} from '../features/sync/thunks';
+import {PAY_METHODS} from '../data/catalog';
 import {balance} from '../utils/rules';
 import {setFetch, setTokenProvider} from '../services/apiClient';
 
@@ -25,6 +26,8 @@ const answers: Record<string, (body: any) => [number, unknown]> = {
   'GET /v1/wallet': () => [200, {active: true, balance: 1250, people: [{id: 'rohan', name: 'Rohan Mehta'}]}],
   'GET /v1/wallet/passbook': () => [200, [{id: 'W1', kind: 'topup', title: 'Added from UPI', amount: 2000, at: new Date(now).toISOString()}]],
   'GET /v1/upi/mandates': () => [200, {items: [mandate]}],
+  'GET /v1/auto/community': () => [200, {invited: 4, active_this_month: 2, community_coins: 120, month: {spending: 900, auto_coins: 300, community_coins: 120, total_coins: 420}}],
+  'GET /v1/payments/methods': () => [200, {items: [{id: 'upi', label: 'UPI', enabled: true}, {id: 'wallet', label: 'KAMALO Wallet', enabled: false, note: 'Min KYC required'}]}],
   'GET /v1/cards': () => [404, null],
   'GET /v1/lending/products': () => [200, {loans: []}],
   'GET /v1/merchants/me': () => [200, null],
@@ -70,6 +73,15 @@ describe('against the backend', () => {
     expect(s.notifications.items[0]).toMatchObject({id: 'N1', cat: 'payments', link: {screen: 'OrderDetails', params: {id: 'TX1'}}});
     expect(s.support.tickets[0]).toMatchObject({id: 'TKT1', cat: 'Gift cards'});
     expect(s.card.status).toBe('none'); // the server has no card yet (404), so the local state is kept
+  });
+  it('loads the Auto community numbers and the payment methods', async () => {
+    const before = PAY_METHODS.map(m => ({...m}));
+    try {
+      const store = stateWithLogin();
+      await store.dispatch(syncFromServer());
+      expect(store.getState().auto.community).toEqual({invited: 4, active: 2, coins: 120, month: {spending: 900, autoCoins: 300, communityCoins: 120, total: 420}});
+      expect(PAY_METHODS).toEqual([{id: 'upi', label: 'UPI', enabled: true}, {id: 'wallet', label: 'KAMALO Wallet', enabled: false, note: 'Min KYC required'}]);
+    } finally {PAY_METHODS.splice(0, PAY_METHODS.length, ...before);}
   });
   it('keeps what is on the device when a call fails', async () => {
     const store = stateWithLogin();

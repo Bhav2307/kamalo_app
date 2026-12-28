@@ -12,7 +12,8 @@ import {rewardsActions} from '../rewards/slice';
 import {supportActions} from '../support/slice';
 import {walletActions} from '../wallet/slice';
 import * as server from './api';
-import {toBusiness, toCard, toLedger, toLoan, toMandate, toNotice, toTicket, toTransaction, toUser, toWalletTxn} from './mappers';
+import {applyPayMethods} from '../home/catalog';
+import {toBusiness, toCommunity, toCard, toLedger, toLoan, toMandate, toNotice, toTicket, toTransaction, toUser, toWalletTxn} from './mappers';
 
 const done = (r: PromiseSettledResult<unknown>): boolean => r.status === 'fulfilled';
 const flags = (items?: {done: boolean}[]) => (items && items.length === 4 ? items.map(i => i.done) : undefined);
@@ -24,9 +25,10 @@ const flags = (items?: {done: boolean}[]) => (items && items.length === 4 ? item
  */
 export const syncFromServer = createAsyncThunk<number, void, {state: RootState}>('sync/all', async (_, {dispatch, getState}) => {
   if (env.useMock || !getState().auth.token) {return 0;}
-  const [profile, balance, lots, ledger, missions, orders, wallet, passbook, mandates, card, loans, shop, notices, tickets] = await Promise.allSettled([
+  const [profile, balance, lots, ledger, missions, orders, wallet, passbook, mandates, card, loans, shop, notices, tickets, community, methods] = await Promise.allSettled([
     server.getProfile(), server.getBalance(), server.getLots(), server.getLedger(), server.getMissions(), server.getOrders(), server.getWallet(),
     server.getPassbook(), server.getMandates(), server.getCard(), server.getLoans(), server.getShop(), server.getNotifications(), server.getTickets(),
+    server.getCommunity(), server.getPayMethods(),
   ]);
   if (profile.status === 'fulfilled') {
     dispatch(authActions.applyUser(toUser(profile.value.user)));
@@ -53,5 +55,7 @@ export const syncFromServer = createAsyncThunk<number, void, {state: RootState}>
   if (shop.status === 'fulfilled') {dispatch(businessActions.applyServer(shop.value ? toBusiness(shop.value) : null));}
   if (notices.status === 'fulfilled') {dispatch(noticeActions.applyServer(notices.value.items.map(toNotice)));}
   if (tickets.status === 'fulfilled') {dispatch(supportActions.applyServer(tickets.value.map(toTicket)));}
+  if (community.status === 'fulfilled') {dispatch(autoActions.applyCommunity(toCommunity(community.value)));}
+  if (methods.status === 'fulfilled') {applyPayMethods(methods.value.items);}
   return [profile, balance, lots, ledger, orders, wallet, mandates, card, loans, shop, notices, tickets].filter(done).length;
 });

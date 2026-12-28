@@ -3,7 +3,7 @@ import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {Button, Icon, ProgressBar, Text} from '../../components/atoms';
 import {ChipRow, ListItem, OtpBoxes, PinPad, Row} from '../../components/molecules';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {BANKS} from '../../data/catalog';
+import {BANKS, PAY_METHODS, PayMethodId} from '../../data/catalog';
 import {pay} from '../../features/orders/thunks';
 import {PayResult} from '../../features/orders/types';
 import {selectCoins} from '../../features/rewards/selectors';
@@ -15,6 +15,10 @@ import {fmt, inr} from '../../utils/format';
 import {coinDiscount, silverPct} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 
+/** The app keeps the payment method as its display name. The server knows it by id. */
+const METHOD_VALUE: Record<PayMethodId, PayMethod> = {upi: 'UPI', wallet: 'KAMALO Wallet', card: 'Visa •• 4417', netbanking: 'Netbanking'};
+const METHOD_ICON: Record<PayMethodId, 'bolt' | 'wallet' | 'globe' | 'card'> = {upi: 'bolt', wallet: 'wallet', netbanking: 'globe', card: 'card'};
+
 type Step = 'choose' | 'pin' | 'otp' | 'bank' | 'processing' | 'result';
 
 export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
@@ -25,7 +29,10 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   const wallet = useAppSelector(s => s.wallet.bal);
   const kyc = useAppSelector(s => s.auth.kyc);
   const [step, setStep] = useState<Step>('choose');
-  const [method, setMethod] = useState<PayMethod>('UPI');
+  const [method, setMethod] = useState<PayMethod>(() => {
+    const first = PAY_METHODS.find(m => m.enabled && !(request.kind === 'walletAdd' && m.id === 'wallet'));
+    return first ? METHOD_VALUE[first.id] : 'UPI';
+  });
   const [useCoins, setUseCoins] = useState(false);
   const [outcome, setOutcome] = useState('Success');
   const [code, setCode] = useState('');
@@ -35,7 +42,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   const topUp = request.kind === 'walletAdd';
   const discount = useCoins && !request.noCoins ? coinDiscount(request.amount, coins) : 0;
   const due = request.amount - discount;
-  const methods: PayMethod[] = topUp ? ['UPI', 'Visa •• 4417', 'Netbanking'] : ['UPI', 'KAMALO Wallet', 'Visa •• 4417', 'Netbanking'];
+  const methods = PAY_METHODS.filter(m => !(topUp && m.id === 'wallet'));
 
   const run = async () => {
     setStep('processing');
@@ -64,10 +71,12 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
           ) : null}
           <Text variant="small" color="muted">Pay with</Text>
           {methods.map(m => {
-            const locked = m === 'KAMALO Wallet' && kyc === 'none';
-            return <ListItem key={m} icon={m === 'UPI' ? 'bolt' : m === 'KAMALO Wallet' ? 'wallet' : m === 'Netbanking' ? 'globe' : 'card'} title={m}
-              sub={locked ? 'Activate with PAN first' : m === 'KAMALO Wallet' ? `Balance ${inr(wallet)}` : undefined}
-              right={method === m ? <Icon name="check" color="good" /> : <View />} onPress={locked ? undefined : () => setMethod(m)} />;
+            const value = METHOD_VALUE[m.id];
+            const locked = m.id === 'wallet' && kyc === 'none';
+            const off = locked || !m.enabled;
+            const sub = !m.enabled ? m.note ?? 'Not available right now' : locked ? 'Activate with PAN first' : m.id === 'wallet' ? `Balance ${inr(wallet)}` : m.note;
+            return <ListItem key={m.id} icon={METHOD_ICON[m.id]} title={m.label} sub={sub}
+              right={method === value ? <Icon name="check" color="good" /> : <View />} onPress={off ? undefined : () => setMethod(value)} />;
           })}
           <Text variant="small" color="muted">Test outcome</Text>
           <ChipRow options={['Success', 'Failure']} value={outcome} onChange={setOutcome} />

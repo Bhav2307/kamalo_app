@@ -5,7 +5,7 @@ import {useNavigation} from '@react-navigation/native';
 import {Badge, BrandTile, Button, Coin, Gradient, IconBox, IconName, ProgressBar, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, ErrorState, ListItem, SearchBar, Section, Skeleton} from '../../components/molecules';
 import {BoosterCarousel, OfferList, ProductList} from '../../components/organisms/OfferList';
-import {BOOSTERS, BRANDS, HERO, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
+import {BOOSTERS, BRANDS, HERO, HOME_CONTENT, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
 import {homeActions} from '../../features/home/slice';
 import {loadHome} from '../../features/home/thunks';
 import {selectCoins, selectExpiry} from '../../features/rewards/selectors';
@@ -24,8 +24,6 @@ const ORDER: Record<string, string[]> = {
   silver: ['gold', 'boosters', 'auto', 'hot', 'search', 'recent', 'money', 'biz', 'work', 'mart', 'hunt', 'streak', 'final'],
   expiring: ['expiry', 'boosters', 'hot', 'search', 'recent', 'close', 'money', 'biz', 'work', 'auto', 'mart', 'hunt', 'streak', 'gold', 'final'],
 };
-const TICKER = ['3X Coins on Blinkit groceries', 'Fuel 2X on HP Pay', 'PVR INOX ₹50 off', '+5,000 Coins on weekend stays', 'Electricity bill: 1,250 Coins', 'Swiggy ₹40 off'];
-const HUNT = ['Sign in', 'Make 1 transaction', 'Invite a friend', 'Set up Auto KAMALO'];
 
 export const HomeScreen = () => {
   const nav = useNavigation();
@@ -160,8 +158,8 @@ export const HomeScreen = () => {
     hunt: (
       <Section title={t('KAMALO Treasure Hunt')}>
         <Card>
-          <Text color="muted">{rewards.mission.filter(Boolean).length}/4 done · complete all for 1,000 Coins</Text>
-          {HUNT.map((h, i) => <ListItem key={h} icon={rewards.mission[i] ? 'check' : 'target'} tone={rewards.mission[i] ? 'good' : 'muted'} title={h} onPress={() => {if (env.useMock) {dispatch(rewardsActions.tickMission(i));}}} />)}
+          <Text color="muted">{rewards.mission.filter(Boolean).length}/4 done · complete all for {fmt(HOME_CONTENT.hunt.reward)} Coins</Text>
+          {HOME_CONTENT.hunt.steps.map((h, i) => <ListItem key={h} icon={rewards.mission[i] ? 'check' : 'target'} tone={rewards.mission[i] ? 'good' : 'muted'} title={h} onPress={() => {if (env.useMock) {dispatch(rewardsActions.tickMission(i));}}} />)}
         </Card>
       </Section>
     ),
@@ -216,7 +214,7 @@ export const HomeScreen = () => {
         {hasSilver(coins) ? null : <Text color="copperHi">{fmt(toSilver(coins))} Coins to go</Text>}
       </Card>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-        {TICKER.map(x => <Text key={x} color="muted">● {x}</Text>)}
+        {HOME_CONTENT.ticker.map(x => <Text key={x} color="muted">● {x}</Text>)}
       </ScrollView>
       <Section title={t('Quick actions')}>
         <View style={styles.quick}>
