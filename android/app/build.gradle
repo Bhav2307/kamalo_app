@@ -78,9 +78,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace "in.budgetree.kamalo.rntest"
+    namespace "com.kamalo.loyaltics"
     defaultConfig {
-        applicationId "in.budgetree.kamalo.rntest"
+        applicationId "com.kamalo.loyaltics"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

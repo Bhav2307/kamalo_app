@@ -275,7 +275,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "in.budgetree.kamalo.rntest";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.kamalo.loyaltics";
 				PRODUCT_NAME = KamaloRN;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -304,7 +304,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "in.budgetree.kamalo.rntest";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.kamalo.loyaltics";
 				PRODUCT_NAME = KamaloRN;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;

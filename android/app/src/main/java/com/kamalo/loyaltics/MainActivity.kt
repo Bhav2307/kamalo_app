@@ -1,4 +1,4 @@
-package `in`.budgetree.kamalo.rntest
+package com.kamalo.loyaltics
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

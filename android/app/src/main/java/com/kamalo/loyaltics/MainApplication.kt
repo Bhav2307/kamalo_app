@@ -1,4 +1,4 @@
-package `in`.budgetree.kamalo.rntest
+package com.kamalo.loyaltics
 
 import android.app.Application
 import com.facebook.react.PackageList

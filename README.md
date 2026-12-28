@@ -37,7 +37,7 @@ npx react-native start
 npx react-native run-android
 ```
 
-It installs as `in.budgetree.kamalo.rntest`, beside the original app.
+It installs as `com.kamalo.loyaltics`, beside the original app.
 
 ## Test
 
