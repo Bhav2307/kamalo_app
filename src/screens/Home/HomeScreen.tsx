@@ -2,7 +2,7 @@
 import React, {useEffect, useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
-import {Badge, BrandTile, Button, Coin, Gradient, IconBox, IconName, ProgressBar, Text} from '../../components/atoms';
+import {BrandTile, Button, Coin, glassStyles, Gradient, IconBox, IconName, ProgressBar, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, ErrorState, ListItem, SearchBar, Section, Skeleton} from '../../components/molecules';
 import {BoosterCarousel, OfferList, ProductList} from '../../components/organisms/OfferList';
 import {APP_SETTINGS, BOOSTERS, BRANDS, HERO, HOME_CONTENT, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
@@ -55,9 +55,9 @@ export const HomeScreen = () => {
   const recent = rewards.recent.filter(id => BRANDS[id] && OFFERS.some(o => o.id === id));
   const goldTarget = rewards.journey?.goldTarget;
   const quick: [string, IconName, Tone, () => void][] = [
-    ['Pay bills', 'receipt', 'lime', () => nav.navigate('Bills')], ['Recharge', 'phone', 'sky', () => nav.navigate('BillPay', {category: 'Mobile'})],
+    ['Pay bills', 'receipt', 'good', () => nav.navigate('Bills')], ['Recharge', 'phone', 'sky', () => nav.navigate('BillPay', {category: 'Mobile'})],
     ['Wallet', 'wallet', 'violet', () => nav.navigate('Wallet')], ['Vouchers', 'gift', 'pink', () => nav.navigate('Vouchers')],
-    ['Card', 'card', 'rose', () => nav.navigate('Card')], ['Loans', 'money', 'amber', () => nav.navigate('Money')],
+    ['Card', 'card', 'pink', () => nav.navigate('Card')], ['Loans', 'percent', 'sky', () => nav.navigate('Money')],
     ['Coin ledger', 'clock', 'teal', () => nav.navigate('Ledger')], ['My Orders', 'box', 'copper', () => nav.navigate('Orders')],
   ];
   const q = home.search.trim().toLowerCase();
@@ -96,7 +96,7 @@ export const HomeScreen = () => {
     ),
     recent: recent.length ? (
       <Section title={t('Recently Used')}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.strip}>
           {recent.map(id => (
             <Pressable key={id} accessibilityRole="button" accessibilityLabel={BRANDS[id].n} onPress={() => offer(id)} style={styles.recent}>
               <BrandTile id={id} s={size.coinLg} /><Text variant="tiny" color="muted">{BRANDS[id].n}</Text>
@@ -107,22 +107,20 @@ export const HomeScreen = () => {
     ) : null,
     boosters: home.status === 'ready' && BOOSTERS.length ? <Section title={t('Booster Offers')}><BoosterCarousel items={BOOSTERS} onPress={b => offer(b.id, true)} /></Section> : null,
     close: !hasSilver(coins) ? (
-      <Section title={t('Want Silver faster?')}>
         <Card>
-          <Text variant="title">Only {fmt(toSilver(coins))} Coins to go</Text>
+          <Text variant="h3">{t('Want Silver faster?')}</Text>
+          <Text color="muted">Only {fmt(toSilver(coins))} Coins to go</Text>
           {[...OFFERS].sort((a, b) => b.coins - a.coins).slice(0, 3).map(o => <ListItem key={o.id} left={<BrandTile id={o.id} />} title={`Use ${BRANDS[o.id].n}`} sub={`+${fmt(o.coins)} Coins`} onPress={() => offer(o.id)} />)}
           <Button label="Reach Silver Faster" onPress={() => tab('Fincado')} />
         </Card>
-      </Section>
     ) : null,
     money: (
-      <Section title={t('Want Money?')}>
         <Card>
+          <Text variant="h3">{t('Want Money?')}</Text>
           {LOANS.slice(0, 3).map(l => <ListItem key={l.key} icon="money" tone="good" title={l.name} sub={l.hint} onPress={() => nav.navigate('Loan', {key: l.key})} />)}
           <ListItem icon="star" tone="amber" title="Raise Funds" onPress={() => nav.navigate('RaiseFunds')} />
           <Button variant="ghost" label="Explore Money Options" onPress={() => nav.navigate('Money')} />
         </Card>
-      </Section>
     ),
     biz: (
       <Section title={t('Become a KAMALOPRENEUR')}>
@@ -159,16 +157,16 @@ export const HomeScreen = () => {
       <Section title={t('KAMALO Treasure Hunt')}>
         <Card>
           <Text color="muted">{rewards.mission.filter(Boolean).length}/{HOME_CONTENT.hunt.steps.length} done · complete all for {fmt(HOME_CONTENT.hunt.reward)} Coins</Text>
-          {HOME_CONTENT.hunt.steps.map((h, i) => <ListItem key={h} icon={rewards.mission[i] ? 'check' : 'target'} tone={rewards.mission[i] ? 'good' : 'muted'} title={h} />)}
+          {HOME_CONTENT.hunt.steps.map((h, i) => <ListItem key={h} left={<IconBox name={rewards.mission[i] ? 'check' : 'target'} tone={rewards.mission[i] ? 'good' : 'muted'} s={size.iconBox - space.sm} round />} title={h} />)}
         </Card>
       </Section>
     ),
-    streak: <Section title={t('Keep your KAMALO Streak')}><Card><Text variant="h2" color="amber">{rewards.streak} weeks</Text></Card></Section>,
+    streak: <Section title={t('Keep your KAMALO Streak')}><Card><Text variant="h2" color="copperDot">{rewards.streak} weeks</Text></Card></Section>,
     gold: (
       <Section title={t('Your Gold Journey')}>
         <Card>
           {hasSilver(coins) ? (
-            <><Text variant="title">{inr(rewards.goldEarn)} / {inr(GOLD)}</Text><ProgressBar pct={(rewards.goldEarn / GOLD) * 100} tone="amber" />
+            <><Text variant="title">{inr(rewards.goldEarn)} / {inr(GOLD)}</Text><ProgressBar pct={(rewards.goldEarn / GOLD) * 100} />
               <Text color="muted">{rewards.community}{goldTarget ? `/${goldTarget}` : ''} Silver Achievers</Text><Button label="BUILD MY COMMUNITY" onPress={() => nav.navigate('ReferSheet')} /></>
           ) : <Text color="muted">Locked. Reach Silver first.</Text>}
         </Card>
@@ -191,19 +189,19 @@ export const HomeScreen = () => {
       ) : !h ? null : (
         <View style={styles.gap}>
           <Gradient name={h.g} decorated style={styles.hero}>
-            <View style={styles.between}><Text variant="tiny" color="white">{h.eb.toUpperCase()}</Text>{h.tag ? <Badge label={h.tag} tone="copper" /> : null}</View>
+            <View style={styles.between}><Text variant="eyebrow" color="white">{h.eb.toUpperCase()}</Text>{h.tag ? <View style={styles.tag}><Text variant="dock" color="white">{h.tag}</Text></View> : null}</View>
             <Text variant="h2" color="white">{h.h}</Text>
             <Text color="white">{h.p}</Text>
             <Button small label={`${h.cta} →`} onPress={() => runHero(h)} style={styles.start} />
           </Gradient>
-          <View style={styles.dots}>{HERO.map((x, i) => <Pressable key={x.k} accessibilityLabel={`Banner ${i + 1}`} onPress={() => setSlide(i)} style={[styles.dot, i === slide % HERO.length && styles.dotOn]} />)}</View>
+          <View style={styles.dots}>{HERO.map((x, i) => <Pressable key={x.k} accessibilityLabel={`Banner ${i + 1}`} onPress={() => setSlide(i)} style={[styles.dot, i === slide % HERO.length && glassStyles.lens]} />)}</View>
         </View>
       )}
       <Card>
         <View style={styles.goal}>
           <Coin s={size.coinLg} />
           <View>
-            <Text variant="tiny" color="copperHi">{hasSilver(coins) ? 'SILVER ACHIEVED' : 'KAMALO COINS'}</Text>
+            <Text variant="eyebrow" color="copperHi">{hasSilver(coins) ? 'SILVER ACHIEVED' : 'KAMALO COINS'}</Text>
             <Text variant="big">{fmt(coins)}</Text>
             <Text color="muted">{inr(coinValue(coins))} tentative value</Text>
           </View>
@@ -211,26 +209,26 @@ export const HomeScreen = () => {
         {expiry.soonCoins ? <Button small label="USE NOW" onPress={() => nav.navigate('RedeemSheet')} /> : null}
         <Text variant="bodyBold">Silver: {fmt(coins)} / {fmt(SILVER)} · {Math.floor(silverPct(coins))}%</Text>
         <ProgressBar pct={silverPct(coins)} />
-        {hasSilver(coins) ? null : <Text color="copperHi">{fmt(toSilver(coins))} Coins to go</Text>}
+        {hasSilver(coins) ? null : <Text color="muted">{fmt(toSilver(coins))} Coins to go</Text>}
       </Card>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-        {HOME_CONTENT.ticker.map(x => <Text key={x} color="muted">● {x}</Text>)}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.strip}>
+        {HOME_CONTENT.ticker.map(x => <Text key={x} variant="small" color="soft"><Text variant="small" color="copperDot">● </Text>{x}</Text>)}
       </ScrollView>
       <Section title={t('Quick actions')}>
         <View style={styles.quick}>
           {quick.map(([label, icon, tone, go]) => (
             <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={go} style={styles.action}>
-              <IconBox name={icon} tone={tone} /><Text variant="tiny" color="muted" center>{t(label)}</Text>
+              <IconBox name={icon} tone={tone} s={size.back} /><Text variant="small" color="soft" center>{t(label)}</Text>
             </Pressable>
           ))}
         </View>
       </Section>
       {home.status === 'ready' ? (
         <Section title={t('Spotlight')}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.strip}>
             {OFFERS.filter(o => o.gc || o.partner).slice(0, 5).map(({id}) => (
               <Pressable key={id} accessibilityRole="button" accessibilityLabel={BRANDS[id].n} onPress={() => offer(id)}>
-                <Card style={styles.spot}><BrandTile id={id} /><Text variant="bodyBold">{BRANDS[id].n}</Text></Card>
+                <Card style={styles.spot}><BrandTile id={id} s={size.iconBox - space.sm} /><Text variant="small" color="soft">{BRANDS[id].n}</Text></Card>
               </Pressable>
             ))}
           </ScrollView>
@@ -242,18 +240,19 @@ export const HomeScreen = () => {
 };
 const styles = StyleSheet.create({
   gap: {gap: space.sm},
-  strip: {gap: space.md, alignItems: 'center'},
-  hero: {borderRadius: radius.xl, padding: space.xl, gap: space.sm, minHeight: size.hero},
+  bleed: {marginHorizontal: -space.lg, overflow: 'visible'},
+  strip: {gap: space.md, alignItems: 'center', paddingHorizontal: space.lg},
+  hero: {borderRadius: radius.lg, padding: space.lg, gap: space.sm, minHeight: size.hero},
   between: {flexDirection: 'row', justifyContent: 'space-between'},
   start: {alignSelf: 'flex-start'},
   dots: {flexDirection: 'row', justifyContent: 'center', gap: space.xs},
-  dot: {width: size.iconLg, height: space.xs, borderRadius: radius.pill, backgroundColor: colors.lineStrong},
-  dotOn: {backgroundColor: colors.copper},
+  tag: {backgroundColor: colors.tag, borderRadius: radius.pill, paddingHorizontal: space.sm + space.xxs, justifyContent: 'center'},
+  dot: {width: size.dotLine, height: space.xs, borderRadius: radius.pill, backgroundColor: colors.dotOff},
   goal: {flexDirection: 'row', alignItems: 'center', gap: space.md},
   quick: {flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md},
   action: {width: '25%', alignItems: 'center', gap: space.xs},
   recent: {alignItems: 'center', gap: space.xs},
-  spot: {width: size.productCard, alignItems: 'center'},
+  spot: {width: size.spotW, height: size.spotH, padding: space.none, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md},
   banner: {borderRadius: radius.xl, padding: space.xl, gap: space.sm},
   warn: {borderColor: colors.warn},
 });

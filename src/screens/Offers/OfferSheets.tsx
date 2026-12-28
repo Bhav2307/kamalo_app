@@ -1,4 +1,5 @@
 import React, {useState} from 'react';
+import {StyleSheet} from 'react-native';
 import {BrandTile, Button, Coin, Gradient, ProgressBar, Text} from '../../components/atoms';
 import {EmptyState, FormField, ListItem, Row} from '../../components/molecules';
 import {SheetLayout} from '../../components/templates/SheetLayout';
@@ -6,14 +7,14 @@ import {APP_SETTINGS, BOOSTERS, BRANDS, MERCHANTS, OFFERS, PRODUCTS, VOUCHER_BRA
 import {selectCoins, selectExpiry} from '../../features/rewards/selectors';
 import {useAppSelector} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
-import {size} from '../../theme';
+import {radius, size, space} from '../../theme';
 import {coinValue, fmt, fmtDate, inr} from '../../utils/format';
 import {RULES, SILVER, silverPct} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 
 const Journey = ({coins, add}: {coins: number; add: number}) => (
   <>
-    <Text variant="tiny" color="muted">YOUR SILVER JOURNEY</Text>
+    <Text variant="eyebrow" color="muted">YOUR SILVER JOURNEY</Text>
     <Text variant="title">{fmt(coins)} → {fmt(coins + add)}</Text>
     <ProgressBar pct={silverPct(coins + add)} />
     <Text color="copperHi">
@@ -38,7 +39,7 @@ export const OfferSheet = ({navigation, route}: ScreenProps<'OfferSheet'>) => {
   const bill = BRANDS[id].c === 'Bills';
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
-      {base.gc ? <Gradient name="night" decorated><Text variant="h2" color="white">  {BRANDS[id].n}</Text><Text color="white">  GIFT CARD</Text></Gradient> : null}
+      {base.gc ? <Gradient name="night" decorated style={styles.gift}><Text variant="h2" color="white">{BRANDS[id].n}</Text><Text color="white">GIFT CARD</Text></Gradient> : null}
       <ListItem left={<BrandTile id={id} />} title={title} sub={`${BRANDS[id].c}${base.gc ? ' · Gift card' : ''}${base.partner ? ' · Sponsored' : ''}`} />
       <Row label="Partner value" value={inr(spend)} /><Row label="Your saving" value={inr(save)} tone="good" />
       <Row label="You pay" value={inr(spend - save)} /><Row label="Coins you can earn" value={fmt(earn)} tone="copperHi" />
@@ -101,3 +102,4 @@ export const RedeemSheet = ({navigation}: ScreenProps<'RedeemSheet'>) => {
     </SheetLayout>
   );
 };
+const styles = StyleSheet.create({gift: {borderRadius: radius.lg, padding: space.lg}});

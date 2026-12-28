@@ -82,7 +82,7 @@ const LoanFlow = ({navigation, p}: ScreenProps<'Loan'> & {p: LoanProduct}) => {
   const change = (d: number) => setAmount(Math.min(max, Math.max(offers?.min_amount ?? p.min, amount + d)));
   return (
     <ScreenLayout title={p.name} onBack={() => navigation.goBack()}>
-      <ProgressBar pct={{check: 25, offers: 50, kfs: 75, sign: 90, done: 100}[step]} tone="good" />
+      <ProgressBar pct={{check: 25, offers: 50, kfs: 75, sign: 90, done: 100}[step]} />
       {step === 'check' ? (
         <>
           <Text variant="small" color="muted">Employment</Text>

@@ -1,7 +1,7 @@
 import React from 'react';
 import {ActivityIndicator, Pressable, StyleProp, StyleSheet, View, ViewStyle} from 'react-native';
 import {colors, radius, size, space} from '../../theme';
-import {Gradient} from './Gradient';
+import {glassStyles} from './Glass';
 import {Icon, IconName} from './Icon';
 import {Text} from './Text';
 
@@ -10,27 +10,34 @@ export interface ButtonProps {
   loading?: boolean; icon?: IconName; style?: StyleProp<ViewStyle>; testID?: string;
 }
 export const Button = ({label, onPress, variant = 'primary', small, disabled, loading, icon, style, testID}: ButtonProps) => {
-  const ink = variant === 'primary' ? 'ink' : variant === 'link' ? 'copperHi' : 'text';
-  const body = (
-    <View style={styles.row}>
-      {loading ? <ActivityIndicator color={colors[ink]} /> : null}
-      {icon && !loading ? <Icon name={icon} color={ink} size={size.iconSm} /> : null}
-      <Text variant="button" color={ink}>{label}</Text>
-    </View>
-  );
-  const shape = [styles.base, small && styles.small, variant === 'ghost' && styles.ghost, variant === 'link' && styles.link];
+  const primary = variant === 'primary';
+  const link = variant === 'link';
+  const ink = primary ? 'ink' : link ? 'copperHi' : 'cream';
+  // A large button has its label on the left and an arrow on the right.
+  const arrow = !small && !link;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} disabled={disabled || loading} onPress={onPress}
-      style={({pressed}) => [style, (pressed || disabled) && styles.dim]}>
-      {variant === 'primary' ? <Gradient name="copper" style={shape}>{body}</Gradient> : <View style={shape}>{body}</View>}
+      style={({pressed}) => [style, pressed && styles.pressed, disabled && styles.dim]}>
+      <View style={[styles.base, small && styles.small, link && styles.link, primary ? glassStyles.copper : !link && glassStyles.ghost, arrow && styles.wide]}>
+        <View style={styles.row}>
+          {loading ? <ActivityIndicator color={colors[ink]} /> : null}
+          {icon && !loading ? <Icon name={icon} color={ink} size={size.iconSm} /> : null}
+          <Text variant={small ? 'buttonSm' : link ? 'label' : 'button'} color={ink} style={[styles.label, primary && styles.caps]}>{label}</Text>
+        </View>
+        {arrow ? <View style={[styles.orb, primary ? glassStyles.orb : glassStyles.orbGhost]}><Icon name="arrow" color={ink} size={size.iconSm + space.xxs} /></View> : null}
+      </View>
     </Pressable>
   );
 };
 const styles = StyleSheet.create({
   base: {height: size.button, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl},
   small: {height: size.buttonSm, paddingHorizontal: space.lg},
-  ghost: {borderWidth: size.border, borderColor: colors.lineStrong},
   link: {height: size.buttonSm, paddingHorizontal: space.sm},
-  row: {flexDirection: 'row', alignItems: 'center', gap: space.sm},
+  wide: {flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingLeft: space.xxl, paddingRight: space.xs + space.xxs},
+  row: {flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1},
+  label: {flexShrink: 1},
+  caps: {textTransform: 'uppercase'},
+  orb: {width: size.orb, height: size.orb, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center'},
+  pressed: {transform: [{scale: 0.97}]},
   dim: {opacity: 0.6},
 });

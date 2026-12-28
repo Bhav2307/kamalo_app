@@ -96,7 +96,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
 
   return (
     <ScreenLayout title={t('KYC')} onBack={() => navigation.goBack()}>
-      <ProgressBar pct={progress} tone="good" />
+      <ProgressBar pct={progress} />
       {error ? <Text color="bad">{error}</Text> : null}
       {step === 'intro' ? (
         <>

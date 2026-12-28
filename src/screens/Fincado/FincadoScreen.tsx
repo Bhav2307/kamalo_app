@@ -1,12 +1,13 @@
 import React from 'react';
 import {useNavigation} from '@react-navigation/native';
-import {Button, ProgressBar, Text} from '../../components/atoms';
+import {Button, IconBox, ProgressBar, Text} from '../../components/atoms';
 import {Card, ListItem, Row, Section, Stat, StatRow} from '../../components/molecules';
 import {APP_SETTINGS, BOOSTERS, COMMUNITY_EMPTY, HOME_CONTENT} from '../../data/catalog';
 import {selectCommunity} from '../../features/auto/selectors';
 import {selectCoins, selectExpiry, selectTotals} from '../../features/rewards/selectors';
 import {noticeActions} from '../../features/notifications/slice';
 import {useAppDispatch, useAppSelector} from '../../hooks';
+import {size, space} from '../../theme';
 import {copy} from '../../utils/clipboard';
 import {coinValue, fmt, inr} from '../../utils/format';
 import {GOLD, hasSilver, SILVER, silverPct, toSilver} from '../../utils/rules';
@@ -33,44 +34,44 @@ export const FincadoScreen = () => {
       <Text variant="h2">FINCADO</Text>
       <Text color="muted">Your KAMALO Journey · mission control</Text>
       <Card>
-        <Text variant="tiny" color="copperHi">CURRENT COINS</Text>
+        <Text variant="eyebrow" color="copperHi">CURRENT COINS</Text>
         <Text variant="big">{fmt(coins)}</Text>
         <Text color="muted">{inr(coinValue(coins))} tentative value</Text>
         {expiry.next.coins ? <Text color="amber">{fmt(expiry.next.coins)} Coins expire in {expiry.next.days} days</Text> : null}
         <Button label="REDEEM NOW" onPress={() => nav.navigate('RedeemSheet')} />
       </Card>
       <Card>
-        <Text variant="tiny" color="muted">PRIMARY GOAL</Text>
+        <Text variant="eyebrow" color="muted">PRIMARY GOAL</Text>
         <Text variant="h3">Silver KAMALO Coin</Text>
         <Text>{fmt(coins)} / {fmt(SILVER)} · {Math.floor(silverPct(coins))}%</Text>
         <ProgressBar pct={silverPct(coins)} />
-        <Text color="copperHi">{silver ? 'Silver unlocked' : `${fmt(toSilver(coins))} Coins to go`}</Text>
+        <Text color="muted">{silver ? 'Silver unlocked' : `${fmt(toSilver(coins))} Coins to go`}</Text>
         {silver ? null : <Button label="EARN MORE" onPress={shop} />}
       </Card>
       <Card>
         <Text variant="h3">Gold KAMALO Coin</Text>
         <Row label="Earning value" value={`${inr(rewards.goldEarn)} / ${inr(GOLD)}`} />
-        <ProgressBar pct={(rewards.goldEarn / GOLD) * 100} tone="amber" />
+        <ProgressBar pct={(rewards.goldEarn / GOLD) * 100} />
         <Row label="Silver Achievers" value={journey?.goldTarget ? `${rewards.community} / ${journey.goldTarget}` : String(rewards.community)} />
         <Button variant="ghost" label={silver ? 'Build Community' : 'Reach Silver'} onPress={silver ? refer : () => nav.navigate('Tabs', {screen: 'Home'})} />
       </Card>
       <Section title="Your next best action">
         <Card>
-          {BOOSTERS[0] ? <ListItem icon="bolt" tone="violet" title="USE NOW" sub={`${BOOSTERS[0].title} · ${BOOSTERS[0].mult} Coins`} onPress={() => nav.navigate('OfferSheet', {id: BOOSTERS[0].id, booster: true})} /> : null}
-          <ListItem icon="auto" tone="sky" title="ACTIVATE" sub="Auto KAMALO" onPress={() => nav.navigate('AutoAdd')} />
-          <ListItem icon="users" tone="teal" title="INVITE" sub="Grow your community" onPress={refer} />
+          {BOOSTERS[0] ? <ListItem icon="bolt" tone="violet" accent title="USE NOW" sub={`${BOOSTERS[0].title} · ${BOOSTERS[0].mult} Coins`} onPress={() => nav.navigate('OfferSheet', {id: BOOSTERS[0].id, booster: true})} /> : null}
+          <ListItem icon="auto" tone="sky" accent title="ACTIVATE" sub="Auto KAMALO" onPress={() => nav.navigate('AutoAdd')} />
+          <ListItem icon="users" tone="teal" accent title="INVITE" sub="Grow your community" onPress={refer} />
         </Card>
       </Section>
       <StatRow><Stat label="Earned" value={fmt(totals.earned)} tone="good" /><Stat label="Used" value={fmt(totals.used)} tone="rose" /></StatRow>
-      <StatRow><Stat label="Expired" value={fmt(totals.expired)} tone="faint" /><Stat label="Expiring in 30 days" value={fmt(expiry.within30)} tone="amber" /></StatRow>
+      <StatRow><Stat label="Expired" value={fmt(totals.expired)} tone="soft" /><Stat label="Expiring in 30 days" value={fmt(expiry.within30)} tone="amber" /></StatRow>
       {breakdown?.length ? <Card><Text variant="title">Coin split</Text>{breakdown.map(b => <Row key={b.key} label={b.label} value={`${b.percent}%`} />)}</Card> : null}
       {HOME_CONTENT.drive.steps.length ? <Section title="Today's Drive">
         <Card>
           <Text color="muted">{rewards.drive.filter(Boolean).length}/{HOME_CONTENT.drive.steps.length} · finish all for {fmt(HOME_CONTENT.drive.reward)} Coins</Text>
-          {HOME_CONTENT.drive.steps.map((d, i) => <ListItem key={d} icon={rewards.drive[i] ? 'check' : 'target'} tone={rewards.drive[i] ? 'good' : 'muted'} title={d} />)}
+          {HOME_CONTENT.drive.steps.map((d, i) => <ListItem key={d} left={<IconBox name={rewards.drive[i] ? 'check' : 'target'} tone={rewards.drive[i] ? 'good' : 'muted'} s={size.iconBox - space.sm} round />} title={d} />)}
         </Card>
       </Section> : null}
-      <Card><Text variant="title">Your weekly streak</Text><Text variant="h2" color="amber">{rewards.streak} weeks</Text></Card>
+      <Card><Text variant="title">Your weekly streak</Text><Text variant="h2" color="copperDot">{rewards.streak} weeks</Text></Card>
       {HOME_CONTENT.deal ? (
         <Card><Text variant="title">{HOME_CONTENT.deal.title}</Text><Text color="muted">{HOME_CONTENT.deal.text}</Text><Button label={HOME_CONTENT.deal.cta} onPress={() => HOME_CONTENT.deal && nav.navigate('OfferSheet', {id: HOME_CONTENT.deal.offerId})} /></Card>
       ) : null}

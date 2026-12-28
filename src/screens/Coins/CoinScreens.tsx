@@ -1,6 +1,6 @@
 import React, {useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
-import {BrandTile, Button, Chip, Coin, Text} from '../../components/atoms';
+import {BrandTile, Button, Chip, Coin, IconBox, Text} from '../../components/atoms';
 import {Card, EmptyState, ListItem, Segmented, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
@@ -26,15 +26,15 @@ export const LedgerScreen = ({navigation}: ScreenProps<'Ledger'>) => {
   return (
     <ScreenLayout title={t('Coin ledger')} onBack={() => navigation.goBack()}>
       <Card>
-        <Text variant="tiny" color="copperHi">AVAILABLE COINS</Text>
+        <Text variant="eyebrow" color="copperHi">AVAILABLE COINS</Text>
         <Text variant="big">{fmt(coins)}</Text>
         <Text color="muted">{inr(coinValue(coins))} · {RULES.coinsPerRupee} Coins = ₹1</Text>
-        <StatRow><Stat label="Earned" value={fmt(totals.earned)} tone="good" /><Stat label="Used" value={fmt(totals.used)} tone="rose" /><Stat label="Expired" value={fmt(totals.expired)} tone="faint" /></StatRow>
+        <StatRow><Stat plain label="Earned" value={fmt(totals.earned)} tone="good" /><Stat plain label="Used" value={fmt(totals.used)} tone="rose" /><Stat plain label="Expired" value={fmt(totals.expired)} tone="muted" /></StatRow>
         {expiry.next.coins ? <ListItem title={`${fmt(expiry.next.coins)} Coins expire in ${expiry.next.days} days`} right={<Button small label="USE" onPress={() => navigation.navigate('Vouchers')} />} /> : null}
       </Card>
       <Segmented options={['History', 'Coin lots (FIFO)']} value={view} onChange={setView} />
       {view === 'History' ? ledger.entries.map(e => (
-        <ListItem key={e.id} icon={e.coins > 0 ? 'plus' : 'clock'} tone={e.coins > 0 ? 'good' : 'rose'} title={e.desc} sub={`${KIND[e.kind]} · ${fmtDateTime(e.ts)}`}
+        <ListItem key={e.id} left={<IconBox name={e.coins > 0 ? 'plus' : 'clock'} tone={e.coins > 0 ? 'good' : 'rose'} s={size.back} />} title={e.desc} sub={`${KIND[e.kind]} · ${fmtDateTime(e.ts)}`}
           right={<Text variant="title" color={e.coins > 0 ? 'good' : 'rose'}>{e.coins > 0 ? '+' : ''}{fmt(e.coins)}</Text>} />
       )) : lots.length ? lots.map((l, i) => (
         <Card key={l.id}>
@@ -74,7 +74,7 @@ export const VouchersScreen = ({navigation}: ScreenProps<'Vouchers'>) => {
   const coins = useAppSelector(selectCoins);
   return (
     <ScreenLayout title={t('Gift vouchers')} onBack={() => navigation.goBack()}>
-      <Card><Text variant="tiny" color="copperHi">YOU CAN REDEEM</Text><Text variant="h2">{fmt(coins)} Coins</Text><Text color="muted">Worth {inr(coinValue(coins))} in vouchers</Text></Card>
+      <Card><Text variant="eyebrow" color="copperHi">YOU CAN REDEEM</Text><Text variant="h2">{fmt(coins)} Coins</Text><Text color="muted">Worth {inr(coinValue(coins))} in vouchers</Text></Card>
       {VOUCHER_BRANDS.length ? <Card>{VOUCHER_BRANDS.map(b => <ListItem key={b} left={<BrandTile id={b} />} title={BRANDS[b].n} sub={`From ${fmt(Math.min(...voucherValues(b)) * RULES.coinsPerRupee)} Coins`} onPress={() => navigation.navigate('VoucherSheet', {brand: b})} />)}</Card> : <EmptyState text="No vouchers right now." />}
     </ScreenLayout>
   );

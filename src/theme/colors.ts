@@ -1,23 +1,75 @@
-/** The only place in the app where colour values are written. Copied from the CSS variables of KAMALO 1.3.0. */
+/** The only place in the app where colour values are written. Copied from the KAMALO Liquid Glass design. */
 export const colors = {
-  bg: '#0B1424', surface: '#122037', surfaceRaised: '#182A46', line: '#22355A', lineStrong: '#2E4572',
-  text: '#EEF1F7', muted: '#9AA8C2', faint: '#6B7A96', ink: '#0B1424', white: '#FFFFFF',
-  copperHi: '#F2B999', copper: '#D48C69', copperLo: '#9C5536',
-  good: '#3DD68C', warn: '#F5A524', bad: '#F2685B',
-  teal: '#2DD4BF', violet: '#A78BFA', pink: '#F472B6', amber: '#FBBF24', sky: '#60A5FA', lime: '#A3E635', rose: '#FB7185',
-  overlay: 'rgba(3,8,18,0.66)', transparent: 'transparent',
+  bg: '#0A1020', surface: '#111C35', surfaceRaised: '#17274A', line: '#1F2F55', lineStrong: 'rgba(255,255,255,0.16)', dotOff: '#2C3C62',
+  text: '#FFFFFF', soft: '#CDD7EA', muted: '#9AA8C2', faint: '#6F7F9F', ink: '#2B1008', white: '#FFFFFF', cream: '#FFD9C2',
+  copperHi: '#F2B99A', copper: '#F0A07A', copperLo: '#7A4D3A', copperDot: '#F4B896',
+  good: '#2FD38B', warn: '#F5A623', bad: '#FF5A4F',
+  teal: '#3ED4E0', violet: '#A98BFF', pink: '#FF7EB3', amber: '#F5C04A', sky: '#5AA8FF', lime: '#2FD38B', rose: '#FF6B8B',
+  overlay: 'rgba(2,6,20,0.66)', tag: 'rgba(255,255,255,0.19)', transparent: 'transparent',
 } as const;
 
 export const gradients = {
-  copper: ['#F2B999', '#D48C69', '#9C5536'], violet: ['#7C3AED', '#C026D3'], teal: ['#0D9488', '#2563EB'],
+  copper: ['#F7C4A4', '#E59470', '#C4694A'], violet: ['#7A2BE0', '#D11FD0'], teal: ['#0D7F87', '#1EA36A'],
   sunset: ['#F97316', '#DB2777'], emerald: ['#059669', '#65A30D'], night: ['#1E293B', '#334155'],
-  festive: ['#3B0764', '#831843'], sky: ['#0369A1', '#38BDF8'], silver: ['#64748B', '#E2E8F0'],
+  festive: ['#3B0764', '#831843'], sky: ['#1769D1', '#23B6C9'], silver: ['#64748B', '#E2E8F0'],
 } as const;
 
 export const brandColors: Record<string, string> = {
-  hp: '#1A56B8', amz: '#232F3E', blk: '#2E7D32', flp: '#2874F0', pvr: '#B5121B', swg: '#E2620E', ubr: '#111111',
-  ele: '#6D4AFF', jio: '#0A2885', myn: '#C2185B', cro: '#008577', htl: '#7A4B2A', zom: '#CB202D', bb: '#84C225', nyk: '#E80071',
+  hp: '#1A56C4', amz: '#232F3E', blk: '#0C831F', flp: '#2874F0', pvr: '#D11A2A', swg: '#FC6A19', ubr: '#0B0B0B',
+  ele: '#6D3BF0', jio: '#0B2A8F', myn: '#E11D63', cro: '#0F9D8A', htl: '#8A4B1F', zom: '#CB202D', bb: '#84C225', nyk: '#E80071',
 };
 
 export type Tone = 'teal' | 'violet' | 'pink' | 'amber' | 'sky' | 'lime' | 'rose' | 'copper' | 'good' | 'warn' | 'bad' | 'muted';
 export type GradientName = keyof typeof gradients;
+
+/**
+ * Liquid glass: gradients and shadows for `glassStyles` (components/atoms/Glass.ts).
+ * There is no live blur. The glass sits on still, soft glows, where a blur would look the same and cost frames.
+ */
+export const glass = {
+  page: 'radial-gradient(ellipse 300px 260px at 92% 110px, rgba(168,99,75,0.40), transparent 70%), radial-gradient(ellipse 320px 300px at 0% 700px, rgba(28,58,122,0.55), transparent 70%)',
+  splash: 'radial-gradient(ellipse 360px 340px at 50% 40%, rgba(184,111,82,0.30), transparent 70%), radial-gradient(ellipse 300px 260px at 50% 100%, rgba(60,90,170,0.18), transparent 70%)',
+  fill: 'linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03))',
+  border: 'rgba(255,255,255,0.14)',
+  shadow: 'inset 0 1px 0 rgba(255,255,255,0.35), inset 1px 0 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(255,255,255,0.05), 0 10px 26px rgba(2,6,20,0.40)',
+  tileShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 10px rgba(2,6,20,0.40)',
+  /** Coloured banners. */
+  bannerBorder: 'rgba(255,255,255,0.18)',
+  bannerShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.35), 0 14px 30px rgba(2,6,20,0.45)',
+  copper: 'linear-gradient(180deg, rgba(255,255,255,0.50) 0%, rgba(255,255,255,0.12) 46%, rgba(255,255,255,0) 52%), linear-gradient(100deg, #F7C4A4, #E59470 55%, #C4694A)',
+  copperBorder: 'rgba(255,235,220,0.75)',
+  copperShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.90), inset 0 -7px 14px rgba(150,60,30,0.28), 0 10px 24px rgba(196,105,74,0.38), 0 2px 0 rgba(0,0,0,0.25)',
+  ghost: 'linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.04) 50%, rgba(255,255,255,0.02))',
+  ghostBorder: 'rgba(255,255,255,0.28)',
+  ghostShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.55), inset 0 -6px 12px rgba(255,255,255,0.04), 0 8px 20px rgba(2,6,20,0.40)',
+  /** The round arrow of a large button. */
+  orb: 'linear-gradient(180deg, rgba(255,255,255,0.85), rgba(255,255,255,0.35))',
+  orbShadow: 'inset 0 1.5px 0 rgba(255,255,255,1), 0 4px 10px rgba(120,45,20,0.35)',
+  orbGhost: 'linear-gradient(180deg, rgba(255,255,255,0.28), rgba(255,255,255,0.06))',
+  orbGhostShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.60), 0 4px 10px rgba(2,6,20,0.35)',
+  orbCopper: 'linear-gradient(135deg, #F7C4A4, #C4694A)',
+  /** The picked chip or segment. */
+  lens: 'linear-gradient(180deg, rgba(255,255,255,0.50), rgba(255,255,255,0) 52%), linear-gradient(100deg, #F7C4A4, #E59470)',
+  lensShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.90), 0 6px 16px rgba(196,105,74,0.35)',
+  track: 'rgba(255,255,255,0.09)',
+  trackShadow: 'inset 0 1px 2px rgba(0,0,0,0.40)',
+  bar: 'linear-gradient(90deg, #F4B896, #C47D62)',
+  mark: 'linear-gradient(90deg, #F7C4A4, #C4694A)',
+  dock: 'linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04))',
+  /** Nearly solid, so that content scrolling below the dock does not show through its labels. */
+  dockBase: 'rgba(10,16,32,0.985)',
+  /** Fades the page out around the dock and behind the system buttons. */
+  dockFade: 'linear-gradient(180deg, rgba(10,16,32,0), rgba(10,16,32,0.92) 55%, #0A1020)',
+  dockBorder: 'rgba(255,255,255,0.22)',
+  dockShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.40), 0 18px 36px rgba(2,6,20,0.55)',
+  dockOn: 'linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.06))',
+  dockOnShadow: 'inset 0 1px 0 rgba(255,255,255,0.50), 0 6px 14px rgba(2,6,20,0.35)',
+  scan: 'linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0) 50%), linear-gradient(135deg, #F7C4A4, #C4694A)',
+  scanShadow: 'inset 0 2px 0 rgba(255,255,255,0.70), 0 12px 26px rgba(196,105,74,0.50)',
+  scanRim: 'rgba(10,16,32,0.90)',
+  scanLine: 'rgba(255,235,220,0.60)',
+  pulse: 'rgba(244,184,150,0.50)',
+  ring: 'rgba(244,184,150,0.22)',
+  disc: 'linear-gradient(145deg, rgba(255,255,255,0.18), rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.08))',
+  discShadow: 'inset 0 2px 0 rgba(255,255,255,0.50), inset 0 -14px 28px rgba(184,111,82,0.18), 0 24px 50px rgba(2,6,20,0.55), 0 0 60px rgba(244,184,150,0.18)',
+} as const;

@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {StatusBar, View, StyleSheet} from 'react-native';
 import {DarkTheme, NavigationContainer} from '@react-navigation/native';
 import {SafeAreaProvider, useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -47,11 +47,12 @@ const Banners = () => {
 
 const Boot = () => {
   const dispatch = useAppDispatch();
+  const skip = useRef<() => void>(undefined);
   const [initial, setInitial] = useState<'Login' | 'Tabs' | null>(null);
   useEffect(() => {
     let unsubscribe = () => {};
     (async () => {
-      const [saved] = await Promise.all([storage.load<Partial<RootState>>(), new Promise<void>(r => setTimeout(r, 1900))]);
+      const [saved] = await Promise.all([storage.load<Partial<RootState>>(), new Promise<void>(r => {skip.current = r; setTimeout(r, 1900);})]);
       if (saved) {dispatch(hydrate(saved));}
       let timer: ReturnType<typeof setTimeout>;
       unsubscribe = store.subscribe(() => {
@@ -66,7 +67,7 @@ const Boot = () => {
     return () => unsubscribe();
   }, [dispatch]);
 
-  if (!initial) {return <SplashView />;}
+  if (!initial) {return <SplashView onContinue={() => skip.current?.()} />;}
   return (
     <View style={styles.fill}>
       <NavigationContainer ref={navigationRef} theme={theme}><RootNavigator initial={initial} /></NavigationContainer>

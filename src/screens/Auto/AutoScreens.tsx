@@ -32,7 +32,7 @@ export const AutoScreen = () => {
       <StatRow><Stat label="Coins this month" value={fmt(totals.coins)} tone="copperHi" /><Stat label="Tentative value" value={inr(coinValue(totals.coins))} /></StatRow>
       <Card>
         <Text variant="title">Silver in {totals.coins ? Math.ceil(SILVER / totals.coins) : '—'} months from Auto KAMALO alone</Text>
-        <ProgressBar pct={((totals.coins * 12) / SILVER) * 100} tone="copper" />
+        <ProgressBar pct={((totals.coins * 12) / SILVER) * 100} />
         <Text color="muted">Work once, earn every month: {fmt(totals.coins * 12)} Coins a year.</Text>
       </Card>
       <Section title="Your mandates">
@@ -74,7 +74,7 @@ export const AutoAddSheet = ({navigation}: ScreenProps<'AutoAdd'>) => {
           </View>
           <Row label="Coins per month" value={fmt(autoCoins(picked.amt))} tone="copperHi" />
           <Row label="Coins per year" value={fmt(autoCoins(picked.amt) * 12)} />
-          <ProgressBar pct={((autoCoins(picked.amt) * 12) / SILVER) * 100} tone="copper" />
+          <ProgressBar pct={((autoCoins(picked.amt) * 12) / SILVER) * 100} />
           <Button label="ACTIVATE AUTO KAMALO" onPress={() => navigation.replace('AutoApprove', {purpose: picked.n, amount: picked.amt})} />
         </>
       ) : (

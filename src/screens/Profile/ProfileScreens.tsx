@@ -44,7 +44,7 @@ export const ProfileScreen = ({navigation}: ScreenProps<'Profile'>) => {
       <StatRow><Stat label="Coins" value={fmt(coins)} /><Stat label="Silver" value={`${Math.floor(silverPct(coins))}%`} /><Stat label="Orders" value={String(orders)} /></StatRow>
       {groups.map(([g, items]) => (
         <View key={g}>
-          <Text variant="tiny" color="muted">{t(g).toUpperCase()}</Text>
+          <Text variant="eyebrow" color="muted">{t(g).toUpperCase()}</Text>
           {items.map(([screen, title, sub]) => <ListItem key={screen} icon="right" title={t(title)} sub={sub} onPress={() => navigation.navigate(screen as never)} />)}
         </View>
       ))}

@@ -66,7 +66,7 @@ export const BusinessScreen = ({navigation}: ScreenProps<'Business'>) => {
   const offerPrice = Math.round(price * (1 - d.disc / 100));
   return (
     <ScreenLayout title="Start my business" onBack={() => (step > 1 ? setStep(step - 1) : navigation.goBack())}>
-      <ProgressBar pct={step * 25} tone="copper" />
+      <ProgressBar pct={step * 25} />
       <Text variant="small" color="muted">STEP {step} OF 4</Text>
       {step === 1 ? (
         <>

@@ -14,24 +14,25 @@ export const TransactionList = ({items, onPress}: {items: Transaction[]; onPress
     {items.map(t => (
       <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={t.title} onPress={() => onPress(t.id)}>
         <Card style={styles.row}>
-          <BrandTile id={t.brand} />
+          <BrandTile id={t.brand} s={size.tile} />
           <View style={styles.grow}>
-            <Text variant="bodyBold" numberOfLines={1}>{t.title}</Text>
+            <Text variant="label" numberOfLines={1}>{t.title}</Text>
             <Text variant="small" color="muted">{fmtDateTime(t.ts)} · {t.method}</Text>
             <View style={styles.tags}>
               <Badge label={statusLabel[t.status][0]} tone={statusLabel[t.status][1]} />
               {t.status === 'success' && t.coins ? <Text variant="small" color="copper">+{fmt(t.coins)} Coins</Text> : null}
             </View>
           </View>
-          <Text variant="bodyBold">{inr(t.amount)}</Text>
+          <Text variant="title" style={styles.amount}>{inr(t.amount)}</Text>
         </Card>
       </Pressable>
     ))}
   </View>
 );
 const styles = StyleSheet.create({
-  list: {gap: space.sm},
+  list: {gap: space.md},
   row: {flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md},
   grow: {flex: 1, gap: size.border},
+  amount: {alignSelf: 'flex-start'},
   tags: {flexDirection: 'row', alignItems: 'center', gap: space.sm},
 });

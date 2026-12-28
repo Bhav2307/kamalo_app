@@ -1,4 +1,5 @@
 import React from 'react';
+import {useIsFocused} from '@react-navigation/native';
 import {createBottomTabNavigator, BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -37,8 +38,9 @@ const Nothing = () => null;
 const Bar = ({state, navigation}: BottomTabBarProps) => {
   const t = useT();
   const insets = useSafeAreaInsets();
+  const visible = useIsFocused();
   return (
-    <BottomTabBar bottomInset={insets.bottom} active={state.routes[state.index].name} items={ITEMS.map(i => ({...i, label: t(i.label)}))}
+    <BottomTabBar visible={visible} bottomInset={insets.bottom} active={state.routes[state.index].name} items={ITEMS.map(i => ({...i, label: t(i.label)}))}
       onPress={key => (key === 'Scan' ? navigation.getParent()?.navigate('Scanner') : navigation.navigate(key))} />
   );
 };

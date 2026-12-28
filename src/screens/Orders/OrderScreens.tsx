@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
-import {Badge, Button, Text} from '../../components/atoms';
+import {Badge, Button, glassStyles, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, Row, Stat, StatRow} from '../../components/molecules';
 import {statusLabel, TransactionList} from '../../components/organisms/TransactionList';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
@@ -63,7 +63,7 @@ export const OrderDetailsScreen = ({navigation, route}: ScreenProps<'OrderDetail
             <Button variant="ghost" label="Copy code" onPress={() => {copy(tx.code ?? ''); toast('Code copied');}} />
           </Card>
         ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel="Reveal the code" onPress={() => dispatch(revealOrder(tx.id))} style={styles.scratch}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Reveal the code" onPress={() => dispatch(revealOrder(tx.id))} style={[styles.scratch, glassStyles.lens]}>
             <Text variant="title" color="ink">Tap to reveal your code</Text>
           </Pressable>
         )
@@ -104,7 +104,7 @@ export const RefundStatusScreen = ({navigation, route}: ScreenProps<'RefundStatu
   );
 };
 const styles = StyleSheet.create({
-  scratch: {height: size.scratch, borderRadius: radius.md, backgroundColor: colors.muted, alignItems: 'center', justifyContent: 'center'},
+  scratch: {height: size.scratch, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center'},
   step: {flexDirection: 'row', alignItems: 'center', gap: space.md},
   dot: {width: size.dot * 2, height: size.dot * 2, borderRadius: radius.pill, borderWidth: size.border, borderColor: colors.lineStrong},
   dotOn: {backgroundColor: colors.good, borderColor: colors.good},

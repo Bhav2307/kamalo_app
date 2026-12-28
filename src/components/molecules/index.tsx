@@ -1,14 +1,17 @@
 import React, {ReactNode, useEffect, useRef} from 'react';
 import {Animated, Pressable, ScrollView, StyleProp, StyleSheet, TextInput, TextInputProps, View, ViewStyle} from 'react-native';
 import {colors, families, font, GradientName, radius, size, space, Tone} from '../../theme';
-import {Button, Chip, Gradient, Icon, IconBox, IconName, Input, Text, Toggle} from '../atoms';
+import {Button, Chip, glassStyles, Gradient, Icon, IconBox, IconName, Input, Text, Toggle} from '../atoms';
 import type {TextColor} from '../atoms/Text';
 import type {InputProps} from '../atoms/Input';
 
-export const Card = ({children, style, onPress}: {children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void}) =>
-  onPress
-    ? <Pressable accessibilityRole="button" onPress={onPress} style={[styles.card, style]}>{children}</Pressable>
-    : <View style={[styles.card, style]}>{children}</View>;
+export const Card = ({children, style, onPress}: {children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void}) => {
+  // The caller's style comes last, so a warning border still shows on glass.
+  const look = [styles.card, glassStyles.surface, style];
+  return onPress
+    ? <Pressable accessibilityRole="button" onPress={onPress} style={look}>{children}</Pressable>
+    : <View style={look}>{children}</View>;
+};
 
 export const Section = ({title, action, onAction, children}: {title?: string; action?: string; onAction?: () => void; children: ReactNode}) => (
   <View style={styles.section}>
@@ -24,7 +27,7 @@ export const Section = ({title, action, onAction, children}: {title?: string; ac
 
 export const Band = ({g, eyebrow, title, text, children}: {g: GradientName; eyebrow: string; title: string; text?: string; children?: ReactNode}) => (
   <Gradient name={g} decorated style={styles.band}>
-    <Text variant="tiny" color="white">{eyebrow.toUpperCase()}</Text>
+    <Text variant="eyebrow" color="white">{eyebrow.toUpperCase()}</Text>
     <Text variant="h2" color="white">{title}</Text>
     {text ? <Text color="white">{text}</Text> : null}
     {children}
@@ -37,20 +40,21 @@ export const Row = ({label, value, tone = 'text'}: {label: string; value: string
 
 export interface ListItemProps {
   title: string; sub?: string; icon?: IconName; tone?: Tone; left?: ReactNode; right?: ReactNode; toggle?: boolean; onPress?: () => void;
+  /** The title is a short call to action, such as USE NOW. */ accent?: boolean;
 }
-export const ListItem = ({title, sub, icon, tone = 'copper', left, right, toggle, onPress}: ListItemProps) => (
+export const ListItem = ({title, sub, icon, tone = 'copper', left, right, toggle, onPress, accent}: ListItemProps) => (
   <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} disabled={!onPress} style={styles.item}>
     {left ?? (icon ? <IconBox name={icon} tone={tone} /> : null)}
     <View style={styles.grow}>
-      <Text variant="bodyBold">{title}</Text>
+      {accent ? <Text variant="eyebrow" color="copperHi">{title}</Text> : <Text variant="bodyBold">{title}</Text>}
       {sub ? <Text variant="small" color="muted">{sub}</Text> : null}
     </View>
     {right ?? (toggle !== undefined ? <View pointerEvents="none"><Toggle on={toggle} /></View> : onPress ? <Icon name="right" color="faint" size={size.iconSm} /> : null)}
   </Pressable>
 );
 
-export const Stat = ({label, value, tone = 'text'}: {label: string; value: string; tone?: TextColor}) => (
-  <View style={styles.stat}><Text variant="small" color="muted">{label}</Text><Text variant="title" color={tone}>{value}</Text></View>
+export const Stat = ({label, value, tone = 'text', plain}: {label: string; value: string; tone?: TextColor; /** Only an outline, for use inside a card. */ plain?: boolean}) => (
+  <View style={[styles.stat, !plain && glassStyles.surface]}><Text variant="small" color="muted">{label}</Text><Text variant="stat" color={tone}>{value}</Text></View>
 );
 export const StatRow = ({children}: {children: ReactNode}) => <View style={styles.statRow}>{children}</View>;
 
@@ -63,24 +67,24 @@ export const FormField = ({label, error, ...input}: {label: string; error?: stri
 );
 
 export const SearchBar = (props: TextInputProps) => (
-  <View style={styles.search}>
+  <View style={[styles.search, glassStyles.surface]}>
     <Icon name="search" color="muted" />
-    <TextInput placeholderTextColor={colors.faint} style={styles.searchInput} {...props} />
+    <TextInput placeholderTextColor={colors.muted} style={styles.searchInput} {...props} />
   </View>
 );
 
 export const ChipRow = ({options, value, onChange, scroll = true}: {options: string[]; value: string; onChange: (v: string) => void; scroll?: boolean}) => {
   const chips = options.map(o => <Chip key={o} label={o} on={o === value} onPress={() => onChange(o)} />);
   return scroll
-    ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{chips}</ScrollView>
+    ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.chips, styles.bleedIn]}>{chips}</ScrollView>
     : <View style={[styles.chips, styles.wrap]}>{chips}</View>;
 };
 
 export const Segmented = ({options, value, onChange}: {options: string[]; value: string; onChange: (v: string) => void}) => (
   <View style={styles.segment}>
     {options.map(o => (
-      <Pressable key={o} accessibilityRole="tab" accessibilityState={{selected: o === value}} onPress={() => onChange(o)} style={[styles.segItem, o === value && styles.segOn]}>
-        <Text variant="button" color={o === value ? 'ink' : 'muted'}>{o}</Text>
+      <Pressable key={o} accessibilityRole="tab" accessibilityState={{selected: o === value}} onPress={() => onChange(o)} style={[styles.segItem, o === value && glassStyles.lens]}>
+        <Text variant="button" color={o === value ? 'ink' : 'soft'}>{o}</Text>
       </Pressable>
     ))}
   </View>
@@ -132,7 +136,7 @@ export const OtpBoxes = ({value, onChange, invalid}: {value: string; onChange: (
   return (
     <Pressable onPress={() => ref.current?.focus()} style={styles.otpRow}>
       {Array.from({length: 6}, (_, i) => (
-        <View key={i} style={[styles.otpBox, invalid && styles.otpBad]}><Text variant="h2">{value[i] ?? ''}</Text></View>
+        <View key={i} style={[styles.otpBox, glassStyles.surface, invalid && styles.otpBad]}><Text variant="h2">{value[i] ?? ''}</Text></View>
       ))}
       <TextInput ref={ref} autoFocus accessibilityLabel="One-time code" keyboardType="number-pad" maxLength={6} value={value}
         onChangeText={t => onChange(t.replace(/\D/g, ''))} style={styles.hidden} />
@@ -141,34 +145,36 @@ export const OtpBoxes = ({value, onChange, invalid}: {value: string; onChange: (
 };
 
 const styles = StyleSheet.create({
-  card: {backgroundColor: colors.surface, borderColor: colors.line, borderWidth: size.border, borderRadius: radius.xl, padding: space.lg, gap: space.sm},
-  section: {gap: space.md},
+  card: {borderRadius: radius.xl, padding: space.lg, gap: space.sm},
+  section: {gap: space.md, marginTop: space.sm},
   between: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
-  band: {borderRadius: radius.xl, padding: space.xl, gap: space.xs},
-  kv: {flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: space.sm, borderBottomWidth: size.border, borderBottomColor: colors.line},
+  band: {borderRadius: radius.lg, padding: space.xl, gap: space.xs},
+  kv: {flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: space.xs + space.xxs},
   right: {flexShrink: 1, textAlign: 'right'},
   item: {flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md},
   grow: {flex: 1},
-  stat: {flex: 1, borderWidth: size.border, borderColor: colors.line, borderRadius: radius.md, padding: space.md, backgroundColor: colors.surface},
-  statRow: {flexDirection: 'row', gap: space.sm},
+  stat: {flex: 1, borderWidth: size.border, borderColor: colors.lineStrong, borderRadius: radius.md, padding: space.md},
+  statRow: {flexDirection: 'row', gap: space.md},
   field: {gap: space.xs},
-  search: {flexDirection: 'row', alignItems: 'center', gap: space.sm, height: size.input, borderRadius: radius.pill, borderWidth: size.border, borderColor: colors.lineStrong, backgroundColor: colors.surface, paddingHorizontal: space.lg},
+  search: {flexDirection: 'row', alignItems: 'center', gap: space.sm, height: size.input, borderRadius: radius.pill, paddingHorizontal: space.lg},
   searchInput: {flex: 1, color: colors.text, fontFamily: families.medium, fontSize: font.body},
   chips: {gap: space.sm, flexDirection: 'row'},
   wrap: {flexWrap: 'wrap'},
-  segment: {flexDirection: 'row', borderWidth: size.border, borderColor: colors.lineStrong, borderRadius: radius.md, padding: space.xs},
-  segItem: {flex: 1, height: size.buttonSm, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center'},
-  segOn: {backgroundColor: colors.copperHi},
+  // The row runs to the edges of the screen, and the glass shadows are not cut off.
+  bleed: {marginHorizontal: -space.lg, overflow: 'visible'},
+  bleedIn: {paddingHorizontal: space.lg},
+  segment: {flexDirection: 'row', borderWidth: size.border, borderColor: colors.lineStrong, borderRadius: radius.xl, padding: space.xs},
+  segItem: {flex: 1, height: size.iconBox, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center'},
   empty: {alignItems: 'center', gap: space.md, paddingVertical: space.xxxl},
   error: {flexDirection: 'row', alignItems: 'center', gap: space.md},
-  skeleton: {backgroundColor: colors.surfaceRaised, borderRadius: radius.md},
+  skeleton: {backgroundColor: colors.lineStrong, borderRadius: radius.md},
   dots: {flexDirection: 'row', justifyContent: 'center', gap: space.lg, marginVertical: space.lg},
   dot: {width: size.progress * 2, height: size.progress * 2, borderRadius: radius.pill, borderWidth: size.border, borderColor: colors.muted},
   dotOn: {backgroundColor: colors.copperHi, borderColor: colors.copperHi},
   pad: {flexDirection: 'row', flexWrap: 'wrap'},
   key: {width: '33.33%', height: size.pinKey, alignItems: 'center', justifyContent: 'center'},
   otpRow: {flexDirection: 'row', justifyContent: 'space-between', marginVertical: space.lg},
-  otpBox: {width: size.otpBox, height: size.pinKey, borderRadius: radius.sm, borderWidth: size.border, borderColor: colors.lineStrong, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center'},
+  otpBox: {width: size.otpBox, height: size.pinKey, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center'},
   otpBad: {borderColor: colors.bad},
   hidden: {position: 'absolute', opacity: 0, width: '100%', height: '100%'},
 });

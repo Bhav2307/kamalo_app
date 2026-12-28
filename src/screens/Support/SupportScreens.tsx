@@ -1,6 +1,6 @@
 import React, {useState} from 'react';
 import {StyleSheet, View} from 'react-native';
-import {Badge, Button, Input, Text} from '../../components/atoms';
+import {Badge, Button, glassStyles, Input, Text} from '../../components/atoms';
 import {Band, Card, ChipRow, EmptyState, ListItem, Row, SearchBar, FormField} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {APP_SETTINGS, FAQ, TICKET_TOPICS} from '../../data/catalog';
@@ -50,8 +50,8 @@ export const ChatScreen = ({navigation}: ScreenProps<'Chat'>) => {
         <Button label="Send" onPress={() => send(text)} />
       </View>
     }>
-      <View style={styles.bot}><Text>Hi! I'm the KAMALO assistant. Ask me about payments, refunds, Coins or Auto KAMALO.</Text></View>
-      {chat.map((m, i) => <View key={i} style={m.me ? styles.me : styles.bot}><Text color={m.me ? 'ink' : 'text'}>{m.t}</Text></View>)}
+      <View style={[styles.bot, glassStyles.surface]}><Text>Hi! I'm the KAMALO assistant. Ask me about payments, refunds, Coins or Auto KAMALO.</Text></View>
+      {chat.map((m, i) => <View key={i} style={m.me ? [styles.me, glassStyles.lens] : [styles.bot, glassStyles.surface]}><Text color={m.me ? 'ink' : 'text'}>{m.t}</Text></View>)}
       <ChipRow scroll={false} options={APP_SETTINGS.chatSuggestions} value="" onChange={send} />
     </ScreenLayout>
   );
@@ -103,6 +103,6 @@ export const TicketsScreen = ({navigation}: ScreenProps<'Tickets'>) => {
 const styles = StyleSheet.create({
   composer: {flexDirection: 'row', gap: space.sm, padding: space.md, borderTopWidth: size.border, borderTopColor: colors.line},
   grow: {flex: 1},
-  me: {alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: colors.copperHi, borderRadius: radius.md, padding: space.md},
-  bot: {alignSelf: 'flex-start', maxWidth: '85%', backgroundColor: colors.surfaceRaised, borderRadius: radius.md, padding: space.md},
+  me: {alignSelf: 'flex-end', maxWidth: '85%', borderRadius: radius.md, padding: space.md},
+  bot: {alignSelf: 'flex-start', maxWidth: '85%', borderRadius: radius.md, padding: space.md},
 });

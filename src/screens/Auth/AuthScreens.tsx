@@ -1,6 +1,6 @@
-import React, {useEffect, useState} from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
-import {Button, Coin, Chip, Gap, Icon, IconBox, Input, ProgressBar, Text} from '../../components/atoms';
+import React, {useEffect, useRef, useState} from 'react';
+import {Animated, Easing, Pressable, StyleSheet, View} from 'react-native';
+import {Button, Coin, Chip, Gap, glassStyles, Icon, IconBox, Input, ProgressBar, Text} from '../../components/atoms';
 import {FormField, ListItem, OtpBoxes} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {HOME_CONTENT, INTERESTS} from '../../data/catalog';
@@ -111,7 +111,7 @@ export const ProfileSetupScreen = ({navigation}: ScreenProps<'ProfileSetup'>) =>
   const [error, setError] = useState<string | null>(null);
   return (
     <ScreenLayout>
-      <ProgressBar pct={33} tone="copper" />
+      <ProgressBar pct={33} />
       <Text variant="h2">Set up your profile</Text>
       <FormField label="Your name" value={name} onChangeText={t => {setName(t); setError(null);}} error={error} />
       <Text variant="small" color="muted">Language</Text>
@@ -130,7 +130,7 @@ export const InterestsScreen = ({navigation}: ScreenProps<'Interests'>) => {
   const [picked, setPicked] = useState<string[]>([]);
   return (
     <ScreenLayout>
-      <ProgressBar pct={66} tone="copper" />
+      <ProgressBar pct={66} />
       <Text variant="h2">What do you spend on?</Text>
       <Text color="muted">Pick at least two.</Text>
       <View style={styles.tiles}>
@@ -167,13 +167,41 @@ export const WelcomeGiftScreen = ({navigation}: ScreenProps<'WelcomeGift'>) => {
   );
 };
 
-export const SplashView = () => (
-  <View style={styles.splash}>
-    <Coin s={size.coinXl} />
-    <Text variant="big">KAMALO</Text>
-    <Text color="copperHi">Spend. Earn. Unlock.</Text>
-  </View>
-);
+/** The app goes on by itself when it is ready. A tap on the button skips the rest of the wait. */
+export const SplashView = ({onContinue}: {onContinue?: () => void}) => {
+  const ring = useRef(new Animated.Value(0)).current;
+  const load = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const a = Animated.parallel([
+      Animated.loop(Animated.sequence([
+        Animated.timing(ring, {toValue: 1, duration: 2000, easing: Easing.inOut(Easing.ease), useNativeDriver: true}),
+        Animated.timing(ring, {toValue: 0, duration: 2000, easing: Easing.inOut(Easing.ease), useNativeDriver: true}),
+      ])),
+      Animated.loop(Animated.timing(load, {toValue: 1, duration: 2200, easing: Easing.inOut(Easing.ease), useNativeDriver: true})),
+    ]);
+    a.start();
+    return () => a.stop();
+  }, [ring, load]);
+  const breathe = {opacity: ring.interpolate({inputRange: [0, 1], outputRange: [0.7, 1]}), transform: [{scale: ring.interpolate({inputRange: [0, 1], outputRange: [0.97, 1.03]})}]};
+  return (
+    <View style={[styles.splash, glassStyles.splash]}>
+      <View style={styles.rings}>
+        {[1, 0.83, 0.67].map((k, i) => <Animated.View key={k} style={[styles.ring, glassStyles.ring, {width: size.rings * k, height: size.rings * k}, breathe, i < 2 && styles.faintRing]} />)}
+        <View style={[styles.disc, glassStyles.disc]}><Coin s={size.discCoin} /></View>
+      </View>
+      <Text variant="hero">KAMALO</Text>
+      <Text variant="eyebrow" color="copperHi" style={styles.tagline}>SPEND. EARN. UNLOCK.</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Tap to continue" onPress={onContinue} style={[styles.go, glassStyles.ghost]}>
+        <Text variant="bodyBold" color="cream">Tap to continue</Text>
+        <View style={[styles.goOrb, glassStyles.orbCopper]}><Icon name="arrow" color="ink" size={size.iconSm + space.xxs} /></View>
+      </Pressable>
+      <View style={[styles.load, glassStyles.track]}>
+        <Animated.View style={[styles.loadFill, glassStyles.mark, {transform: [{translateX: load.interpolate({inputRange: [0, 1], outputRange: [-size.loadBar * 0.45, size.loadBar * 1.26]})}]}]} />
+      </View>
+      <Text variant="small" color="faint">Rewards on every spend</Text>
+    </View>
+  );
+};
 // keeps the unused-import rule honest for icons used only by some screens
 export const AuthIcons = {Icon, IconBox, Input};
 
@@ -181,9 +209,18 @@ const styles = StyleSheet.create({
   centre: {alignItems: 'center', gap: space.sm, paddingVertical: space.xxl},
   end: {alignSelf: 'flex-end'},
   dots: {flexDirection: 'row', justifyContent: 'center', gap: space.sm},
-  dot: {width: size.dot, height: size.dot, borderRadius: radius.pill, backgroundColor: colors.lineStrong},
+  dot: {width: size.dot, height: size.dot, borderRadius: radius.pill, backgroundColor: colors.dotOff},
   dotOn: {backgroundColor: colors.copperHi, width: size.icon},
   row: {flexDirection: 'row', gap: space.sm},
   tiles: {flexDirection: 'row', flexWrap: 'wrap', gap: space.sm},
-  splash: {flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: space.md},
+  splash: {flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden'},
+  rings: {width: size.rings * 0.83, height: size.rings * 0.83, alignItems: 'center', justifyContent: 'center', marginBottom: space.lg},
+  ring: {position: 'absolute', borderRadius: radius.pill},
+  faintRing: {borderColor: colors.lineStrong},
+  disc: {width: size.disc, height: size.disc, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center'},
+  tagline: {letterSpacing: 2.6, marginTop: space.xs},
+  go: {flexDirection: 'row', alignItems: 'center', gap: space.lg, height: size.button, borderRadius: radius.pill, paddingLeft: space.xxl, paddingRight: space.xs + space.xxs, marginTop: space.xxxl + space.md},
+  goOrb: {width: size.orb, height: size.orb, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center'},
+  load: {width: size.loadBar, height: space.xs, borderRadius: radius.pill, overflow: 'hidden', marginTop: space.xxxl + space.md, marginBottom: space.md},
+  loadFill: {width: size.loadBar * 0.45, height: space.xs, borderRadius: radius.pill},
 });
