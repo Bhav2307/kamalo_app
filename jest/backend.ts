@@ -39,7 +39,6 @@ export const createBackend = ({onboarded = true} = {}) => {
     'GET /v1/merchants/me': () => [200, shop],
     'GET /v1/payments/methods': list([{id: 'upi', label: 'UPI'}, {id: 'wallet', label: 'KAMALO Wallet'}, {id: 'netbanking', label: 'Netbanking'}]),
     'GET /v1/home/banners': list([{id: 'b1', kicker: 'k', title: 'Fuel', action: 'offer:hp'}]),
-    'GET /v1/offers/hot': list(offers),
     'GET /v1/offers': list(offers),
     'GET /v1/offers/boosters': list([{id: 'grocery', title: '3X Groceries', multiplier: '3X', spend: 500, save: 30, coins: 2100, ends_in_days: 2, cta: 'GO', offer: offers[2]}]),
     'GET /v1/catalog/giftcards': list([{id: 'amazon', offer_id: 'amz', denominations: [100, 500]}]),

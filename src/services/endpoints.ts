@@ -1,7 +1,6 @@
 /** Every path the app calls. /v1 is swapped for the API root of the configured URL. */
 export const endpoints = {
   banners: '/v1/home/banners?placement=home_top',
-  hotOffers: (city: string) => `/v1/offers/hot?city=${encodeURIComponent(city)}&limit=12`,
   boosters: '/v1/offers/boosters',
   rewards: '/v1/rewards/balance',
   giftcards: '/v1/catalog/giftcards?featured=true',

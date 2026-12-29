@@ -1,8 +1,8 @@
 import {useEffect} from 'react';
-import {startPush} from '../services/push';
+import {PushData, startPush} from '../services/push';
 
 /** Registers the device for push while signed in, and runs onReceive when a message arrives in the foreground. */
-export const usePush = (enabled: boolean, onReceive?: () => void) => {
+export const usePush = (enabled: boolean, onReceive?: (data: PushData) => void) => {
   useEffect(() => {
     if (!enabled) {return;}
     let stop: (() => void) | undefined;

@@ -12,10 +12,10 @@ import {navigationRef} from '../navigation/ref';
 import type {LinkTarget} from '../types/models';
 
 const CHANNEL_ID = 'kamalo_default';
-type Data = {[key: string]: string | object} | undefined;
+export type PushData = {[key: string]: string | object} | undefined;
 
 /** The server sends the destination as data: {screen, params}, where params is a JSON string. */
-export const linkFromData = (data: Data): LinkTarget | undefined => {
+export const linkFromData = (data: PushData): LinkTarget | undefined => {
   if (!data || typeof data.screen !== 'string' || !data.screen) {return undefined;}
   let params: object | undefined;
   if (typeof data.params === 'string') {try {params = JSON.parse(data.params);} catch {/* ignore a bad params string */}}
@@ -77,11 +77,11 @@ const showLocal = async (msg: RemoteMessage) => {
 export const registerBackgroundHandlers = () => {
   // A message with a notification payload is shown by the system. Data-only messages are shown here.
   setBackgroundMessageHandler(getMessaging(), async (msg: RemoteMessage) => {if (!msg.notification) {await showLocal(msg);}});
-  notifee.onBackgroundEvent(async (e: Event) => {if (e.type === EventType.PRESS) {go(linkFromData(e.detail.notification?.data as Data));}});
+  notifee.onBackgroundEvent(async (e: Event) => {if (e.type === EventType.PRESS) {go(linkFromData(e.detail.notification?.data as PushData));}});
 };
 
 /** Starts listening once the user is signed in. Returns a function that stops. */
-export const startPush = async (onReceive?: () => void): Promise<() => void> => {
+export const startPush = async (onReceive?: (data: PushData) => void): Promise<() => void> => {
   await ensureChannel();
   if (await requestPushPermission()) {
     const token = await getToken(getMessaging());
@@ -89,14 +89,14 @@ export const startPush = async (onReceive?: () => void): Promise<() => void> => 
   }
   const subs = [
     onTokenRefresh(getMessaging(), register),
-    onMessage(getMessaging(), async (msg: RemoteMessage) => {await showLocal(msg); onReceive?.();}),
+    onMessage(getMessaging(), async (msg: RemoteMessage) => {await showLocal(msg); onReceive?.(msg.data);}),
     onNotificationOpenedApp(getMessaging(), (msg: RemoteMessage) => go(linkFromData(msg.data))),
-    notifee.onForegroundEvent(e => {if (e.type === EventType.PRESS) {go(linkFromData(e.detail.notification?.data as Data));}}),
+    notifee.onForegroundEvent(e => {if (e.type === EventType.PRESS) {go(linkFromData(e.detail.notification?.data as PushData));}}),
   ];
   // The app was opened from a tap while it was not running.
   const first = await getInitialNotification(getMessaging());
   if (first) {go(linkFromData(first.data));}
   const started = await notifee.getInitialNotification();
-  if (started) {go(linkFromData(started.notification.data as Data));}
+  if (started) {go(linkFromData(started.notification.data as PushData));}
   return () => subs.forEach(s => s());
 };

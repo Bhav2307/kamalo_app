@@ -5,14 +5,16 @@ import {endpoints} from '../../services/endpoints';
 import {messages} from '../../utils/validators';
 import {getPassbook, getWallet} from '../sync/api';
 import {toWallet, toWalletTxn} from '../sync/mappers';
-import {syncFromServer} from '../sync/thunks';
+import {isNewest, startRead} from '../sync/order';
+import {syncAfterPayment} from '../sync/thunks';
 import {walletActions} from './slice';
 
 /** The wallet alone, for opening its screen. What cannot be loaded stays as it is on the device. */
 export const loadWallet = createAsyncThunk<void, void, {state: RootState}>('wallet/load', async (_, {dispatch, getState}) => {
+  const read = startRead();
   const [wallet, passbook] = await Promise.allSettled([getWallet(), getPassbook()]);
   // The user may have logged out in the meantime.
-  if (!getState().auth.token || wallet.status !== 'fulfilled') {return;}
+  if (!getState().auth.token || wallet.status !== 'fulfilled' || !isNewest('wallet', read)) {return;}
   dispatch(walletActions.applyServer(toWallet(wallet.value, passbook.status === 'fulfilled' ? passbook.value.map(toWalletTxn) : getState().wallet.txns)));
 });
 
@@ -28,6 +30,7 @@ export const sendMoney = createAsyncThunk<void, {to: string; amount: number; req
       const unclear = isUnclear(e);
       return rejectWithValue({unclear, message: unclear ? messages.sendUnknown : (e as Error).message});
     }
-    await dispatch(syncFromServer());
+    // The answer is known, so the screen does not wait for the new numbers.
+    dispatch(syncAfterPayment({confirmed: true}));
   },
 );

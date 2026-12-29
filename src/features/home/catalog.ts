@@ -2,7 +2,7 @@
  * Puts the server's catalogue into the lists the screens already read (data/catalog.ts).
  * A part the server did not send is left as it is. An empty content list means there is nothing to show.
  */
-import {APP_SETTINGS, APP_CONFIG, HeroSlide, PAY_LIMITS, VOUCHERS_BY_BRAND, AUTO_CATEGORIES, HOME_CONTENT, LIMITS, PAY_METHODS, PayMethodId, BANKS, BILLERS, BOOSTERS, BRANDS, FAQ, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PLANS, PRODUCTS, SHOP_CATEGORIES, SYNONYMS, TICKET_TOPICS, VOUCHER_BRANDS} from '../../data/catalog';
+import {APP_SETTINGS, HeroSlide, PAY_LIMITS, VOUCHERS_BY_BRAND, AUTO_CATEGORIES, HOME_CONTENT, LIMITS, PAY_METHODS, PayMethodId, BANKS, BILLERS, BOOSTERS, BRANDS, FAQ, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PLANS, PRODUCTS, SHOP_CATEGORIES, SYNONYMS, TICKET_TOPICS, VOUCHER_BRANDS} from '../../data/catalog';
 import {gradients} from '../../theme';
 import type {GradientName} from '../../theme';
 import {applyRules, LoanProduct, RULES, RulesPayload} from '../../utils/rules';
@@ -151,7 +151,6 @@ export const applyCatalog = (c: CatalogPayload): void => {
   const cfg = c.config;
   if (cfg) {
     applyRules(cfg.rules);
-    if (cfg.city?.trim()) {APP_CONFIG.city = cfg.city.trim();}
     swap(INTERESTS, cfg.interests);
     swap(BANKS, cfg.banks);
     swap(LENDERS, cfg.lenders);

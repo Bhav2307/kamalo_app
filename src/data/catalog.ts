@@ -6,9 +6,6 @@ import {Booster, Merchant, Offer, Product} from '../types/models';
 import {LoanProduct} from '../utils/rules';
 import type {GradientName} from '../theme';
 
-/** The city is sent with the hot-offers call. GET /v1/config can change it. */
-export const APP_CONFIG = {city: 'greater-noida'};
-
 /** Home and Fincado texts (GET /v1/home/content). */
 export interface DealOfTheDay {offerId: string; title: string; text: string; cta: string}
 export const HOME_CONTENT: {

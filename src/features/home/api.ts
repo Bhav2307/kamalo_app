@@ -1,15 +1,14 @@
 import {api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
-import {APP_CONFIG} from '../../data/catalog';
 import type {CatalogPayload} from './catalog';
 
 type List<T> = {items: T[]};
 const items = <T>(p: Promise<List<T>>) => p.then(r => r.items);
 
-/** The first four decide whether the home screen can be drawn. The rest only add to the catalogue and may fail. */
+/** The first three decide whether the home screen can be drawn. The rest only add to the catalogue and may fail. */
 export const fetchHome = async (): Promise<CatalogPayload> => {
-  const [banners, , boosters, giftcards] = await Promise.all([
-    items<NonNullable<CatalogPayload['banners']>[number]>(api.get(endpoints.banners)), api.get(endpoints.hotOffers(APP_CONFIG.city)),
+  const [banners, boosters, giftcards] = await Promise.all([
+    items<NonNullable<CatalogPayload['banners']>[number]>(api.get(endpoints.banners)),
     items<NonNullable<CatalogPayload['boosters']>[number]>(api.get(endpoints.boosters)), items<NonNullable<CatalogPayload['giftcards']>[number]>(api.get(endpoints.giftcards)),
   ]);
   const [offers, products, merchants, billers, plans, autoItems, faqs, config, categories, content] = await Promise.allSettled([

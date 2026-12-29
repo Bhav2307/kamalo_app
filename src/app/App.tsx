@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {AppState, StatusBar, View, StyleSheet} from 'react-native';
 import {DarkTheme, NavigationContainer} from '@react-navigation/native';
 import {SafeAreaProvider, useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -7,12 +7,13 @@ import {Overlays} from '../components/organisms/Overlays';
 import {selectBanner, selectToast} from '../features/notifications/selectors';
 import {noticeActions} from '../features/notifications/slice';
 import {readNotice} from '../features/notifications/thunks';
+import {refreshAfterPush} from '../features/sync/onPush';
 import {syncFromServer} from '../features/sync/thunks';
 import {resumePayments} from '../features/orders/thunks';
 import {loadHome} from '../features/home/thunks';
 import {useAppDispatch, useAppSelector} from '../hooks';
 import {usePush} from '../hooks/usePush';
-import {flushPendingLink} from '../services/push';
+import {flushPendingLink, PushData} from '../services/push';
 import {kycGate} from '../navigation/kycGate';
 import {openLink} from '../navigation/openLink';
 import {navigationRef} from '../navigation/ref';
@@ -50,14 +51,16 @@ const Banners = () => {
   );
 };
 
+/** The logo stays at least this long, so that it does not flash by when the saved data loads at once. */
+const MIN_SPLASH_MS = 500;
+
 const Boot = () => {
   const dispatch = useAppDispatch();
-  const skip = useRef<() => void>(undefined);
   const [initial, setInitial] = useState<'Login' | 'Tabs' | null>(null);
   useEffect(() => {
     let unsubscribe = () => {};
     (async () => {
-      const [saved] = await Promise.all([storage.load<Partial<RootState>>(), new Promise<void>(r => {skip.current = r; setTimeout(r, 1900);})]);
+      const [saved] = await Promise.all([storage.load<Partial<RootState>>(), new Promise<void>(r => {setTimeout(r, MIN_SPLASH_MS);})]);
       if (saved) {dispatch(hydrate(saved));}
       let timer: ReturnType<typeof setTimeout>;
       unsubscribe = store.subscribe(() => {
@@ -73,8 +76,8 @@ const Boot = () => {
   }, [dispatch]);
 
   const loggedIn = useAppSelector(st => st.auth.loggedIn);
-  const refreshInbox = React.useCallback(() => {dispatch(syncFromServer());}, [dispatch]);
-  usePush(!!initial && loggedIn, refreshInbox);
+  const onPush = React.useCallback((data: PushData) => {dispatch(refreshAfterPush(data));}, [dispatch]);
+  usePush(!!initial && loggedIn, onPush);
 
   // Coming back to the app is a good moment to finish a payment that was left unconfirmed.
   useEffect(() => {
@@ -82,7 +85,7 @@ const Boot = () => {
     return () => sub?.remove();
   }, [dispatch]);
 
-  if (!initial) {return <SplashView onContinue={() => skip.current?.()} />;}
+  if (!initial) {return <SplashView />;}
   return (
     <View style={styles.fill}>
       <NavigationContainer ref={navigationRef} theme={theme} onReady={flushPendingLink}><RootNavigator initial={initial} /></NavigationContainer>

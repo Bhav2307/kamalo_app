@@ -43,6 +43,9 @@ export const LoginScreen = ({navigation}: ScreenProps<'Login'>) => {
   );
 };
 
+/** Longest wait for the user's data after the code is accepted. The rest arrives while Home is open. */
+const LOGIN_WAIT_MS = 1500;
+
 export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
   const dispatch = useAppDispatch();
   const {phone, onboarded, name, status} = useAppSelector(s => s.auth);
@@ -61,9 +64,11 @@ export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
     const res = await dispatch(confirmOtp({phone, code: v}));
     if (confirmOtp.rejected.match(res)) {setError(res.error.message ?? messages.otp); setCode(''); return;}
     const {user} = res.payload;
-    // Load this user's Coins, orders, wallet and the rest before the first screen is drawn.
-    await Promise.all([dispatch(syncFromServer()), dispatch(loadHome())]);
+    const synced = dispatch(syncFromServer());
+    dispatch(loadHome());
     if (user ? user.onboarded : onboarded) {
+      // Home would show 0 Coins until the data is here, so it gets a moment. A slow server does not hold the user up.
+      await Promise.race([synced, new Promise<void>(r => {setTimeout(r, LOGIN_WAIT_MS);})]);
       const first = (user?.name ?? name).split(' ')[0];
       navigation.reset({index: 0, routes: [{name: 'Tabs'}]});
       dispatch(notify({cat: 'coins', title: `Welcome back${first ? `, ${first}` : ''}`, body: 'Your Coins and offers are ready.'}));
@@ -167,8 +172,8 @@ export const WelcomeGiftScreen = ({navigation}: ScreenProps<'WelcomeGift'>) => {
   );
 };
 
-/** The app goes on by itself when it is ready. A tap on the button skips the rest of the wait. */
-export const SplashView = ({onContinue}: {onContinue?: () => void}) => {
+/** Shown while the saved data loads. The app goes on by itself. */
+export const SplashView = () => {
   const ring = useRef(new Animated.Value(0)).current;
   const load = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -192,10 +197,6 @@ export const SplashView = ({onContinue}: {onContinue?: () => void}) => {
       </View>
       <Text variant="hero">KAMALO</Text>
       <Text variant="eyebrow" color="copperHi" style={styles.tagline}>SPEND. EARN. UNLOCK.</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Tap to continue" onPress={onContinue} style={[styles.go, glassStyles.ghost]}>
-        <Text variant="bodyBold" color="cream">Tap to continue</Text>
-        <View style={[styles.goOrb, glassStyles.orbCopper]}><Icon name="arrow" color="ink" size={size.iconSm + space.xxs} /></View>
-      </Pressable>
       <View style={[styles.load, glassStyles.track]}>
         <Animated.View style={[styles.loadFill, glassStyles.mark, {transform: [{translateX: load.interpolate({inputRange: [0, 1], outputRange: [-size.loadBar * 0.45, size.loadBar * 1.26]})}]}]} />
       </View>
@@ -220,8 +221,6 @@ const styles = StyleSheet.create({
   faintRing: {borderColor: colors.lineStrong},
   disc: {width: size.disc, height: size.disc, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center'},
   tagline: {letterSpacing: 2.6, marginTop: space.xs},
-  go: {flexDirection: 'row', alignItems: 'center', gap: space.lg, height: size.button, borderRadius: radius.pill, paddingLeft: space.xxl, paddingRight: space.xs + space.xxs, marginTop: space.xxxl + space.md},
-  goOrb: {width: size.orb, height: size.orb, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center'},
   load: {width: size.loadBar, height: space.xs, borderRadius: radius.pill, overflow: 'hidden', marginTop: space.xxxl + space.md, marginBottom: space.md},
   loadFill: {width: size.loadBar * 0.45, height: space.xs, borderRadius: radius.pill},
 });

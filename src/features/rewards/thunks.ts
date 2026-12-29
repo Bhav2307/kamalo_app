@@ -4,7 +4,7 @@ import {balance, RULES} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 import {ordersActions} from '../orders/slice';
 import {toTransaction} from '../sync/mappers';
-import {syncFromServer} from '../sync/thunks';
+import {syncAfterPayment} from '../sync/thunks';
 import {isUnclear} from '../../services/apiClient';
 import {CoinTransferInput, redeemVoucher, sendCoinTransfer} from './api';
 
@@ -15,9 +15,14 @@ export const redeem = createAsyncThunk<string, {brand: string; value: number}, {
     if (balance(getState().rewards.ledger) < value * RULES.coinsPerRupee) {throw new Error('Not enough Coins');}
     const res = await redeemVoucher(brand, value);
     const known = new Set(getState().orders.items.map(o => o.id));
-    if (res.order) {dispatch(ordersActions.upsert(toTransaction(res.order)));}
-    await dispatch(syncFromServer());
-    return res.order?.id ?? getState().orders.items.find(o => o.kind === 'giftcard' && !known.has(o.id))?.id ?? '';
+    if (res.order) {
+      dispatch(ordersActions.upsert(toTransaction(res.order)));
+      dispatch(syncAfterPayment({confirmed: true}));
+      return res.order.id;
+    }
+    // Only the order list can tell which order it is, so here the sync must finish first.
+    await dispatch(syncAfterPayment({confirmed: true}));
+    return getState().orders.items.find(o => o.kind === 'giftcard' && !known.has(o.id))?.id ?? '';
   },
 );
 
@@ -32,6 +37,7 @@ export const transferCoins = createAsyncThunk<void, CoinTransferInput, {state: R
       const unclear = isUnclear(e);
       return rejectWithValue({unclear, message: unclear ? messages.transferUnknown : (e as Error).message});
     }
-    await dispatch(syncFromServer());
+    // The answer is known, so the screen does not wait for the new numbers.
+    dispatch(syncAfterPayment({confirmed: true}));
   },
 );

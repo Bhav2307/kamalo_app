@@ -10,7 +10,7 @@ import {balance, coinDiscount} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 import {noticeActions} from '../notifications/slice';
 import {toTransaction} from '../sync/mappers';
-import {syncFromServer} from '../sync/thunks';
+import {syncAfterPayment} from '../sync/thunks';
 import type {ServerOrder} from '../sync/types';
 import {Confirmed, confirmPayment, createIntent, METHOD_ID} from './api';
 import {ordersActions} from './slice';
@@ -79,15 +79,15 @@ export const pay = createAsyncThunk<PayResult | PayReview, PayInput, {state: Roo
         done = await settle(intent.intent_id, proof);
       } catch (error) {
         if (!(error instanceof ApiError)) {throw error;}
-        dispatch(syncFromServer());
+        dispatch(syncAfterPayment());
         // The answer did not arrive, so the money may have moved. Do not call it a failure.
         if (isLost(error)) {throw named('PayPending', messages.payUnknown);}
         if (proof && (error.status === 409 || error.status === 401)) {throw named('PayPending', error.message);}
         dispatch(ordersActions.removePending(intent.intent_id));
         throw error;
       }
-      dispatch(syncFromServer());
       const {ok, res} = done;
+      dispatch(syncAfterPayment({confirmed: ok && !!res.order}));
       if (!res.order) {throw named('PayPending', messages.payUnknown);}
       dispatch(ordersActions.removePending(intent.intent_id));
       const order = toTransaction(res.order);
@@ -119,7 +119,7 @@ export const resumePayments = createAsyncThunk<void, void, {state: RootState}>('
       settled = true;
     }
     if (settled) {
-      dispatch(syncFromServer());
+      dispatch(syncAfterPayment());
       dispatch(noticeActions.toast('An earlier payment was updated. Check My Orders.'));
     }
   } finally {
