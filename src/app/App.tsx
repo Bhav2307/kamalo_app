@@ -11,6 +11,8 @@ import {syncFromServer} from '../features/sync/thunks';
 import {resumePayments} from '../features/orders/thunks';
 import {loadHome} from '../features/home/thunks';
 import {useAppDispatch, useAppSelector} from '../hooks';
+import {usePush} from '../hooks/usePush';
+import {flushPendingLink} from '../services/push';
 import {openLink} from '../navigation/openLink';
 import {navigationRef} from '../navigation/ref';
 import {RootNavigator} from '../navigation/RootNavigator';
@@ -68,6 +70,10 @@ const Boot = () => {
     return () => unsubscribe();
   }, [dispatch]);
 
+  const loggedIn = useAppSelector(st => st.auth.loggedIn);
+  const refreshInbox = React.useCallback(() => {dispatch(syncFromServer());}, [dispatch]);
+  usePush(!!initial && loggedIn, refreshInbox);
+
   // Coming back to the app is a good moment to finish a payment that was left unconfirmed.
   useEffect(() => {
     const sub = AppState.addEventListener('change', s => {if (s === 'active') {dispatch(resumePayments());}});
@@ -77,7 +83,7 @@ const Boot = () => {
   if (!initial) {return <SplashView onContinue={() => skip.current?.()} />;}
   return (
     <View style={styles.fill}>
-      <NavigationContainer ref={navigationRef} theme={theme}><RootNavigator initial={initial} /></NavigationContainer>
+      <NavigationContainer ref={navigationRef} theme={theme} onReady={flushPendingLink}><RootNavigator initial={initial} /></NavigationContainer>
       <Banners />
     </View>
   );

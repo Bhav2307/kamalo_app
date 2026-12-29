@@ -23,6 +23,7 @@ export const endpoints = {
   bills: (biller: string, ref: string) => `/v1/bbps/bills?biller=${encodeURIComponent(biller)}&ref=${encodeURIComponent(ref)}`,
   qrResolve: '/v1/upi/qr/resolve',
   logout: '/v1/auth/logout',
+  deviceToken: '/v1/profile/device-token',
   profile: '/v1/profile',
   onboarding: '/v1/profile/onboarding',
   referral: '/v1/profile/referral',

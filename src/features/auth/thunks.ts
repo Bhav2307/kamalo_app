@@ -1,4 +1,5 @@
 import {createAsyncThunk} from '@reduxjs/toolkit';
+import {unregisterDevice} from '../../services/push';
 import type {AppDispatch, RootState} from '../../app/store';
 import {toUser} from '../sync/mappers';
 import {pushToServer} from '../sync/push';
@@ -54,6 +55,7 @@ export const togglePref = (key: keyof RootState['auth']['prefs']) => (dispatch: 
 };
 /** The server is told first so that the refresh token stops working. The user is signed out on the device whatever the answer. */
 export const logoutUser = () => async (dispatch: AppDispatch) => {
+  await unregisterDevice();
   try {await authApi.logoutRemote();} catch {/* signing out on the device does not wait for the server */}
   dispatch(authActions.logout());
 };

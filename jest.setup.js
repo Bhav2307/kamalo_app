@@ -3,3 +3,24 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 jest.mock('react-native-razorpay', () => ({__esModule: true, default: {open: jest.fn(async () => ({razorpay_payment_id: 'pay_test', razorpay_signature: 'sig_test'}))}}));
 jest.mock('react-native-config', () => ({__esModule: true, default: {API_BASE_URL: 'https://api.test.invalid'}}));
 jest.mock('@react-native-clipboard/clipboard', () => ({__esModule: true, default: {setString: jest.fn(), getString: jest.fn()}}));
+jest.mock('@react-native-firebase/messaging', () => ({
+  AuthorizationStatus: {AUTHORIZED: 1, PROVISIONAL: 2},
+  getMessaging: jest.fn(() => ({})),
+  getToken: jest.fn(async () => 'test-token'),
+  deleteToken: jest.fn(async () => {}),
+  requestPermission: jest.fn(async () => 1),
+  onMessage: jest.fn(() => () => {}),
+  onTokenRefresh: jest.fn(() => () => {}),
+  onNotificationOpenedApp: jest.fn(() => () => {}),
+  getInitialNotification: jest.fn(async () => null),
+  setBackgroundMessageHandler: jest.fn(),
+}));
+jest.mock('@notifee/react-native', () => ({
+  __esModule: true,
+  default: {
+    createChannel: jest.fn(async () => 'kamalo_default'), displayNotification: jest.fn(async () => ''),
+    onForegroundEvent: jest.fn(() => () => {}), onBackgroundEvent: jest.fn(), getInitialNotification: jest.fn(async () => null),
+  },
+  AndroidImportance: {HIGH: 4},
+  EventType: {PRESS: 1},
+}));
