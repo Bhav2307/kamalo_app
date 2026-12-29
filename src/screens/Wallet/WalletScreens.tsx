@@ -1,8 +1,9 @@
-import React, {useCallback, useRef, useState} from 'react';
+import React, {memo, useCallback, useRef, useState} from 'react';
 import {View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Button, Chip, IconName, Text} from '../../components/atoms';
-import {Band, Card, ChipRow, EmptyState, FormField, ListItem, Row, Section} from '../../components/molecules';
+import {Band, Card, CardRow, ChipRow, EmptyState, FormField, ListItem, Row} from '../../components/molecules';
+import {ListLayout} from '../../components/templates/ListLayout';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {APP_SETTINGS, LIMITS} from '../../data/catalog';
@@ -10,12 +11,22 @@ import {selectWallet} from '../../features/wallet/selectors';
 import {loadWallet, sendMoney} from '../../features/wallet/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
+import type {WalletTxn} from '../../types/models';
 import {fmtDateTime, inr, money, uuid} from '../../utils/format';
 import {addMoneyError, messages, moneyRecipientError, sendMoneyError} from '../../utils/validators';
 
 const KIND_ICON: Record<string, IconName> = {
   topup: 'plus', payment: 'shop', sent: 'send', received: 'money', refund: 'receipt', convert: 'auto', coins: 'star', card_load: 'card',
 };
+
+/** Takes plain values, because each visit loads the passbook anew: an entry that did not change is not drawn again. */
+const PassbookRow = memo(({kind = '', title, ts, amt, first, last}: {kind?: string; title: string; ts: number; amt: number; first: boolean; last: boolean}) => (
+  <CardRow first={first} last={last}>
+    <ListItem icon={KIND_ICON[kind] ?? 'wallet'} tone={amt > 0 ? 'good' : 'rose'} title={title} sub={fmtDateTime(ts)}
+      right={<Text variant="bodyBold" color={amt > 0 ? 'good' : 'text'}>{amt > 0 ? '+' : ''}{money(amt)}</Text>} />
+  </CardRow>
+));
+const txnKey = (x: WalletTxn) => x.id;
 
 export const WalletScreen = ({navigation}: ScreenProps<'Wallet'>) => {
   const t = useT();
@@ -26,33 +37,33 @@ export const WalletScreen = ({navigation}: ScreenProps<'Wallet'>) => {
   useFocusEffect(useCallback(() => {dispatch(loadWallet());}, [dispatch]));
   const limit = wallet.limit ?? (kyc === 'full' ? LIMITS.walletBalance : LIMITS.walletMonthly);
   const limitText = kyc === 'full' ? `Limit ${inr(limit)}` : wallet.addedThisMonth === undefined ? `Limit ${inr(limit)} a month` : `${money(wallet.addedThisMonth)} of ${inr(limit)} added this month`;
+  const count = wallet.txns.length;
+  const row = useCallback(({item: x, index}: {item: WalletTxn; index: number}) => (
+    <PassbookRow kind={x.kind} title={x.title} ts={x.ts} amt={x.amt} first={index === 0} last={index === count - 1} />
+  ), [count]);
+  const title = `KAMALO ${t('Wallet')}`;
+  const back = () => navigation.goBack();
+  if (kyc === 'none' || wallet.active === false) {
+    return (
+      <ScreenLayout title={title} onBack={back}>
+        <Band g="teal" eyebrow="KAMALO PPI Wallet" title="Spend → Save → Earn Coins" text="Pay at stores and online from one balance and earn Coins on every spend." />
+        <Card>
+          <ListItem icon="bolt" tone="amber" title="One-tap payments" sub="No UPI PIN for small payments" />
+          <ListItem icon="star" tone="pink" title="Extra Coins" sub="Bonus Coins on wallet payments" />
+          <ListItem icon="shield" tone="teal" title="Safe and regulated" sub="Issued with an RBI-authorised partner" />
+        </Card>
+        <Button label={kyc === 'none' ? 'Activate with PAN' : 'Complete KYC'} onPress={() => navigation.navigate('Kyc')} />
+      </ScreenLayout>
+    );
+  }
   return (
-    <ScreenLayout title={`KAMALO ${t('Wallet')}`} onBack={() => navigation.goBack()}>
-      {kyc === 'none' || wallet.active === false ? (
-        <>
-          <Band g="teal" eyebrow="KAMALO PPI Wallet" title="Spend → Save → Earn Coins" text="Pay at stores and online from one balance and earn Coins on every spend." />
-          <Card>
-            <ListItem icon="bolt" tone="amber" title="One-tap payments" sub="No UPI PIN for small payments" />
-            <ListItem icon="star" tone="pink" title="Extra Coins" sub="Bonus Coins on wallet payments" />
-            <ListItem icon="shield" tone="teal" title="Safe and regulated" sub="Issued with an RBI-authorised partner" />
-          </Card>
-          <Button label={kyc === 'none' ? 'Activate with PAN' : 'Complete KYC'} onPress={() => navigation.navigate('Kyc')} />
-        </>
-      ) : (
-        <>
-          <Band g="violet" eyebrow="Wallet balance" title={money(wallet.bal)} text={limitText} />
-          <Button label="Add money" icon="plus" onPress={() => navigation.navigate('AddMoney')} />
-          <Button variant="ghost" label="Send" icon="send" onPress={() => navigation.navigate(kyc === 'full' ? 'SendMoney' : 'Kyc')} />
-          <Button variant="ghost" label="Scan & pay" icon="scan" onPress={() => navigation.navigate('Scanner')} />
-          <Section title="Passbook">
-            {wallet.txns.length ? <Card>{wallet.txns.map(x => (
-              <ListItem key={x.id} icon={KIND_ICON[x.kind ?? ''] ?? 'wallet'} tone={x.amt > 0 ? 'good' : 'rose'} title={x.title} sub={fmtDateTime(x.ts)}
-                right={<Text variant="bodyBold" color={x.amt > 0 ? 'good' : 'text'}>{x.amt > 0 ? '+' : ''}{money(x.amt)}</Text>} />
-            ))}</Card> : <EmptyState text="No wallet entries yet." />}
-          </Section>
-        </>
-      )}
-    </ScreenLayout>
+    <ListLayout title={title} onBack={back} data={wallet.txns} keyOf={txnKey} renderItem={row} empty={<EmptyState text="No wallet entries yet." />}>
+      <Band g="violet" eyebrow="Wallet balance" title={money(wallet.bal)} text={limitText} />
+      <Button label="Add money" icon="plus" onPress={() => navigation.navigate('AddMoney')} />
+      <Button variant="ghost" label="Send" icon="send" onPress={() => navigation.navigate(kyc === 'full' ? 'SendMoney' : 'Kyc')} />
+      <Button variant="ghost" label="Scan & pay" icon="scan" onPress={() => navigation.navigate('Scanner')} />
+      <Text variant="h3">Passbook</Text>
+    </ListLayout>
   );
 };
 

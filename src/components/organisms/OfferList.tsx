@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {memo} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
 import {BRANDS} from '../../data/catalog';
 import {Booster, Offer, Product} from '../../types/models';
@@ -7,20 +7,19 @@ import {fmt, inr} from '../../utils/format';
 import {BrandTile, Button, glassStyles, Gradient, Icon, Text, Touch} from '../atoms';
 import {Card} from '../molecules';
 
+const OfferRow = memo(({offer: o, onPress}: {offer: Offer; onPress: (o: Offer) => void}) => (
+  <Card style={styles.row}>
+    <BrandTile id={o.id} />
+    <View style={styles.grow}>
+      <Text variant="label">{BRANDS[o.id].n}</Text>
+      <Text variant="small" color="muted">Spend {inr(o.spend)} · Save {inr(o.save)}</Text>
+      <Text variant="small" color="copper">Earn {fmt(o.coins)} Coins{o.partner ? ' · Sponsored' : ''}</Text>
+    </View>
+    <Button small label={o.cta} onPress={() => onPress(o)} />
+  </Card>
+));
 export const OfferList = ({offers, onPress}: {offers: Offer[]; onPress: (o: Offer) => void}) => (
-  <View style={styles.list}>
-    {offers.map(o => (
-      <Card key={o.id} style={styles.row}>
-        <BrandTile id={o.id} />
-        <View style={styles.grow}>
-          <Text variant="label">{BRANDS[o.id].n}</Text>
-          <Text variant="small" color="muted">Spend {inr(o.spend)} · Save {inr(o.save)}</Text>
-          <Text variant="small" color="copper">Earn {fmt(o.coins)} Coins{o.partner ? ' · Sponsored' : ''}</Text>
-        </View>
-        <Button small label={o.cta} onPress={() => onPress(o)} />
-      </Card>
-    ))}
-  </View>
+  <View style={styles.list}>{offers.map(o => <OfferRow key={o.id} offer={o} onPress={onPress} />)}</View>
 );
 export const BoosterCarousel = ({items, onPress}: {items: Booster[]; onPress: (b: Booster) => void}) => (
   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.strip}>

@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Linking, PermissionsAndroid, Platform, StyleSheet, View} from 'react-native';
+import {useIsFocused} from '@react-navigation/native';
 import {Camera, CameraType} from 'react-native-camera-kit';
 import {Badge, Button, Text} from '../../components/atoms';
 import {Card, ChipRow, FormField, ListItem, Section} from '../../components/molecules';
@@ -21,6 +22,8 @@ export const ScannerScreen = ({navigation}: ScreenProps<'Scanner'>) => {
   const [granted, setGranted] = useState<boolean | null>(null);
   const [torch, setTorch] = useState(false);
   const handled = useRef(false);
+  // The screen stays mounted behind the payment screens. The camera must not keep running there.
+  const focused = useIsFocused();
   const ask = async () => {
     if (Platform.OS !== 'android') {setGranted(true); return;}
     const res = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
@@ -40,7 +43,7 @@ export const ScannerScreen = ({navigation}: ScreenProps<'Scanner'>) => {
     <ScreenLayout title="Scan & Pay" onBack={() => navigation.goBack()}>
       {granted ? (
         <View style={styles.frame}>
-          <Camera style={styles.camera} cameraType={CameraType.Back} scanBarcode torchMode={torch ? 'on' : 'off'} onReadCode={(e: {nativeEvent: {codeStringValue: string}}) => read(e.nativeEvent.codeStringValue)} />
+          {focused ? <Camera style={styles.camera} cameraType={CameraType.Back} scanBarcode torchMode={torch ? 'on' : 'off'} onReadCode={(e: {nativeEvent: {codeStringValue: string}}) => read(e.nativeEvent.codeStringValue)} /> : null}
         </View>
       ) : granted === false ? (
         <Card><Text color="muted">Camera permission is off. Allow camera access for KAMALO, then try again.</Text><Button label="Try again" onPress={ask} /></Card>

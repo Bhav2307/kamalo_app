@@ -1,7 +1,8 @@
-import React, {useState} from 'react';
+import React, {memo, useMemo, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {BrandTile, Button, Chip, Coin, IconBox, Text} from '../../components/atoms';
 import {Card, EmptyState, ListItem, Segmented, Stat, StatRow} from '../../components/molecules';
+import {ListLayout} from '../../components/templates/ListLayout';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {BRANDS, VOUCHER_BRANDS, voucherValues} from '../../data/catalog';
@@ -10,10 +11,24 @@ import {redeem} from '../../features/rewards/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {space, size} from '../../theme';
+import type {LedgerEntry, Lot} from '../../types/models';
 import {coinValue, fmt, fmtDate, fmtDateTime, inr} from '../../utils/format';
 import {daysTo, LIFE_DAYS, planBurn, RULES, SILVER} from '../../utils/rules';
 
 const KIND = {earn: 'Earned', bonus: 'Bonus', burn: 'Used', expire: 'Expired'} as const;
+
+const EntryRow = memo(({entry: e}: {entry: LedgerEntry}) => (
+  <ListItem left={<IconBox name={e.coins > 0 ? 'plus' : 'clock'} tone={e.coins > 0 ? 'good' : 'rose'} s={size.back} />} title={e.desc} sub={`${KIND[e.kind]} · ${fmtDateTime(e.ts)}`}
+    right={<Text variant="title" color={e.coins > 0 ? 'good' : 'rose'}>{e.coins > 0 ? '+' : ''}{fmt(e.coins)}</Text>} />
+));
+const LotRow = memo(({lot: l, first}: {lot: Lot; first: boolean}) => (
+  <Card>
+    <View style={styles.between}><Text variant="bodyBold">{l.src}</Text><Text variant="title">{fmt(l.left)}</Text></View>
+    <Text variant="small" color={daysTo(l.exp) <= 7 ? 'bad' : 'muted'}>of {fmt(l.amt)} · expires {fmtDate(l.exp)}{first ? ' · Used first' : ''}</Text>
+  </Card>
+));
+const ledgerKey = (x: LedgerEntry | Lot) => ('kind' in x ? `entry${x.id}` : `lot${x.id}`);
+const ledgerRow = ({item, index}: {item: LedgerEntry | Lot; index: number}) => ('kind' in item ? <EntryRow entry={item} /> : <LotRow lot={item} first={index === 0} />);
 
 export const LedgerScreen = ({navigation}: ScreenProps<'Ledger'>) => {
   const t = useT();
@@ -22,9 +37,11 @@ export const LedgerScreen = ({navigation}: ScreenProps<'Ledger'>) => {
   const totals = useAppSelector(selectTotals);
   const expiry = useAppSelector(selectExpiry);
   const [view, setView] = useState('History');
-  const lots = ledger.lots.filter(l => l.left > 0).sort((a, b) => a.exp - b.exp);
+  const lots = useMemo(() => ledger.lots.filter(l => l.left > 0).sort((a, b) => a.exp - b.exp), [ledger.lots]);
+  const history = view === 'History';
   return (
-    <ScreenLayout title={t('Coin ledger')} onBack={() => navigation.goBack()}>
+    <ListLayout<LedgerEntry | Lot> title={t('Coin ledger')} onBack={() => navigation.goBack()} data={history ? ledger.entries : lots} keyOf={ledgerKey} renderItem={ledgerRow} gap="lg"
+      empty={history ? undefined : <EmptyState text="No Coins to show." />} after={<Button variant="link" label={t('How Coins work')} onPress={() => navigation.navigate('HowCoins')} />}>
       <Card>
         <Text variant="eyebrow" color="copperHi">AVAILABLE COINS</Text>
         <Text variant="big">{fmt(coins)}</Text>
@@ -35,17 +52,7 @@ export const LedgerScreen = ({navigation}: ScreenProps<'Ledger'>) => {
       <Button label={t('Send Coins')} icon="send" disabled={!coins} onPress={() => navigation.navigate('SendCoins')} />
       <Button variant="link" label={t('Coin transfers')} onPress={() => navigation.navigate('CoinTransfers')} />
       <Segmented options={['History', 'Coin lots (FIFO)']} value={view} onChange={setView} />
-      {view === 'History' ? ledger.entries.map(e => (
-        <ListItem key={e.id} left={<IconBox name={e.coins > 0 ? 'plus' : 'clock'} tone={e.coins > 0 ? 'good' : 'rose'} s={size.back} />} title={e.desc} sub={`${KIND[e.kind]} · ${fmtDateTime(e.ts)}`}
-          right={<Text variant="title" color={e.coins > 0 ? 'good' : 'rose'}>{e.coins > 0 ? '+' : ''}{fmt(e.coins)}</Text>} />
-      )) : lots.length ? lots.map((l, i) => (
-        <Card key={l.id}>
-          <View style={styles.between}><Text variant="bodyBold">{l.src}</Text><Text variant="title">{fmt(l.left)}</Text></View>
-          <Text variant="small" color={daysTo(l.exp) <= 7 ? 'bad' : 'muted'}>of {fmt(l.amt)} · expires {fmtDate(l.exp)}{i === 0 ? ' · Used first' : ''}</Text>
-        </Card>
-      )) : <EmptyState text="No Coins to show." />}
-      <Button variant="link" label={t('How Coins work')} onPress={() => navigation.navigate('HowCoins')} />
-    </ScreenLayout>
+    </ListLayout>
   );
 };
 

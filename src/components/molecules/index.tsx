@@ -14,6 +14,11 @@ export const Card = ({children, style, onPress}: {children: ReactNode; style?: S
     : <View style={look}>{children}</View>;
 };
 
+/** One row of a long card. Together the rows of a list look like one Card, and each can be drawn on its own. */
+export const CardRow = ({first, last, children}: {first: boolean; last: boolean; children: ReactNode}) => (
+  <View style={[styles.cardRow, glassStyles.row, first && styles.cardTop, last && styles.cardEnd]}>{children}</View>
+);
+
 export const Section = ({title, action, onAction, children}: {title?: string; action?: string; onAction?: () => void; children: ReactNode}) => (
   <View style={styles.section}>
     {title ? (
@@ -173,6 +178,9 @@ export const OtpBoxes = ({value, onChange, invalid}: {value: string; onChange: (
 
 const styles = StyleSheet.create({
   card: {borderRadius: radius.xl, padding: space.lg, gap: space.sm},
+  cardRow: {borderLeftWidth: size.border, borderRightWidth: size.border, paddingHorizontal: space.lg, paddingBottom: space.sm},
+  cardTop: {borderTopWidth: size.border, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: space.lg},
+  cardEnd: {borderBottomWidth: size.border, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl, paddingBottom: space.lg},
   section: {gap: space.md, marginTop: space.sm},
   between: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
   band: {borderRadius: radius.lg, padding: space.xl, gap: space.xs},

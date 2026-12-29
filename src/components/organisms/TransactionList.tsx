@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {memo} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {Transaction, TxStatus} from '../../types/models';
 import {size, space, Tone} from '../../theme';
@@ -9,25 +9,25 @@ import {Card} from '../molecules';
 export const statusLabel: Record<TxStatus, [string, Tone]> = {
   success: ['Success', 'good'], refund_pending: ['Refund pending', 'warn'], refunded: ['Refunded', 'sky'], failed: ['Failed', 'bad'],
 };
+export const TransactionRow = memo(({item: t, onPress}: {item: Transaction; onPress: (id: string) => void}) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={t.title} onPress={() => onPress(t.id)}>
+    <Card style={styles.row}>
+      <BrandTile id={t.brand} s={size.tile} />
+      <View style={styles.grow}>
+        <Text variant="label" numberOfLines={1}>{t.title}</Text>
+        <Text variant="small" color="muted">{fmtDateTime(t.ts)} · {t.method}</Text>
+        <View style={styles.tags}>
+          <Badge label={statusLabel[t.status][0]} tone={statusLabel[t.status][1]} />
+          {t.status === 'success' && t.coins ? <Text variant="small" color="copper">+{fmt(t.coins)} Coins</Text> : null}
+        </View>
+      </View>
+      <Text variant="title" style={styles.amount}>{money(paidTotal(t))}</Text>
+    </Card>
+  </Pressable>
+));
+/** For a few rows inside a page. A whole page of them uses ListLayout with TransactionRow. */
 export const TransactionList = ({items, onPress}: {items: Transaction[]; onPress: (id: string) => void}) => (
-  <View style={styles.list}>
-    {items.map(t => (
-      <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={t.title} onPress={() => onPress(t.id)}>
-        <Card style={styles.row}>
-          <BrandTile id={t.brand} s={size.tile} />
-          <View style={styles.grow}>
-            <Text variant="label" numberOfLines={1}>{t.title}</Text>
-            <Text variant="small" color="muted">{fmtDateTime(t.ts)} · {t.method}</Text>
-            <View style={styles.tags}>
-              <Badge label={statusLabel[t.status][0]} tone={statusLabel[t.status][1]} />
-              {t.status === 'success' && t.coins ? <Text variant="small" color="copper">+{fmt(t.coins)} Coins</Text> : null}
-            </View>
-          </View>
-          <Text variant="title" style={styles.amount}>{money(paidTotal(t))}</Text>
-        </Card>
-      </Pressable>
-    ))}
-  </View>
+  <View style={styles.list}>{items.map(t => <TransactionRow key={t.id} item={t} onPress={onPress} />)}</View>
 );
 const styles = StyleSheet.create({
   list: {gap: space.md},

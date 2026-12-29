@@ -38,6 +38,8 @@ export const glass = {
    */
   fill: 'linear-gradient(180deg, rgba(255,255,255,0.30), rgba(255,255,255,0) 2.5px), linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03))',
   border: 'rgba(255,255,255,0.18)',
+  /** One row of a card that is drawn row by row. A flat tone, so that no seams show between the rows. */
+  row: 'rgba(255,255,255,0.075)',
   tileShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 10px rgba(2,6,20,0.40)',
   /** Coloured banners. */
   bannerBorder: 'rgba(255,255,255,0.18)',

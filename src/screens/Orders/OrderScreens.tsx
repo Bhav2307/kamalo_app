@@ -1,18 +1,34 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {Badge, Button, glassStyles, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, Row, Stat, StatRow} from '../../components/molecules';
-import {statusLabel, TransactionList} from '../../components/organisms/TransactionList';
+import {statusLabel, TransactionRow} from '../../components/organisms/TransactionList';
+import {ListLayout} from '../../components/templates/ListLayout';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {selectOrder, selectOrders} from '../../features/orders/selectors';
 import {loadOrder, resumePayments, revealOrder} from '../../features/orders/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, radius, size, space} from '../../theme';
+import type {Transaction} from '../../types/models';
 import {copy} from '../../utils/clipboard';
 import {fmt, fmtDate, fmtDateTime, money, paidTotal} from '../../utils/format';
 
 const FILTERS = ['All', 'Gift cards', 'Bills', 'Products', 'Refunds'];
+
+const inFilter = (x: Transaction, filter: string): boolean => {
+  if (filter === 'Gift cards') {return x.kind === 'giftcard';}
+  if (filter === 'Bills') {return x.kind === 'bill';}
+  if (filter === 'Products') {return x.kind === 'product';}
+  if (filter === 'Refunds') {return x.status === 'refund_pending' || x.status === 'refunded';}
+  return ['giftcard', 'bill', 'product', 'offer'].includes(x.kind);
+};
+const keyOf = (x: Transaction) => x.id;
+/** Draws one order. It stays the same between renders, so that the rows do too. */
+const useOrderRow = (navigate: (screen: 'OrderDetails', params: {id: string}) => void) => {
+  const open = useCallback((id: string) => navigate('OrderDetails', {id}), [navigate]);
+  return useCallback(({item}: {item: Transaction}) => <TransactionRow item={item} onPress={open} />, [open]);
+};
 
 export const OrdersScreen = ({navigation}: ScreenProps<'Orders'>) => {
   const t = useT();
@@ -20,19 +36,13 @@ export const OrdersScreen = ({navigation}: ScreenProps<'Orders'>) => {
   useEffect(() => {dispatch(resumePayments());}, [dispatch]);
   const all = useAppSelector(selectOrders);
   const [filter, setFilter] = useState('All');
-  const list = all.filter(x => {
-    if (filter === 'Gift cards') {return x.kind === 'giftcard';}
-    if (filter === 'Bills') {return x.kind === 'bill';}
-    if (filter === 'Products') {return x.kind === 'product';}
-    if (filter === 'Refunds') {return x.status === 'refund_pending' || x.status === 'refunded';}
-    return ['giftcard', 'bill', 'product', 'offer'].includes(x.kind);
-  });
+  const list = useMemo(() => all.filter(x => inFilter(x, filter)), [all, filter]);
+  const row = useOrderRow(navigation.navigate);
   return (
-    <ScreenLayout title={t('My Orders')} onBack={() => navigation.goBack()}>
+    <ListLayout title={t('My Orders')} onBack={() => navigation.goBack()} data={list} keyOf={keyOf} renderItem={row} gap="md"
+      empty={<EmptyState text="No orders here yet." action="Start shopping" onAction={() => navigation.popTo('Tabs', {screen: 'Shop'})} />}>
       <ChipRow options={FILTERS} value={filter} onChange={setFilter} />
-      {list.length ? <TransactionList items={list} onPress={id => navigation.navigate('OrderDetails', {id})} />
-        : <EmptyState text="No orders here yet." action="Start shopping" onAction={() => navigation.popTo('Tabs', {screen: 'Shop'})} />}
-    </ScreenLayout>
+    </ListLayout>
   );
 };
 
@@ -41,13 +51,16 @@ export const TransactionsScreen = ({navigation}: ScreenProps<'Transactions'>) =>
   const dispatch = useAppDispatch();
   useEffect(() => {dispatch(resumePayments());}, [dispatch]);
   const all = useAppSelector(selectOrders);
-  const ok = all.filter(x => x.status === 'success');
+  const totals = useMemo(() => {
+    const ok = all.filter(x => x.status === 'success');
+    return {paid: ok.reduce((s, x) => s + paidTotal(x), 0), coins: ok.reduce((s, x) => s + x.coins, 0)};
+  }, [all]);
+  const row = useOrderRow(navigation.navigate);
   return (
-    <ScreenLayout title={t('Transactions')} onBack={() => navigation.goBack()}>
-      <StatRow><Stat label="Total paid" value={money(ok.reduce((s, x) => s + paidTotal(x), 0))} /><Stat label="Coins earned" value={fmt(ok.reduce((s, x) => s + x.coins, 0))} tone="copperHi" /></StatRow>
-      {all.length ? <TransactionList items={all} onPress={id => navigation.navigate('OrderDetails', {id})} /> : <EmptyState text="No transactions yet." />}
-      <Button variant="ghost" label="View Coin ledger" onPress={() => navigation.navigate('Ledger')} />
-    </ScreenLayout>
+    <ListLayout title={t('Transactions')} onBack={() => navigation.goBack()} data={all} keyOf={keyOf} renderItem={row} gap="md"
+      empty={<EmptyState text="No transactions yet." />} after={<Button variant="ghost" label="View Coin ledger" onPress={() => navigation.navigate('Ledger')} />}>
+      <StatRow><Stat label="Total paid" value={money(totals.paid)} /><Stat label="Coins earned" value={fmt(totals.coins)} tone="copperHi" /></StatRow>
+    </ListLayout>
   );
 };
 

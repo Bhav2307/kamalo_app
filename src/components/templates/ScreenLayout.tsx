@@ -5,10 +5,9 @@ import {colors, radius, size, space} from '../../theme';
 import {glassStyles, Icon, Lights, ScrollMotion, Text} from '../atoms';
 
 export interface Props {title?: string; onBack?: () => void; action?: ReactNode; header?: ReactNode; footer?: ReactNode; children: ReactNode; onRefresh?: () => void; refreshing?: boolean; /** Lets `Reveal` blocks follow the scroll position. */ motion?: boolean; /** Extra room below the content, for the floating dock. */ bottomSpace?: number}
-export const ScreenLayout = ({title, onBack, action, header, footer, children, onRefresh, refreshing = false, motion, bottomSpace = 0}: Props) => {
+/** The page around the content: the lights, the title bar and the footer. */
+export const ScreenFrame = ({title, onBack, action, header, footer, children}: Pick<Props, 'title' | 'onBack' | 'action' | 'header' | 'footer' | 'children'>) => {
   const insets = useSafeAreaInsets();
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const onScroll = useMemo(() => (motion ? Animated.event([{nativeEvent: {contentOffset: {y: scrollY}}}], {useNativeDriver: true}) : undefined), [motion, scrollY]);
   return (
     <View style={[styles.screen, glassStyles.page, {paddingTop: insets.top}]}>
       <Lights />
@@ -20,12 +19,22 @@ export const ScreenLayout = ({title, onBack, action, header, footer, children, o
           {action}
         </View>
       ) : null}
+      {children}
+      {footer}
+    </View>
+  );
+};
+export const ScreenLayout = ({title, onBack, action, header, footer, children, onRefresh, refreshing = false, motion, bottomSpace = 0}: Props) => {
+  const insets = useSafeAreaInsets();
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const onScroll = useMemo(() => (motion ? Animated.event([{nativeEvent: {contentOffset: {y: scrollY}}}], {useNativeDriver: true}) : undefined), [motion, scrollY]);
+  return (
+    <ScreenFrame title={title} onBack={onBack} action={action} header={header} footer={footer}>
       <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={[styles.body, {paddingBottom: space.xxxl + bottomSpace + (footer ? 0 : insets.bottom)}]} keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.copperHi]} progressBackgroundColor={colors.surfaceRaised} tintColor={colors.copperHi} /> : undefined}>
         <ScrollMotion.Provider value={motion ? scrollY : null}>{children}</ScrollMotion.Provider>
       </Animated.ScrollView>
-      {footer}
-    </View>
+    </ScreenFrame>
   );
 };
 const styles = StyleSheet.create({
