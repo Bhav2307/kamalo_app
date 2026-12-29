@@ -6,7 +6,7 @@ export type RootParams = {
   Login: undefined; Otp: undefined; Intro: undefined; ProfileSetup: undefined; Interests: undefined; WelcomeGift: undefined;
   Tabs: {screen: keyof TabParams} | undefined;
   Profile: undefined; PersonalDetails: undefined; Language: undefined; NotificationSettings: undefined; Notifications: undefined;
-  Ledger: undefined; HowCoins: undefined; Vouchers: undefined; Orders: undefined; Transactions: undefined;
+  Ledger: undefined; HowCoins: undefined; CoinTransfers: undefined; Vouchers: undefined; Orders: undefined; Transactions: undefined;
   OrderDetails: {id: string}; RefundStatus: {id: string};
   Help: undefined; Chat: undefined; TicketForm: undefined; Tickets: undefined;
   Kyc: undefined; Wallet: undefined; Card: undefined; Money: undefined; Loan: {key: string}; RaiseFunds: undefined; Business: undefined;
@@ -14,7 +14,7 @@ export type RootParams = {
   Scanner: undefined; ManualUpi: undefined; UpiPay: {pa: string; pn: string; am?: number | null; tn?: string; mc?: string; verified?: boolean; merchant?: boolean}; QrResult: {text: string};
   OfferSheet: {id: string; booster?: boolean; first?: boolean}; ProductSheet: {name: string}; MerchantSheet: {name: string};
   RedeemSheet: undefined; VoucherSheet: {brand: string}; Payment: {request: PayRequest};
-  AddMoney: undefined; SendMoney: undefined; AutoAdd: undefined; ReferSheet: undefined;
+  AddMoney: undefined; SendMoney: undefined; SendCoins: undefined; AutoAdd: undefined; ReferSheet: undefined;
 };
 export type ScreenProps<T extends keyof RootParams> = NativeStackScreenProps<RootParams, T>;
 

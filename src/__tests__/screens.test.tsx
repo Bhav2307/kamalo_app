@@ -105,13 +105,13 @@ describe('flows', () => {
     const mandate = s.auto.mandates[0].id;
     const routes: [string, object?][] = [
       ['Tabs', {screen: 'Home'}], ['Tabs', {screen: 'Shop'}], ['Tabs', {screen: 'Auto'}], ['Tabs', {screen: 'Fincado'}],
-      ['Profile'], ['PersonalDetails'], ['Language'], ['NotificationSettings'], ['Notifications'], ['Ledger'], ['HowCoins'], ['Vouchers'],
+      ['Profile'], ['PersonalDetails'], ['Language'], ['NotificationSettings'], ['Notifications'], ['Ledger'], ['CoinTransfers'], ['HowCoins'], ['Vouchers'],
       ['Orders'], ['Transactions'], ['OrderDetails', {id: order}], ['RefundStatus', {id: order}], ['Help'], ['Chat'], ['TicketForm'], ['Tickets'],
       ['Kyc'], ['Wallet'], ['Card'], ['Money'], ['Loan', {key: 'personal'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}],
       ['AutoApprove', {purpose: 'Rent', amount: 15000}], ['MandateDetails', {id: mandate}], ['Scanner'], ['ManualUpi'],
       ['UpiPay', {pa: 'a@upi', pn: 'Test Store'}], ['QrResult', {text: 'hello'}],
       ['OfferSheet', {id: 'blk', booster: true}], ['ProductSheet', {name: 'x'}], ['MerchantSheet', {name: 'x'}], ['RedeemSheet'], ['VoucherSheet', {brand: 'amz'}],
-      ['AddMoney'], ['SendMoney'], ['AutoAdd'], ['ReferSheet'],
+      ['AddMoney'], ['SendMoney'], ['SendCoins'], ['AutoAdd'], ['ReferSheet'],
     ];
     const {PRODUCTS, MERCHANTS} = require('../data/catalog');
     for (const [name, params] of routes) {

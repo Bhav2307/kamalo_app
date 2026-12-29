@@ -32,6 +32,8 @@ export const LedgerScreen = ({navigation}: ScreenProps<'Ledger'>) => {
         <StatRow><Stat plain label="Earned" value={fmt(totals.earned)} tone="good" /><Stat plain label="Used" value={fmt(totals.used)} tone="rose" /><Stat plain label="Expired" value={fmt(totals.expired)} tone="muted" /></StatRow>
         {expiry.next.coins ? <ListItem title={`${fmt(expiry.next.coins)} Coins expire in ${expiry.next.days} days`} right={<Button small label="USE" onPress={() => navigation.navigate('Vouchers')} />} /> : null}
       </Card>
+      <Button label={t('Send Coins')} icon="send" disabled={!coins} onPress={() => navigation.navigate('SendCoins')} />
+      <Button variant="link" label={t('Coin transfers')} onPress={() => navigation.navigate('CoinTransfers')} />
       <Segmented options={['History', 'Coin lots (FIFO)']} value={view} onChange={setView} />
       {view === 'History' ? ledger.entries.map(e => (
         <ListItem key={e.id} left={<IconBox name={e.coins > 0 ? 'plus' : 'clock'} tone={e.coins > 0 ? 'good' : 'rose'} s={size.back} />} title={e.desc} sub={`${KIND[e.kind]} · ${fmtDateTime(e.ts)}`}

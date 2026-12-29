@@ -27,9 +27,10 @@ export const toTransaction = (o: ServerOrder): Transaction => {
 export const toLedger = (lots: ServerLot[], entries: ServerLedgerEntry[]): Ledger => ({
   lots: lots.map(l => ({id: l.id, amt: l.amount, left: l.left, earned: ts(l.earned_at), exp: ts(l.expires_at), src: l.source})),
   entries: entries.map(e => ({
-    id: e.id, ts: ts(e.at), kind: e.kind === 'burn' || e.kind === 'expire' || e.kind === 'bonus' ? e.kind : 'earn',
+    // A kind the app does not know (such as a Coin transfer) counts as used when its amount is negative.
+    id: e.id, ts: ts(e.at), kind: e.kind === 'burn' || e.kind === 'expire' || e.kind === 'bonus' ? e.kind : e.coins < 0 ? 'burn' : 'earn',
     // The app keeps debits negative. The backend sends the size with the kind.
-    coins: e.kind === 'burn' || e.kind === 'expire' ? -Math.abs(e.coins) : Math.abs(e.coins), desc: e.desc, lots: e.lots ?? [],
+    coins: e.kind === 'burn' || e.kind === 'expire' || e.coins < 0 ? -Math.abs(e.coins) : Math.abs(e.coins), desc: e.desc, lots: e.lots ?? [],
   })),
 });
 

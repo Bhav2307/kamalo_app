@@ -11,6 +11,7 @@ import * as B from '../screens/Bills/BillScreens';
 import {BusinessScreen} from '../screens/Business/BusinessScreen';
 import {CardScreen} from '../screens/Card/CardScreen';
 import * as C from '../screens/Coins/CoinScreens';
+import * as T from '../screens/Coins/TransferScreens';
 import {FincadoScreen} from '../screens/Fincado/FincadoScreen';
 import {HomeScreen} from '../screens/Home/HomeScreen';
 import {KycScreen} from '../screens/Kyc/KycScreen';
@@ -60,7 +61,7 @@ const screens = {
   Tabs,
   Profile: P.ProfileScreen, PersonalDetails: P.PersonalDetailsScreen, Language: P.LanguageScreen,
   NotificationSettings: N.NotificationSettingsScreen, Notifications: N.NotificationsScreen,
-  Ledger: C.LedgerScreen, HowCoins: C.HowCoinsScreen, Vouchers: C.VouchersScreen,
+  Ledger: C.LedgerScreen, HowCoins: C.HowCoinsScreen, Vouchers: C.VouchersScreen, CoinTransfers: T.CoinTransfersScreen,
   Orders: Or.OrdersScreen, Transactions: Or.TransactionsScreen, OrderDetails: Or.OrderDetailsScreen, RefundStatus: Or.RefundStatusScreen,
   Help: Su.HelpScreen, Chat: Su.ChatScreen, TicketForm: Su.TicketFormScreen, Tickets: Su.TicketsScreen,
   Kyc: KycScreen, Wallet: W.WalletScreen, Card: CardScreen, Money: M.MoneyScreen, Loan: M.LoanScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
@@ -69,7 +70,7 @@ const screens = {
 };
 const sheets = {
   OfferSheet: O.OfferSheet, ProductSheet: O.ProductSheet, MerchantSheet: O.MerchantSheet, RedeemSheet: O.RedeemSheet, VoucherSheet: C.VoucherSheet,
-  Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet,
+  Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet,
 };
 
 export const RootNavigator = ({initial}: {initial: 'Login' | 'Tabs'}) => (

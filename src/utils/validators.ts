@@ -25,6 +25,10 @@ export const messages = {
   walletBalance: 'Not enough wallet balance',
   walletLow: 'Wallet balance is low. Add money or pick another method.',
   payUnknown: 'We could not confirm this payment. Check My Orders before you pay again.',
+  coins: 'Enter how many Coins to send',
+  coinBalance: 'Not enough Coins',
+  ownNumber: 'You cannot send Coins to your own number',
+  transferUnknown: 'We could not confirm this transfer. Tap Send again: the Coins will not be sent twice.',
   ticket: 'Add a few more details (at least 10 characters)',
   kfs: 'Please accept the Key Fact Statement',
   shopUpi: 'UPI ID looks like name@bank',
@@ -36,3 +40,8 @@ export const sendMoneyError = (amount: number, balance: number): string | null =
   !(amount > 0) ? messages.amount : amount > balance ? messages.walletBalance : null;
 export const upiAmountError = (amount: number): string | null =>
   !(amount >= 1) ? messages.amount : amount > PAY_LIMITS.upiPerPayment ? messages.upiLimit : null;
+/** The lowest and highest number of Coins are the server's to check, because they can change there. */
+export const coinRecipientError = (phone: string, own: string): string | null =>
+  !isMobile(phone) ? messages.mobile : phone === own.replace(/\D/g, '').slice(-10) ? messages.ownNumber : null;
+export const coinAmountError = (coins: number, balance: number): string | null =>
+  !(Number.isInteger(coins) && coins > 0) ? messages.coins : coins > balance ? messages.coinBalance : null;

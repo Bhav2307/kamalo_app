@@ -36,6 +36,9 @@ export const endpoints = {
   coinBreakdown: '/v1/rewards/breakdown',
   coinJourney: '/v1/rewards/journey',
   lots: '/v1/rewards/lots',
+  coinTransferQuote: '/v1/coins/transfers/quote',
+  /** POST sends Coins, GET lists the past transfers. */
+  coinTransfers: '/v1/coins/transfers',
   paymentQuote: '/v1/payments/quote',
   orders: '/v1/orders?limit=100',
   transactions: '/v1/orders/transactions?limit=100',
