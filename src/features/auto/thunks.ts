@@ -5,7 +5,7 @@ import {toMandate} from '../sync/mappers';
 import {approveMandate, cancelMandate, mandateIntent, setMandateOn} from './api';
 import {autoActions} from './slice';
 
-/** The server first creates the mandate ("awaiting approval"). The user's PIN has been taken by the time this runs, so it is approved at once. */
+/** The server first creates the mandate ("awaiting approval"). The user has agreed to the terms by the time this runs, so it is approved at once. The app never asks for a UPI PIN. */
 export const createMandate = createAsyncThunk('auto/create', async ({purpose, amount}: {purpose: string; amount: number}) => {
   const intent = await mandateIntent(purpose, amount);
   if (!intent?.id) {throw new Error('Could not set up AutoPay. Please try again.');}

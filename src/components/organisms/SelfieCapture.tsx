@@ -1,0 +1,104 @@
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {AppState, Image, Linking, PermissionsAndroid, Platform, StyleSheet, View} from 'react-native';
+import {Camera, CameraType} from 'react-native-camera-kit';
+import type {CameraApi} from 'react-native-camera-kit';
+import {colors, radius, size, space} from '../../theme';
+import {Button, Icon, Text} from '../atoms';
+import {Card} from '../molecules';
+
+export interface SelfiePhoto {uri: string; name: string}
+type Permission = 'unknown' | 'granted' | 'denied';
+
+const CAPTURE_TIMEOUT_MS = 10000;
+/** On Android the library never answers if the camera is not ready, so the wait has an end. */
+const capture = async (camera: CameraApi): Promise<SelfiePhoto> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const {uri, name} = await Promise.race([
+      camera.capture(),
+      new Promise<never>((_, reject) => {timer = setTimeout(() => reject(new Error('The camera did not answer')), CAPTURE_TIMEOUT_MS);}),
+    ]);
+    if (!uri) {throw new Error('The camera gave no photo');}
+    return {uri: /^[a-z]+:/i.test(uri) ? uri : `file://${uri}`, name};
+  } finally {clearTimeout(timer);}
+};
+
+interface Props {
+  busy: boolean;
+  onSubmit: (photo: SelfiePhoto) => void;
+  /** The user threw the photo away, so an error about it no longer applies. */
+  onRetake?: () => void;
+}
+/** Front camera, then a preview where the user keeps the photo or takes another. */
+export const SelfieCapture = ({busy, onSubmit, onRetake}: Props) => {
+  const camera = useRef<CameraApi>(null);
+  const [started, setStarted] = useState(false);
+  const [permission, setPermission] = useState<Permission>('unknown');
+  const [taking, setTaking] = useState(false);
+  const [photo, setPhoto] = useState<SelfiePhoto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const ask = async () => {
+    setStarted(true); setError(null);
+    // iOS asks by itself when the camera view opens.
+    if (Platform.OS !== 'android') {setPermission('granted'); return;}
+    const res = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
+    setPermission(res === PermissionsAndroid.RESULTS.GRANTED ? 'granted' : 'denied');
+  };
+  /** Reads the permission without asking. iOS answers -1 while its question is still open, so only `false` is a refusal. */
+  const recheck = useCallback(async () => {
+    if (Platform.OS === 'android') {
+      if (await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA)) {setPermission('granted');}
+    } else if ((await camera.current?.checkDeviceCameraAuthorizationStatus()) === false) {setPermission('denied');}
+  }, []);
+  const live = started && permission === 'granted' && !photo;
+  useEffect(() => {if (live) {recheck().catch(() => {});}}, [live, recheck]);
+  // Coming back from the permission question or from the phone's settings.
+  useEffect(() => {
+    if (!started) {return;}
+    const sub = AppState.addEventListener('change', state => {if (state === 'active') {recheck().catch(() => {});}});
+    return () => sub.remove();
+  }, [started, recheck]);
+
+  const take = async () => {
+    if (!camera.current || taking) {return;}
+    setTaking(true); setError(null);
+    try {setPhoto(await capture(camera.current));} catch {setError('Could not take the photo. Try again.');}
+    setTaking(false);
+  };
+  const retake = () => {setPhoto(null); setError(null); onRetake?.();};
+
+  if (permission === 'denied') {
+    return (
+      <Card>
+        <Text color="muted">Camera permission is off. Allow camera access for KAMALO to take your selfie.</Text>
+        <Button label="Open settings" onPress={() => {Linking.openSettings().catch(() => {});}} />
+        <Button variant="link" label="Try again" onPress={ask} />
+      </Card>
+    );
+  }
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.frame}>
+        {photo ? <Image source={{uri: photo.uri}} style={styles.fill} resizeMode="cover" accessibilityLabel="Your selfie" />
+          : live ? <Camera ref={camera} style={styles.fill} cameraType={CameraType.Front} onError={() => setError('The camera could not start. Go back and try again.')} />
+            : <Icon name="user" color="muted" size={size.coinXl} />}
+      </View>
+      {error ? <Text color="bad" center>{error}</Text> : null}
+      <Text color="muted" center>{photo ? 'Is your face clear and fully visible?' : 'Keep your face inside the frame, in good light. Remove a cap or sunglasses.'}</Text>
+      {photo ? (
+        <>
+          <Text variant="small" color="muted" center>Test version: this photo is not sent or checked yet.</Text>
+          <Button label="Use this photo" loading={busy} onPress={() => onSubmit(photo)} />
+          <Button variant="ghost" label="Retake" disabled={busy} onPress={retake} />
+        </>
+      ) : live ? <Button label="Take photo" loading={taking} onPress={take} />
+        : <Button label="Start selfie check" onPress={ask} />}
+    </View>
+  );
+};
+const styles = StyleSheet.create({
+  wrap: {alignItems: 'center', gap: space.md},
+  frame: {width: size.qrFrame, aspectRatio: 3 / 4, borderRadius: radius.lg, overflow: 'hidden', borderWidth: size.border * 2, borderColor: colors.copper, alignItems: 'center', justifyContent: 'center'},
+  fill: {width: '100%', height: '100%'},
+});

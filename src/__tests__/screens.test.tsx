@@ -96,6 +96,15 @@ describe('flows', () => {
     act(() => {tree.unmount();});
   });
 
+  it('approves AutoPay without asking for a UPI PIN', async () => {
+    const tree = await mount('Tabs');
+    await go('AutoApprove', {purpose: 'Rent', amount: 15000});
+    expect(textOf(tree)).not.toContain('UPI PIN');
+    await press(tree, 'Approve AutoPay');
+    expect(textOf(tree)).toContain('AutoPay active');
+    act(() => {tree.unmount();});
+  });
+
   it('opens every screen without crashing', async () => {
     const tree = await mount('Tabs');
     act(() => {store.dispatch(loadHome());});

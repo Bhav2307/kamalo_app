@@ -15,7 +15,7 @@ const paths = {
   money: 'M3 7h18v10H3zM12 9.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5z', bolt: 'M13 2L4 14h7l-1 8 9-12h-7l1-8z', drop: 'M12 3s7 7 7 12a7 7 0 01-14 0c0-5 7-12 7-12z',
   wifi: 'M2 9a15 15 0 0120 0M5 13a10 10 0 0114 0M9 17a4 4 0 016 0M12 20h.01', send: 'M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z', store: 'M4 10v10h16V10M3 10l2-6h14l2 6H3zm7 10v-6h4v6',
   arrow: 'M5 12h14M13 6l6 6-6 6', percent: 'M5 19L19 5M7 4.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5zM17 14.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5z',
-  snow: 'M12 3v18M4 7.500l16 9M20 7.500l-16 9',
+  calendar: 'M4 6h16v15H4zM4 11h16M8 3v5M16 3v5', snow: 'M12 3v18M4 7.500l16 9M20 7.500l-16 9',
 } as const;
 export type IconName = keyof typeof paths;
 export interface IconProps {name: IconName; color?: Tone | 'text' | 'faint' | 'ink' | 'white' | 'copperHi' | 'cream' | 'copperDot'; size?: number}

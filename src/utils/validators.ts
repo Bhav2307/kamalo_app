@@ -1,5 +1,6 @@
 export const isMobile = (v: string): boolean => /^[6-9]\d{9}$/.test(v);
 export const isPan = (v: string): boolean => /^[A-Z]{5}\d{4}[A-Z]$/.test(v.toUpperCase());
+export const isAadhaar = (v: string): boolean => /^\d{12}$/.test(v);
 export const isDob = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v) && Date.parse(v) < Date.now();
 export const isEmail = (v: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 export const isPinCode = (v: string): boolean => /^[1-9]\d{5}$/.test(v);
@@ -14,6 +15,7 @@ export const messages = {
   otp: 'That code is incorrect. Check the SMS and try again.',
   name: 'Enter your name',
   pan: 'PAN looks like ABCDE1234F: 5 letters, 4 numbers, 1 letter',
+  aadhaar: 'Enter your 12-digit Aadhaar number',
   consent: 'Please give consent to continue',
   consumer: 'Enter a valid number (at least 6 characters)',
   recharge: 'Enter a valid 10-digit number',
@@ -22,7 +24,7 @@ export const messages = {
   // Getters, because the server can change the limits after this file is loaded.
   get upiLimit() {return `UPI allows up to ${inr(PAY_LIMITS.upiPerPayment)} per payment`;},
   get walletMin() {return `Minimum ${inr(PAY_LIMITS.walletMinTopup)}`;},
-  dob: 'Enter your date of birth as YYYY-MM-DD',
+  dob: 'Choose your date of birth',
   income: 'Enter your monthly income',
   walletBalance: 'Not enough wallet balance',
   walletLow: 'Wallet balance is low. Add money or pick another method.',
@@ -37,7 +39,7 @@ export const messages = {
   unknown: 'Something went wrong. Try again.',
   loadUnknown: 'We could not confirm this yet. Tap Check again: the card will not be loaded twice.',
   ownNumberMoney: 'You cannot send money to your own number',
-  sendUnknown: 'We could not confirm this payment. Enter your PIN to try again: the money will not be sent twice.',
+  sendUnknown: 'We could not confirm this payment. Tap Send again: the money will not be sent twice.',
   transferUnknown: 'We could not confirm this transfer. Tap Send again: the Coins will not be sent twice.',
   ticket: 'Add a few more details (at least 10 characters)',
   kfs: 'Please accept the Key Fact Statement',

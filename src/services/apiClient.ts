@@ -1,3 +1,4 @@
+import {endpoints} from './endpoints';
 import {env} from './env';
 
 export class ApiError extends Error {
@@ -22,6 +23,14 @@ export interface SessionHandlers {
 }
 let session: SessionHandlers | null = null;
 export const setSessionHandlers = (h: SessionHandlers | null) => {session = h;};
+
+/** Called when the server refuses something the user started because their KYC is not enough. */
+type KycHandler = (message: string) => void;
+let onKycNeeded: KycHandler | null = null;
+export const setKycHandler = (h: KycHandler | null) => {onKycNeeded = h;};
+/** Only what the user starts. The card balance is read when its screen opens, so it must not move the user to another screen. */
+const startedByUser = (method: string, path: string): boolean =>
+  method !== 'GET' && /^\/v1\/(wallet|payments\/intents)\b/.test(path) && path !== endpoints.prepaidBalance;
 
 export const setFetch = (f: FetchLike | null) => {fetchImpl = f;};
 export const setTokenProvider = (p: () => string | null) => {tokenProvider = p;};
@@ -69,6 +78,7 @@ const request = async <T>(method: Method, path: string, body?: unknown, noRefres
       const e = (isEnvelope(raw) ? raw : (raw ?? {})) as {error?: string; reason?: string; info?: string; message?: string; retryable?: boolean};
       const retryable = e.retryable ?? [429, 502, 503, 504].includes(response.status);
       const data = isEnvelope(raw) ? raw.data : (raw as {data?: unknown} | null)?.data;
+      if (response.status === 403 && startedByUser(method, path)) {onKycNeeded?.(e.message ?? 'Complete your KYC to continue');}
       throw new ApiError(response.status, e.error ?? e.reason ?? (typeof e.info === 'string' ? e.info : undefined) ?? 'HTTP_ERROR', e.message ?? `Request failed (${response.status})`, retryable, data);
     }
     return payload as T;

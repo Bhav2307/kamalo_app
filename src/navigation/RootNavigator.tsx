@@ -74,6 +74,8 @@ const sheets = {
   Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, CardLoad: Cd.CardLoadSheet, CardPin: Cm.CardPinSheet, CardBlock: Cm.CardBlockSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet,
 };
 
+export const isSheet = (name: string): boolean => name in sheets;
+
 export const RootNavigator = ({initial}: {initial: 'Login' | 'Tabs'}) => (
   <Stack.Navigator initialRouteName={initial} screenOptions={{headerShown: false, animation: 'slide_from_right', contentStyle: {backgroundColor: colors.bg}}}>
     {(Object.keys(screens) as (keyof typeof screens)[]).map(name => <Stack.Screen key={name} name={name} component={screens[name] as React.ComponentType} />)}

@@ -20,16 +20,22 @@ export const paidTotal = (o: {amount: number; platformFee?: number; feeGst?: num
   Math.round((o.amount + (o.platformFee ?? 0) + (o.feeGst ?? 0)) * 100) / 100;
 export const coinValue = (coins: number): number => coins / RULES.coinsPerRupee;
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmtDate = (ts: number): string => {
   const d = new Date(ts);
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 };
+export const fmtTime = (ts: number): string => {
+  const d = new Date(ts);
+  return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'am' : 'pm'}`;
+};
 export const fmtDateTime = (ts: number): string => {
   const d = new Date(ts);
-  const h = d.getHours() % 12 || 12;
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${h}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'am' : 'pm'}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${fmtTime(ts)}`;
 };
+/** YYYY-MM-DD for the server. It uses the local day: toISOString() would give the day before in India. */
+export const isoDate = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const uid = (prefix: string): string => prefix + Math.random().toString(36).slice(2, 8).toUpperCase() + String(Date.now()).slice(-4);
 /** A version 4 UUID, to tell one request from another. It is not a secret. */
 export const uuid = (): string => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {

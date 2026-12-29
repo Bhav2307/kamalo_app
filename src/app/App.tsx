@@ -13,10 +13,11 @@ import {loadHome} from '../features/home/thunks';
 import {useAppDispatch, useAppSelector} from '../hooks';
 import {usePush} from '../hooks/usePush';
 import {flushPendingLink} from '../services/push';
+import {kycGate} from '../navigation/kycGate';
 import {openLink} from '../navigation/openLink';
 import {navigationRef} from '../navigation/ref';
 import {RootNavigator} from '../navigation/RootNavigator';
-import {setSessionHandlers, setTokenProvider} from '../services/apiClient';
+import {setKycHandler, setSessionHandlers, setTokenProvider} from '../services/apiClient';
 import {storage} from '../services/storage';
 import {colors} from '../theme';
 import {SplashView} from '../screens/Auth/AuthScreens';
@@ -33,6 +34,7 @@ setSessionHandlers({
     if (navigationRef.isReady()) {navigationRef.reset({index: 0, routes: [{name: 'Login'}]});}
   },
 });
+setKycHandler(kycGate(store));
 const theme = {...DarkTheme, colors: {...DarkTheme.colors, background: colors.bg, card: colors.surface, text: colors.text, border: colors.line, primary: colors.copper}};
 
 const Banners = () => {

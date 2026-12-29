@@ -8,9 +8,10 @@ import {createBackend} from '../../jest/backend';
 import {makeStore} from '../app/store';
 import {Icon} from '../components/atoms';
 import {syncFromServer} from '../features/sync/thunks';
+import {kycGate} from '../navigation/kycGate';
 import {navigationRef} from '../navigation/ref';
 import {RootNavigator} from '../navigation/RootNavigator';
-import {setFetch, setTokenProvider} from '../services/apiClient';
+import {setFetch, setKycHandler, setTokenProvider} from '../services/apiClient';
 import {uuid} from '../utils/format';
 import {addMoneyError, messages} from '../utils/validators';
 
@@ -30,6 +31,7 @@ let tree: Tree;
 const sends = () => server.seen.filter(c => `${c.method} ${c.path}` === SEND).map(c => c.body);
 const open = async () => {
   const store = makeStore();
+  setKycHandler(kycGate(store));
   store.dispatch({type: 'auth/setTokens', payload: {accessToken: 'a', refreshToken: 'r'}});
   setTokenProvider(() => 'a');
   await act(async () => {await store.dispatch(syncFromServer());});
@@ -38,13 +40,14 @@ const open = async () => {
   });
   await act(async () => {navigationRef.navigate('Wallet');});
   await flush();
+  return store;
 };
 const fill = async (phone = '9000000002', amount = '500') => {
   await type(tree, "Recipient's mobile number", phone);
   await type(tree, 'Amount', amount);
-  await press(tree, 'Send');
+  await press(tree, 'Continue');
 };
-const pin = async () => {for (const k of ['1', '2', '3', '4', '✓']) {await press(tree, k);}};
+const confirm = () => press(tree, 'Send ₹500');
 
 beforeAll(() => {jest.useFakeTimers();});
 beforeEach(() => {
@@ -54,7 +57,7 @@ beforeEach(() => {
   setFetch(server.fetch);
 });
 afterEach(() => {act(() => {tree?.unmount();});});
-afterAll(() => {setFetch(null); setTokenProvider(() => null); jest.useRealTimers();});
+afterAll(() => {setKycHandler(null); setFetch(null); setTokenProvider(() => null); jest.useRealTimers();});
 
 describe('wallet home', () => {
   it("shows the server's limit and an icon for each kind of entry", async () => {
@@ -88,7 +91,8 @@ describe('sending money', () => {
     expect(textOf(tree)).not.toContain('Asha');
     await fill();
     expect(sends()).toHaveLength(0);
-    await pin();
+    expect(textOf(tree)).toContain('+91 9000000002');
+    await confirm();
     expect(sends()).toEqual([{to: '9000000002', amount: 500, request_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)}]);
     expect(textOf(tree)).toContain('₹500 sent to +91 9000000002');
   });
@@ -109,15 +113,15 @@ describe('sending money', () => {
     await open();
     await press(tree, 'Send');
     await fill();
-    await pin();
+    await confirm();
     expect(textOf(tree)).toContain(messages.sendUnknown);
     expect(find(tree, 'Change details', 'onPress')).toBeUndefined();
     server.answers[SEND] = () => [429, {}, 'Too many tries'];
-    await pin();
+    await confirm();
     expect(textOf(tree)).toContain('Too many tries');
     expect(find(tree, 'Change details', 'onPress')).toBeUndefined();
     server.answers[SEND] = () => [200, {}];
-    await pin();
+    await confirm();
     expect(sends()).toHaveLength(3);
     expect(new Set(sends().map(b => b.request_id)).size).toBe(1);
     expect(textOf(tree)).toContain('₹500 sent');
@@ -128,13 +132,47 @@ describe('sending money', () => {
     await open();
     await press(tree, 'Send');
     await fill();
-    await pin();
+    await confirm();
     expect(textOf(tree)).toContain('This number is not on KAMALO');
     server.answers[SEND] = () => [200, {}];
     await fill('9000000003');
-    await pin();
+    await confirm();
     expect(sends().map(b => b.to)).toEqual(['9000000002', '9000000003']);
     expect(new Set(sends().map(b => b.request_id)).size).toBe(2);
+  });
+});
+
+describe('a refusal for lack of KYC', () => {
+  const refuse = async (key: string) => {server.answers[key] = () => [403, {}, 'Complete full KYC to send money'];};
+  it('replaces the sheet with KYC and says why', async () => {
+    const store = await open();
+    await press(tree, 'Send');
+    await act(async () => {store.dispatch({type: 'auth/applyUser', payload: {...store.getState().auth, kyc: 'min'}});});
+    await refuse(SEND);
+    await fill();
+    await confirm();
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Kyc');
+    expect(store.getState().notifications.toast).toBe('Complete full KYC to send money');
+    await act(async () => {navigationRef.goBack();});
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Wallet');
+  });
+  it('stays on the sheet with the reason when KYC is already full', async () => {
+    await open();
+    await press(tree, 'Send');
+    await refuse(SEND);
+    await fill();
+    await confirm();
+    expect(navigationRef.getCurrentRoute()?.name).toBe('SendMoney');
+    expect(textOf(tree)).toContain('Complete full KYC to send money');
+  });
+  it('does not move the user for something that loads by itself', async () => {
+    const store = await open();
+    await act(async () => {store.dispatch({type: 'auth/applyUser', payload: {...store.getState().auth, kyc: 'min'}});});
+    await refuse('GET /v1/wallet/prepaid');
+    await refuse('POST /v1/wallet/prepaid/balance');
+    await act(async () => {navigationRef.navigate('Card');});
+    await flush();
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Card');
   });
 });
 

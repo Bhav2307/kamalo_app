@@ -2,7 +2,7 @@ import React, {useCallback, useRef, useState} from 'react';
 import {View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Button, Chip, IconName, Text} from '../../components/atoms';
-import {Band, Card, ChipRow, EmptyState, FormField, ListItem, PinPad, Row, Section} from '../../components/molecules';
+import {Band, Card, ChipRow, EmptyState, FormField, ListItem, Row, Section} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {APP_SETTINGS, LIMITS} from '../../data/catalog';
@@ -75,15 +75,14 @@ export const AddMoneySheet = ({navigation}: ScreenProps<'AddMoney'>) => {
   );
 };
 
-/** Number and amount, then the PIN, then done. */
+/** Number and amount, then a last look, then done. */
 export const SendMoneySheet = ({navigation}: ScreenProps<'SendMoney'>) => {
   const dispatch = useAppDispatch();
   const balance = useAppSelector(s => s.wallet.bal);
   const own = useAppSelector(s => s.auth.phone);
   const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('');
-  const [pin, setPin] = useState('');
-  const [step, setStep] = useState<'details' | 'pin' | 'done'>('details');
+  const [step, setStep] = useState<'details' | 'confirm' | 'done'>('details');
   const [busy, setBusy] = useState(false);
   const [unclear, setUnclear] = useState(false);
   const [errors, setErrors] = useState<{phone?: string | null; amount?: string | null; form?: string | null}>({});
@@ -94,7 +93,7 @@ export const SendMoneySheet = ({navigation}: ScreenProps<'SendMoney'>) => {
     if (found.phone || found.amount) {return;}
     // One id for this payment. Every retry of it sends the same one.
     requestId.current = uuid();
-    setStep('pin');
+    setStep('confirm');
   };
   const send = async () => {
     if (busy) {return;}
@@ -102,7 +101,6 @@ export const SendMoneySheet = ({navigation}: ScreenProps<'SendMoney'>) => {
     setErrors({});
     const res = await dispatch(sendMoney({to: phone, amount: Number(amount), requestId: requestId.current}));
     setBusy(false);
-    setPin('');
     if (sendMoney.fulfilled.match(res)) {setStep('done'); return;}
     setErrors({form: res.payload?.message ?? messages.sendUnknown});
     // After an unclear answer the details stay fixed, so that every retry is the same payment. A later refusal
@@ -120,15 +118,16 @@ export const SendMoneySheet = ({navigation}: ScreenProps<'SendMoney'>) => {
           <FormField label="Recipient's mobile number" keyboardType="number-pad" maxLength={10} value={phone} error={errors.phone} onChangeText={v => {setPhone(v.replace(/\D/g, '')); setErrors({});}} />
           <FormField label="Amount" keyboardType="number-pad" value={amount} error={errors.amount} onChangeText={v => {setAmount(v.replace(/\D/g, '')); setErrors({});}} />
           {errors.form ? <Text color="bad">{errors.form}</Text> : null}
-          <Button label="Send" onPress={next} />
+          <Button label="Continue" onPress={next} />
         </>
-      ) : step === 'pin' ? (
+      ) : step === 'confirm' ? (
         <>
           <Row label="To" value={`+91 ${phone}`} />
           <Row label="Amount" value={inr(Number(amount))} />
+          <Text color="muted">Check the number. Money sent to a wrong number may not come back.</Text>
           {errors.form ? <Text color="bad">{errors.form}</Text> : null}
-          {busy ? <Text color="muted" center>Sending…</Text> : <PinPad length={4} value={pin} onChange={setPin} onSubmit={send} />}
-          {busy || unclear ? null : <Button variant="link" label="Change details" onPress={() => {setPin(''); setStep('details');}} />}
+          <Button label={`Send ${inr(Number(amount))}`} icon="send" loading={busy} onPress={send} />
+          {busy || unclear ? null : <Button variant="link" label="Change details" onPress={() => setStep('details')} />}
         </>
       ) : (
         <View>

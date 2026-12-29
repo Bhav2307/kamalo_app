@@ -58,6 +58,8 @@ export const createBackend = ({onboarded = true} = {}) => {
     'POST /v1/kyc/pan/verify': () => {user.kyc = 'min'; return [200, {}];},
     'POST /v1/kyc/aadhaar/digilocker': () => [200, {url: 'https://digilocker.test/start', txn_id: 'DL1'}],
     'POST /v1/kyc/aadhaar/digilocker/verify': b => (b.txn_id === 'DL1' ? [200, {liveness_token: 'LT1'}] : [400, {}, 'Not verified']),
+    'POST /v1/kyc/aadhaar/otp': () => [200, {txn_id: 'AT1'}],
+    'POST /v1/kyc/aadhaar/verify': b => (b.txn_id === 'AT1' && b.otp === '123456' ? [200, {liveness_token: 'LT2'}] : [422, {field: 'otp'}, 'The code is incorrect']),
     'POST /v1/kyc/liveness': () => {user.kyc = 'full'; return [200, {}];},
     'POST /v1/upi/mandates/intent': b => {mandates.unshift({id: 'UM2', purpose: b.purpose, amount: b.amount, on: true, status: 'ACTIVE', next_debit: iso(5), history: []}); return [201, {id: 'UM2'}];},
     'POST /v1/upi/mandates/UM2/approve': () => [200, mandates[0]],

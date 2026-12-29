@@ -27,6 +27,15 @@ export const confirmDigilocker = createAsyncThunk<RootState['auth']['kyc'], stri
     await dispatch(syncFromServer());
     return getState().auth.kyc;
   });
+/** The same for the code sent to the phone linked to the Aadhaar. */
+export const confirmAadhaarOtp = createAsyncThunk<RootState['auth']['kyc'], {txnId: string; otp: string}, {state: RootState; dispatch: AppDispatch}>(
+  'auth/confirmAadhaarOtp', async ({txnId, otp}, {dispatch, getState}) => {
+    await authApi.verifyAadhaarOtp(txnId, otp);
+    // A DigiLocker attempt that was left half-way must not reopen the waiting step.
+    await digilockerTxn.clear();
+    await dispatch(syncFromServer());
+    return getState().auth.kyc;
+  });
 export const submitSelfie = createAsyncThunk('auth/submitSelfie', async () => {
   await authApi.liveness();
 });

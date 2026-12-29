@@ -49,7 +49,7 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>KAMALO uses the camera to scan UPI QR codes.</string>
+	<string>KAMALO uses the camera to scan UPI QR codes and to take your selfie for KYC.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIAppFonts</key>

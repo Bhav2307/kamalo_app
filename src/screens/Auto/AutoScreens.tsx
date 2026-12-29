@@ -2,7 +2,7 @@ import React, {useState} from 'react';
 import {useNavigation} from '@react-navigation/native';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {Button, Icon, ProgressBar, Text, Toggle} from '../../components/atoms';
-import {Card, EmptyState, ListItem, PinPad, Row, SearchBar, Section, Stat, StatRow} from '../../components/molecules';
+import {Card, EmptyState, ListItem, Row, SearchBar, Section, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {APP_SETTINGS, AUTO_CATEGORIES, COMMUNITY_EMPTY} from '../../data/catalog';
@@ -97,8 +97,7 @@ export const AutoApproveScreen = ({navigation, route}: ScreenProps<'AutoApprove'
   const {purpose, amount} = route.params;
   const dispatch = useAppDispatch();
   const {status, error} = useAppSelector(s => s.auto);
-  const [step, setStep] = useState<'terms' | 'pin' | 'done'>('terms');
-  const [pin, setPin] = useState('');
+  const [step, setStep] = useState<'terms' | 'done'>('terms');
   const [id, setId] = useState('');
   const approve = async () => {
     const res = await dispatch(createMandate({purpose, amount}));
@@ -106,7 +105,7 @@ export const AutoApproveScreen = ({navigation, route}: ScreenProps<'AutoApprove'
       setId(res.payload.id);
       setStep('done');
       dispatch(notify({cat: 'auto', title: 'AutoPay active', body: `${purpose} · ${inr(amount)} a month.`, link: {screen: 'MandateDetails', params: {id: res.payload.id}}}));
-    } else {setStep('terms'); setPin('');}
+    }
   };
   return (
     <ScreenLayout title="Approve AutoPay" onBack={() => navigation.goBack()}>
@@ -118,13 +117,8 @@ export const AutoApproveScreen = ({navigation, route}: ScreenProps<'AutoApprove'
           </Card>
           <Text variant="small" color="muted">As per RBI rules you are told before every debit and can cancel at any time.</Text>
           {error ? <Text color="bad">{error}</Text> : null}
-          <Button label="Approve with UPI PIN" onPress={() => setStep('pin')} />
-          <Button variant="ghost" label="Not now" onPress={() => navigation.goBack()} />
-        </>
-      ) : step === 'pin' ? (
-        <>
-          <Text variant="h3" center>Enter UPI PIN</Text>
-          {status === 'loading' ? <Text center color="muted">Setting up…</Text> : <PinPad length={6} value={pin} onChange={setPin} onSubmit={approve} />}
+          <Button label="Approve AutoPay" loading={status === 'loading'} onPress={approve} />
+          <Button variant="ghost" label="Not now" disabled={status === 'loading'} onPress={() => navigation.goBack()} />
         </>
       ) : (
         <>

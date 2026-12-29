@@ -3,7 +3,7 @@ import {endpoints} from '../../services/endpoints';
 import type {ServerUser} from '../sync/types';
 import type {AuthUser, LoginResult} from './types';
 
-/** DigiLocker verify hands this to the selfie step. It is short-lived and need not survive a restart. */
+/** The Aadhaar check (OTP or DigiLocker) hands this to the selfie step. It is short-lived and need not survive a restart. */
 const kycSession: {livenessToken: string | null} = {livenessToken: null};
 
 export const sendOtp = (phone: string) => api.post<{request_id: string; expires_in: number}>(endpoints.otpSend, {phone});
@@ -24,6 +24,16 @@ export const verifyOtp = async (phone: string, code: string, requestId: string |
   return {token: res.access_token ?? res.token ?? '', refreshToken: res.refresh_token ?? null, isNew: !!res.is_new, user: res.user ? toUser(res.user) : null};
 };
 export const verifyPan = (pan: string, dob: string) => api.post(endpoints.panVerify, {pan: pan.toUpperCase(), dob, consent: true});
+/** Called straight from the screen, never through the store, so that the Aadhaar number is not kept or logged anywhere. */
+export const sendAadhaarOtp = async (aadhaar: string): Promise<string> => {
+  const res = await api.post<{txn_id?: string} | null>(endpoints.aadhaarOtp, {aadhaar, consent: true});
+  if (!res?.txn_id) {throw new Error('Could not send the code. Try again.');}
+  return res.txn_id;
+};
+export const verifyAadhaarOtp = async (txnId: string, otp: string) => {
+  const res = await api.post<{liveness_token?: string} | null>(endpoints.aadhaarVerify, {txn_id: txnId, otp});
+  kycSession.livenessToken = res?.liveness_token ?? null;
+};
 /** The user signs in to DigiLocker at `url`. `txn_id` is what verify needs afterwards. */
 export const startDigilocker = () => api.post<{url?: string; txn_id?: string}>(endpoints.digilockerStart, {consent: true});
 export const verifyDigilocker = async (txnId: string) => {
