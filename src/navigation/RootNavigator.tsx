@@ -9,7 +9,8 @@ import * as A from '../screens/Auth/AuthScreens';
 import * as Auto from '../screens/Auto/AutoScreens';
 import * as B from '../screens/Bills/BillScreens';
 import {BusinessScreen} from '../screens/Business/BusinessScreen';
-import {CardScreen} from '../screens/Card/CardScreen';
+import * as Cm from '../screens/Card/CardManageScreens';
+import * as Cd from '../screens/Card/CardScreen';
 import * as C from '../screens/Coins/CoinScreens';
 import * as T from '../screens/Coins/TransferScreens';
 import {FincadoScreen} from '../screens/Fincado/FincadoScreen';
@@ -64,13 +65,13 @@ const screens = {
   Ledger: C.LedgerScreen, HowCoins: C.HowCoinsScreen, Vouchers: C.VouchersScreen, CoinTransfers: T.CoinTransfersScreen,
   Orders: Or.OrdersScreen, Transactions: Or.TransactionsScreen, OrderDetails: Or.OrderDetailsScreen, RefundStatus: Or.RefundStatusScreen,
   Help: Su.HelpScreen, Chat: Su.ChatScreen, TicketForm: Su.TicketFormScreen, Tickets: Su.TicketsScreen,
-  Kyc: KycScreen, Wallet: W.WalletScreen, Card: CardScreen, Money: M.MoneyScreen, Loan: M.LoanScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
+  Kyc: KycScreen, Wallet: W.WalletScreen, Card: Cd.CardScreen, CardRegister: Cd.CardRegisterScreen, CardLoads: Cd.CardLoadsScreen, CardTransactions: Cm.CardTransactionsScreen, Money: M.MoneyScreen, Loan: M.LoanScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
   Bills: B.BillsScreen, BillPay: B.BillPayScreen, AutoApprove: Auto.AutoApproveScreen, MandateDetails: Auto.MandateDetailsScreen,
   Scanner: S.ScannerScreen, ManualUpi: S.ManualUpiScreen, UpiPay: S.UpiPayScreen, QrResult: S.QrResultScreen,
 };
 const sheets = {
   OfferSheet: O.OfferSheet, ProductSheet: O.ProductSheet, MerchantSheet: O.MerchantSheet, RedeemSheet: O.RedeemSheet, VoucherSheet: C.VoucherSheet,
-  Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet,
+  Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, CardLoad: Cd.CardLoadSheet, CardPin: Cm.CardPinSheet, CardBlock: Cm.CardBlockSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet,
 };
 
 export const RootNavigator = ({initial}: {initial: 'Login' | 'Tabs'}) => (

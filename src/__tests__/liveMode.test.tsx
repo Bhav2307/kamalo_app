@@ -76,9 +76,9 @@ describe('only server data', () => {
     const routes: [string, object?][] = [
       ['Tabs', {screen: 'Home'}], ['Tabs', {screen: 'Shop'}], ['Tabs', {screen: 'Auto'}], ['Tabs', {screen: 'Fincado'}], ['Profile'], ['PersonalDetails'], ['Language'], ['NotificationSettings'],
       ['Notifications'], ['Ledger'], ['CoinTransfers'], ['HowCoins'], ['Vouchers'], ['Orders'], ['Transactions'], ['OrderDetails', {id: 'x'}], ['RefundStatus', {id: 'x'}], ['Help'], ['Chat'], ['TicketForm'], ['Tickets'],
-      ['Kyc'], ['Wallet'], ['Card'], ['Money'], ['Loan', {key: 'personal'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}], ['AutoApprove', {purpose: 'Rent', amount: 100}],
+      ['Kyc'], ['Wallet'], ['Card'], ['CardRegister'], ['CardLoads'], ['CardTransactions'], ['Money'], ['Loan', {key: 'personal'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}], ['AutoApprove', {purpose: 'Rent', amount: 100}],
       ['MandateDetails', {id: 'x'}], ['Scanner'], ['ManualUpi'], ['UpiPay', {pa: 'a@upi', pn: 'A'}], ['OfferSheet', {id: 'amz'}], ['ProductSheet', {name: 'x'}],
-      ['MerchantSheet', {name: 'x'}], ['RedeemSheet'], ['VoucherSheet', {brand: 'amz'}], ['AddMoney'], ['SendMoney'], ['SendCoins'], ['AutoAdd'], ['ReferSheet'],
+      ['MerchantSheet', {name: 'x'}], ['RedeemSheet'], ['VoucherSheet', {brand: 'amz'}], ['AddMoney'], ['SendMoney'], ['CardLoad'], ['CardPin'], ['CardBlock'], ['SendCoins'], ['AutoAdd'], ['ReferSheet'],
     ];
     for (const [name, params] of routes) {await go(name, params);}
     expect(navigationRef.getCurrentRoute()?.name).toBe('ReferSheet');

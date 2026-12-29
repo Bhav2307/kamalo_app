@@ -1,6 +1,9 @@
 export const isMobile = (v: string): boolean => /^[6-9]\d{9}$/.test(v);
 export const isPan = (v: string): boolean => /^[A-Z]{5}\d{4}[A-Z]$/.test(v.toUpperCase());
 export const isDob = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v) && Date.parse(v) < Date.now();
+export const isEmail = (v: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+export const isPinCode = (v: string): boolean => /^[1-9]\d{5}$/.test(v);
+export const hasFullName = (v: string): boolean => v.trim().split(/\s+/).length > 1;
 export const isUpiId = (v: string): boolean => /^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(v);
 
 import {PAY_LIMITS, LIMITS} from '../data/catalog';
@@ -27,6 +30,12 @@ export const messages = {
   coins: 'Enter how many Coins to send',
   coinBalance: 'Not enough Coins',
   ownNumber: 'You cannot send Coins to your own number',
+  email: 'Enter a valid email address',
+  pinCode: 'Enter a 6-digit PIN code',
+  pinMismatch: 'The two PINs are not the same. Start again.',
+  titleGender: 'Choose your title and gender',
+  unknown: 'Something went wrong. Try again.',
+  loadUnknown: 'We could not confirm this yet. Tap Check again: the card will not be loaded twice.',
   ownNumberMoney: 'You cannot send money to your own number',
   sendUnknown: 'We could not confirm this payment. Enter your PIN to try again: the money will not be sent twice.',
   transferUnknown: 'We could not confirm this transfer. Tap Send again: the Coins will not be sent twice.',

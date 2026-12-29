@@ -4,7 +4,7 @@ import {BANKS, HERO, LOANS, OFFERS, PLANS} from '../data/catalog';
 import {confirmOtp, requestOtp, submitPan} from '../features/auth/thunks';
 import {createMandate} from '../features/auto/thunks';
 import {addOffer, openShop} from '../features/business/thunks';
-import {applyCard} from '../features/card/thunks';
+import {getPrepaidCard} from '../features/card/thunks';
 import {loadHome} from '../features/home/thunks';
 import {acceptLoan} from '../features/loans/thunks';
 import {pay, resumePayments} from '../features/orders/thunks';
@@ -156,7 +156,7 @@ describe('other actions', () => {
     const voucher = await store.dispatch(redeem({brand: 'amz', value: 100}));
     await store.dispatch(submitPan({pan: 'abcde1234f', dob: '1990-01-15'}));
     await store.dispatch(createMandate({purpose: 'Rent', amount: 15000}));
-    await store.dispatch(applyCard());
+    await store.dispatch(getPrepaidCard());
     const loan = await store.dispatch(acceptLoan({key: 'personal', loan: {name: 'Personal Loan', amt: 270000, lender: 'L', emi: 24179, tenure: 12, ts: 1}, app: {income: 50000, employment: 'Salaried', lender: 'A', otp: '123456'}}));
     await store.dispatch(openShop({name: 'N', cat: 'Grocery', city: '', prod: 'P', price: 499, disc: 10, upi: 'a@upi'}));
     await store.dispatch(addOffer({prod: 'Q', price: 299}));
@@ -168,7 +168,7 @@ describe('other actions', () => {
     expect(backend.seen.find(c => c.path === '/v1/rewards/redeem')!.body).toMatchObject({brand: 'amazon', value: 100});
     expect(s.auth.kyc).toBe('min');
     expect(s.auto.mandates[0].id).toBe('UM2');
-    expect(s.card).toMatchObject({status: 'active', last4: '2222'});
+    expect(s.card).toEqual({home: {registered: true, card: {status: 'ACTIVE', last4: '0001'}}});
     expect(acceptLoan.fulfilled.match(loan) && loan.payload.id).toBe('LN1');
     expect(s.business.shop!.offers).toHaveLength(2);
     expect(s.support.tickets[0].id).toBe('TKT1');
@@ -177,8 +177,9 @@ describe('other actions', () => {
     setFetch(async () => ({ok: false, status: 503, json: async () => ({error: 'SERVICE_UNAVAILABLE', message: 'down'})}));
     const store = makeStore();
     await store.dispatch(loadHome());
-    await store.dispatch(applyCard());
+    const card = await store.dispatch(getPrepaidCard());
     await store.dispatch(raiseTicket({cat: 'x', order: '', desc: 'y'}));
-    expect([store.getState().home.status, store.getState().card.request, store.getState().support.status]).toEqual(['error', 'error', 'error']);
+    expect([store.getState().home.status, store.getState().support.status]).toEqual(['error', 'error']);
+    expect(getPrepaidCard.rejected.match(card) && card.error.message).toBe('down');
   });
 });

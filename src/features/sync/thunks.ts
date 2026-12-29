@@ -3,7 +3,6 @@ import type {RootState} from '../../app/store';
 import {authActions} from '../auth/slice';
 import {autoActions} from '../auto/slice';
 import {businessActions} from '../business/slice';
-import {cardActions} from '../card/slice';
 import {loanActions} from '../loans/slice';
 import {noticeActions} from '../notifications/slice';
 import {ordersActions} from '../orders/slice';
@@ -13,7 +12,7 @@ import {walletActions} from '../wallet/slice';
 import * as server from './api';
 import {applyPayMethods} from '../home/catalog';
 import {balance as coinBalance, expiryInfo, SILVER} from '../../utils/rules';
-import {toBreakdown, toJourney, toSegment, toBusiness, toCommunity, toCard, toLedger, toLoan, toMandate, toNotice, toTicket, toTransaction, toUser, toWallet, toWalletTxn} from './mappers';
+import {toBreakdown, toJourney, toSegment, toBusiness, toCommunity, toLedger, toLoan, toMandate, toNotice, toTicket, toTransaction, toUser, toWallet, toWalletTxn} from './mappers';
 
 const done = (r: PromiseSettledResult<unknown>): boolean => r.status === 'fulfilled';
 const flags = (items?: {done: boolean}[]) => (items && items.length === 4 ? items.map(i => i.done) : undefined);
@@ -24,9 +23,9 @@ const flags = (items?: {done: boolean}[]) => (items && items.length === 4 ? item
  */
 export const syncFromServer = createAsyncThunk<number, void, {state: RootState}>('sync/all', async (_, {dispatch, getState}) => {
   if (!getState().auth.token) {return 0;}
-  const [profile, balance, lots, ledger, missions, orders, wallet, passbook, mandates, card, loans, shop, notices, tickets, community, methods, breakdown, journey] = await Promise.allSettled([
+  const [profile, balance, lots, ledger, missions, orders, wallet, passbook, mandates, loans, shop, notices, tickets, community, methods, breakdown, journey] = await Promise.allSettled([
     server.getProfile(), server.getBalance(), server.getLots(), server.getLedger(), server.getMissions(), server.getOrders(), server.getWallet(),
-    server.getPassbook(), server.getMandates(), server.getCard(), server.getLoans(), server.getShop(), server.getNotifications(), server.getTickets(),
+    server.getPassbook(), server.getMandates(), server.getLoans(), server.getShop(), server.getNotifications(), server.getTickets(),
     server.getCommunity(), server.getPayMethods(), server.getBreakdown(), server.getJourney(),
   ]);
   // The user may have logged out while the calls were running. Their data must not come back.
@@ -53,7 +52,6 @@ export const syncFromServer = createAsyncThunk<number, void, {state: RootState}>
     dispatch(walletActions.applyServer(toWallet(wallet.value, passbook.status === 'fulfilled' ? passbook.value.map(toWalletTxn) : getState().wallet.txns)));
   }
   if (mandates.status === 'fulfilled') {dispatch(autoActions.applyServer(mandates.value.items.map(toMandate)));}
-  if (card.status === 'fulfilled' && card.value) {dispatch(cardActions.applyServer(toCard(card.value)));}
   if (loans.status === 'fulfilled') {dispatch(loanActions.applyServer(loans.value.loans.map(toLoan)));}
   if (shop.status === 'fulfilled') {dispatch(businessActions.applyServer(shop.value ? toBusiness(shop.value) : null));}
   if (notices.status === 'fulfilled') {dispatch(noticeActions.applyServer(notices.value.items.map(toNotice)));}
@@ -70,5 +68,5 @@ export const syncFromServer = createAsyncThunk<number, void, {state: RootState}>
   }
   // Without these the screens would show zeros as if they were the user's real numbers.
   if (![profile, lots, ledger, orders, wallet].every(done)) {dispatch(noticeActions.toast('Some of your data could not be loaded. Pull down to try again.'));}
-  return [profile, balance, lots, ledger, orders, wallet, mandates, card, loans, shop, notices, tickets].filter(done).length;
+  return [profile, balance, lots, ledger, orders, wallet, mandates, loans, shop, notices, tickets].filter(done).length;
 });

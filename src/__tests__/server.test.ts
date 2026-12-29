@@ -28,7 +28,6 @@ const answers: Record<string, (body: any) => [number, unknown]> = {
   'GET /v1/upi/mandates': () => [200, {items: [mandate]}],
   'GET /v1/auto/community': () => [200, {invited: 4, active_this_month: 2, community_coins: 120, month: {spending: 900, auto_coins: 300, community_coins: 120, total_coins: 420}}],
   'GET /v1/payments/methods': () => [200, {items: [{id: 'upi', label: 'UPI', enabled: true}, {id: 'wallet', label: 'KAMALO Wallet', enabled: false, note: 'Min KYC required'}]}],
-  'GET /v1/cards': () => [404, null],
   'GET /v1/lending/products': () => [200, {loans: []}],
   'GET /v1/merchants/me': () => [200, null],
   'GET /v1/notifications': () => [200, {items: [{id: 'N1', cat: 'payments', title: 'Payment successful', body: 'ok', read: false, at: new Date(now).toISOString(), target: {screen: 'orders', ref: 'TX1'}}]}],
@@ -73,7 +72,6 @@ describe('against the backend', () => {
     expect(s.auto.mandates[0]).toMatchObject({id: 'UM1', n: 'Rent', amt: 15000, on: true});
     expect(s.notifications.items[0]).toMatchObject({id: 'N1', cat: 'payments', link: {screen: 'OrderDetails', params: {id: 'TX1'}}});
     expect(s.support.tickets[0]).toMatchObject({id: 'TKT1', cat: 'Gift cards'});
-    expect(s.card.status).toBe('none'); // the server has no card yet (404), so the local state is kept
   });
   it('loads the Auto community numbers and the payment methods', async () => {
     const before = PAY_METHODS.map(m => ({...m}));

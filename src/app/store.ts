@@ -14,9 +14,9 @@ import wallet from '../features/wallet/slice';
 const combined = combineReducers({auth, auto, business, card, home, loans, notifications, orders, rewards, support, wallet});
 export type RootState = ReturnType<typeof combined>;
 
-/** Slices that survive a restart. The card number and CVV are never written to the phone. Temporary things (chat, banner, loading flags) start fresh. */
+/** Slices that survive a restart. Only the last four digits of the card are ever known to the app. Temporary things (chat, banner, loading flags) start fresh. */
 export const persisted = (s: RootState) => ({
-  auth: {...s.auth, status: 'idle' as const, error: null}, auto: s.auto, business: s.business, card: {...s.card, num: undefined, cvv: undefined}, loans: s.loans,
+  auth: {...s.auth, status: 'idle' as const, error: null}, auto: s.auto, business: s.business, card: {home: s.card.home, pendingLoad: s.card.pendingLoad}, loans: s.loans,
   notifications: {...s.notifications, banner: null, toast: null}, orders: s.orders, rewards: s.rewards,
   support: {...s.support, chat: []}, wallet: s.wallet,
 });

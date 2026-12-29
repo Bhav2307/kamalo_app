@@ -10,9 +10,6 @@ export interface ServerLedgerEntry {id: string; kind: string; coins: number; des
 export interface ServerMandate {
   id: string; purpose: string; amount: number; on: boolean; status: string; next_debit: string | null; history?: {at: string; amount: number; ok: boolean}[];
 }
-export interface ServerCard {
-  card_id?: string; status: string; last4?: string; expiry?: string; frozen: boolean; online: boolean; pos: boolean; contactless: boolean; limit: number;
-}
 export interface ServerShop {
   name: string; category: string; city: string; upi: string; link?: string; views: number; orders: number; earnings: number;
   offers: {id: string; title: string; list_price: number; discount_pct: number}[];

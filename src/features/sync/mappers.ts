@@ -1,7 +1,7 @@
-import {Business, Card, CoinShare, Community, Journey, Preset, Ledger, Loan, Mandate, Notice, NotifCat, Ticket, Transaction, TxKind, TxStatus, WalletTxn} from '../../types/models';
+import {Business, CoinShare, Community, Journey, Preset, Ledger, Loan, Mandate, Notice, NotifCat, Ticket, Transaction, TxKind, TxStatus, WalletTxn} from '../../types/models';
 import {fmtDate} from '../../utils/format';
 import type {AuthUser} from '../auth/types';
-import type {ServerBreakdown, ServerJourney, ServerCard, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWallet, ServerWalletEntry} from './types';
+import type {ServerBreakdown, ServerJourney, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWallet, ServerWalletEntry} from './types';
 import type {WalletState} from '../wallet/types';
 
 const ts = (iso?: string | null): number => {const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : Date.now();};
@@ -38,10 +38,6 @@ export const toLedger = (lots: ServerLot[], entries: ServerLedgerEntry[]): Ledge
 export const toMandate = (m: ServerMandate): Mandate => ({
   id: m.id, n: m.purpose, amt: m.amount, on: m.on, next: m.next_debit ? fmtDate(ts(m.next_debit)) : '',
   history: (m.history ?? []).map(h => ({ts: ts(h.at), amt: h.amount, ok: h.ok})),
-});
-
-export const toCard = (c: ServerCard): Omit<Card, 'num' | 'cvv'> => ({
-  status: c.status === 'ACTIVE' ? 'active' : 'none', frozen: c.frozen, online: c.online, pos: c.pos, contactless: c.contactless, limit: c.limit, exp: c.expiry, last4: c.last4,
 });
 
 export const toBusiness = (s: ServerShop): Business => ({
