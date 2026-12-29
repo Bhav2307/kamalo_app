@@ -85,6 +85,7 @@ export const startPush = async (onReceive?: () => void): Promise<() => void> => 
   await ensureChannel();
   if (await requestPushPermission()) {
     const token = await getToken(getMessaging());
+    console.log('FCM TOKEN:', token);
     if (token) {await register(token);}
   }
   const subs = [
