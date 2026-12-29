@@ -5,10 +5,14 @@ import {Avatar, Badge, Button, IconBox, Pop, Reveal, Text} from '../../component
 import {Card, FormField, ListItem, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
+import type {RootState} from '../../app/store';
 import {APP_SETTINGS, LANGUAGES} from '../../data/catalog';
 import {getReferral} from '../../features/auth/api';
 import type {AuthState} from '../../features/auth/types';
 import {changeLang, logoutUser, saveDetails} from '../../features/auth/thunks';
+import {selectCardLine} from '../../features/card/selectors';
+import {loadPrepaid} from '../../features/card/thunks';
+import {isOrder} from '../../features/orders/selectors';
 import {noticeActions} from '../../features/notifications/slice';
 import {selectCoins} from '../../features/rewards/selectors';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
@@ -20,7 +24,7 @@ import {hasSilver, silverPct} from '../../utils/rules';
 import {Lang} from '../../types/models';
 
 type Link = 'PersonalDetails' | 'Kyc' | 'Language' | 'NotificationSettings' | 'Orders' | 'Transactions' | 'Ledger' | 'Tickets' | 'Wallet' | 'Card' | 'Money' | 'Business' | 'Help' | 'HowCoins';
-type Sub = string | ((auth: AuthState) => string);
+type Sub = string | ((auth: AuthState, state: RootState) => string);
 type Group = [string, [Link & keyof RootParams, string, Sub][]];
 
 /** On the first page. They are drawn at once. */
@@ -30,7 +34,7 @@ const TOP: Group[] = [
 /** Further down. They are drawn right after the first page, so that the screen opens sooner. */
 const REST: Group[] = [
   ['Activity', [['Orders', 'My Orders', 'Gift cards, bills, products'], ['Transactions', 'Transactions', 'Every payment and refund'], ['Ledger', 'Coin ledger', 'Earned, used and expiring Coins'], ['Tickets', 'My tickets', 'Your support requests']]],
-  ['Money', [['Wallet', 'KAMALO Wallet', a => (a.kyc === 'none' ? 'Not active' : 'Active')], ['Card', 'Prepaid Card', 'Get your card'], ['Money', 'Loans and advances', 'Explore options'], ['Business', 'Kamalopreneur', 'Start your business']]],
+  ['Money', [['Wallet', 'KAMALO Wallet', a => (a.kyc === 'none' ? 'Not active' : 'Active')], ['Card', 'Prepaid Card', (_, s) => selectCardLine(s)], ['Money', 'Loans and advances', 'Explore options'], ['Business', 'Kamalopreneur', 'Start your business']]],
   ['Support', [['Help', 'Help and support', 'FAQs, chat, tickets'], ['HowCoins', 'How Coins work', 'Earning, expiry, Silver and Gold']]],
 ];
 
@@ -52,7 +56,7 @@ const Head = memo(() => {
     <Reveal style={styles.head}>
       <Pop index={0}><Avatar name={name} /></Pop>
       <View>
-        <Text variant="title">{name || 'Kamalo User'}</Text>
+        <Text raw variant="title">{name || 'Kamalo User'}</Text>
         <Text color="muted">+91 {phone}</Text>
         <View style={styles.tags}>
           <Pop index={2}><Badge label={full ? 'KYC done' : 'KYC pending'} tone="amber" /></Pop>
@@ -65,7 +69,7 @@ const Head = memo(() => {
 
 const Numbers = memo(() => {
   const coins = useAppSelector(selectCoins);
-  const orders = useAppSelector(s => s.orders.items.length);
+  const orders = useAppSelector(s => s.orders.items.filter(isOrder).length);
   useRulesAt();
   return <Reveal><StatRow><Stat label="Coins" value={coins} format={fmt} /><Stat label="Silver" value={`${Math.floor(silverPct(coins))}%`} /><Stat label="Orders" value={orders} /></StatRow></Reveal>;
 });
@@ -73,7 +77,7 @@ const Numbers = memo(() => {
 const LinkRow = memo(({screen, title, sub}: {screen: Link; title: string; sub: Sub}) => {
   const nav = useNavigation();
   const t = useT();
-  const text = useAppSelector(s => (typeof sub === 'function' ? sub(s.auth) : sub));
+  const text = useAppSelector(s => (typeof sub === 'function' ? sub(s.auth, s) : sub));
   return <ListItem springy icon="right" title={t(title)} sub={text} onPress={() => nav.navigate(screen as never)} />;
 });
 
@@ -104,6 +108,10 @@ const LogOut = memo(() => {
 export const ProfileScreen = ({navigation}: ScreenProps<'Profile'>) => {
   const t = useT();
   const all = useDeferredValue(true, false);
+  const dispatch = useAppDispatch();
+  const full = useAppSelector(s => s.auth.kyc === 'full');
+  // The menu says whether the user has a card. Only a user with full KYC can have one.
+  useEffect(() => {if (full) {dispatch(loadPrepaid());}}, [dispatch, full]);
   return (
     <ScreenLayout motion title={t('Profile')} onBack={() => navigation.goBack()}>
       <Head />

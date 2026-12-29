@@ -108,7 +108,7 @@ const Community = memo(() => {
         <Row label="Members you invited" value={fmt(community.invited)} /><Row label="Active this month" value={fmt(community.active)} /><Row label="Community Coins" value={fmt(community.coins)} />
         <Button label="INVITE YOUR COMMUNITY" onPress={() => nav.navigate('ReferSheet')} />
       </Card></Reveal>
-      <Reveal><Card><Text variant="title">This month</Text><Row label="Spending" value={fmt(community.month.spending)} /><Row label="Auto KAMALO" value={fmt(community.month.autoCoins)} /><Row label="Community" value={fmt(community.month.communityCoins)} /><Row label="Total" value={`${fmt(community.month.total)} Coins`} tone="copperHi" /></Card></Reveal>
+      <Reveal><Card><Text variant="title">This month</Text><Row label="Spending" value={inr(community.month.spending)} /><Row label="Auto KAMALO" value={fmt(community.month.autoCoins)} /><Row label="Community" value={fmt(community.month.communityCoins)} /><Row label="Total" value={`${fmt(community.month.total)} Coins`} tone="copperHi" /></Card></Reveal>
     </>
   );
 });

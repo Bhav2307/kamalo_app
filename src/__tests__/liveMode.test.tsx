@@ -30,7 +30,7 @@ const answers: Record<string, () => unknown> = {
   'GET /v1/rewards/ledger': () => [],
   'GET /v1/rewards/breakdown': () => ({total: 100, items: [{key: 'food', label: 'Food', coins: 100, percent: 100}]}),
   'GET /v1/rewards/journey': () => ({milestones: [{id: 'silver', title: 'Silver', status: 'in_progress'}], rollover: null, gold: {achievers_target: 250}}),
-  'GET /v1/orders': () => orders,
+  'GET /v1/orders/transactions': () => ({items: orders}),
   'GET /v1/wallet': () => ({active: true, balance: 0, people: []}),
   'GET /v1/catalog/giftcards': () => ({items: [{id: 'amazon', offer_id: 'amz', denominations: [100]}]}),
   'POST /v1/rewards/redeem': () => {orders = [voucher]; return redeemReply;},

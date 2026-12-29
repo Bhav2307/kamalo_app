@@ -50,7 +50,7 @@ it('does the same after a checkout', async () => {
 it('also loads the balance for money that this phone did not send', async () => {
   const paths = await push({screen: 'Wallet'});
   expect(paths).toHaveLength(9);
-  expect(paths).toEqual(expect.arrayContaining([INBOX, '/v1/wallet', '/v1/orders']));
+  expect(paths).toEqual(expect.arrayContaining([INBOX, '/v1/wallet', '/v1/orders/transactions']));
   // A push does not count as a payment of this phone, so the next one is followed up too.
   expect(await push({screen: 'Wallet'})).toHaveLength(9);
 });

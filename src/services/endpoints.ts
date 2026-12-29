@@ -50,7 +50,7 @@ export const endpoints = {
   /** POST sends Coins, GET lists the past transfers. */
   coinTransfers: '/v1/coins/transfers',
   paymentQuote: '/v1/payments/quote',
-  orders: '/v1/orders?limit=100',
+  /** Every payment. The server's plain /orders leaves out store payments, UPI payments and wallet top-ups. */
   transactions: '/v1/orders/transactions?limit=100',
   order: (id: string) => `/v1/orders/${encodeURIComponent(id)}`,
   orderReveal: (id: string) => `/v1/orders/${encodeURIComponent(id)}/reveal`,

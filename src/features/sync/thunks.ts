@@ -5,6 +5,7 @@ import {autoActions} from '../auto/slice';
 import {businessActions} from '../business/slice';
 import {loanActions} from '../loans/slice';
 import {noticeActions} from '../notifications/slice';
+import {isOrder} from '../orders/selectors';
 import {ordersActions} from '../orders/slice';
 import {rewardsActions} from '../rewards/slice';
 import {supportActions} from '../support/slice';
@@ -24,7 +25,7 @@ const PAID_PARTS = ['profile', 'rewards', 'orders', 'wallet'] as const;
 /** The parts that a payment, a refund or a Coin transfer can change. Returns how many calls worked. */
 const syncPaid = async (read: number, {dispatch, getState}: Store): Promise<number> => {
   const [profile, balance, lots, ledger, missions, orders, wallet, passbook] = await Promise.allSettled([
-    server.getProfile(), server.getBalance(), server.getLots(), server.getLedger(), server.getMissions(), server.getOrders(), server.getWallet(), server.getPassbook(),
+    server.getProfile(), server.getBalance(), server.getLots(), server.getLedger(), server.getMissions(), server.getTransactions(), server.getWallet(), server.getPassbook(),
   ]);
   // The user may have logged out while the calls were running. Their data must not come back.
   if (!getState().auth.token) {return 0;}
@@ -50,7 +51,7 @@ const syncPaid = async (read: number, {dispatch, getState}: Store): Promise<numb
     const {rewards, orders: mine} = getState();
     dispatch(rewardsActions.setRecent(newProfile.recent_brands ?? []));
     dispatch(rewardsActions.applyServer({preset: toSegment(newProfile.segment, {
-      coins: coinBalance(rewards.ledger), silver: SILVER, soonCoins: expiryInfo(rewards.ledger).soonCoins, paid: mine.items.some(o => o.status === 'success'),
+      coins: coinBalance(rewards.ledger), silver: SILVER, soonCoins: expiryInfo(rewards.ledger).soonCoins, paid: mine.items.some(o => o.status === 'success' && isOrder(o)),
     })}));
   }
   // Without these the screens would show zeros as if they were the user's real numbers.

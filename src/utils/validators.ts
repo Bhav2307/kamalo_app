@@ -14,6 +14,8 @@ export const messages = {
   mobile: 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9',
   otp: 'That code is incorrect. Check the SMS and try again.',
   name: 'Enter your name',
+  businessName: 'Enter your business name',
+  product: 'Enter a product name',
   pan: 'PAN looks like ABCDE1234F: 5 letters, 4 numbers, 1 letter',
   aadhaar: 'Enter your 12-digit Aadhaar number',
   consent: 'Please give consent to continue',

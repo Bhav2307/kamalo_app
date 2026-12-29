@@ -1,6 +1,7 @@
 import React, {memo, ReactNode, useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, Easing, Pressable, ScrollView, StyleProp, StyleSheet, TextInput, TextInputProps, View, ViewStyle} from 'react-native';
 import {colors, families, font, GradientName, radius, size, space, Tone} from '../../theme';
+import {useTranslate} from '../../hooks/language';
 import {useStill} from '../../hooks/useStill';
 import {Button, Chip, CountUp, glassStyles, Gradient, Icon, IconBox, IconName, Input, Text, Toggle, Touch} from '../atoms';
 import type {TextColor} from '../atoms/Text';
@@ -51,7 +52,8 @@ export interface ListItemProps {
 }
 export const ListItem = ({springy, ...item}: ListItemProps) => {
   const {title, onPress} = item;
-  const press = {accessibilityRole: 'button', accessibilityLabel: title, onPress, disabled: !onPress, style: styles.item} as const;
+  const t = useTranslate();
+  const press = {accessibilityRole: 'button', accessibilityLabel: t(title), onPress, disabled: !onPress, style: styles.item} as const;
   return springy ? <Touch to={0.97} {...press}><ItemBody {...item} /></Touch> : <Pressable {...press}><ItemBody {...item} /></Pressable>;
 };
 const ItemBody = ({title, sub, icon, tone = 'copper', left, right, toggle, onPress, accent}: Omit<ListItemProps, 'springy'>) => (
@@ -81,12 +83,15 @@ export const FormField = ({label, error, ...input}: {label: string; error?: stri
   </View>
 );
 
-export const SearchBar = (props: TextInputProps) => (
-  <View style={[styles.search, glassStyles.surface]}>
-    <Icon name="search" color="muted" />
-    <TextInput placeholderTextColor={colors.muted} style={styles.searchInput} {...props} />
-  </View>
-);
+export const SearchBar = ({placeholder, ...props}: TextInputProps) => {
+  const t = useTranslate();
+  return (
+    <View style={[styles.search, glassStyles.surface]}>
+      <Icon name="search" color="muted" />
+      <TextInput placeholderTextColor={colors.muted} style={styles.searchInput} {...props} placeholder={placeholder && t(placeholder)} />
+    </View>
+  );
+};
 
 /** A chip whose copper glass fades in on the UI thread when it is picked. Only the chips that change are drawn again. */
 const LiveChip = memo(({label, on, onChange}: {label: string; on: boolean; onChange: (v: string) => void}) => {

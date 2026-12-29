@@ -12,6 +12,7 @@ import {syncFromServer} from '../features/sync/thunks';
 import {resumePayments} from '../features/orders/thunks';
 import {loadHome} from '../features/home/thunks';
 import {useAppDispatch, useAppSelector} from '../hooks';
+import {LanguageContext} from '../hooks/language';
 import {usePush} from '../hooks/usePush';
 import {flushPendingLink, PushData} from '../services/push';
 import {kycGate} from '../navigation/kycGate';
@@ -94,11 +95,13 @@ const Boot = () => {
   );
 };
 
+const Localized = ({children}: {children: React.ReactNode}) => <LanguageContext.Provider value={useAppSelector(s => s.auth.lang)}>{children}</LanguageContext.Provider>;
+
 export const App = () => (
   <Provider store={store}>
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" />
-      <Boot />
+      <Localized><Boot /></Localized>
     </SafeAreaProvider>
   </Provider>
 );

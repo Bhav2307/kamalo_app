@@ -5,7 +5,7 @@ import {Card, ChipRow, EmptyState, Row, Stat, StatRow} from '../../components/mo
 import {statusLabel, TransactionRow} from '../../components/organisms/TransactionList';
 import {ListLayout} from '../../components/templates/ListLayout';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {selectOrder, selectOrders} from '../../features/orders/selectors';
+import {isOrder, selectOrder, selectOrders} from '../../features/orders/selectors';
 import {loadOrder, resumePayments, revealOrder} from '../../features/orders/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
@@ -14,14 +14,15 @@ import type {Transaction} from '../../types/models';
 import {copy} from '../../utils/clipboard';
 import {fmt, fmtDate, fmtDateTime, money, paidTotal} from '../../utils/format';
 
-const FILTERS = ['All', 'Gift cards', 'Bills', 'Products', 'Refunds'];
+const FILTERS = ['All', 'Gift cards', 'Bills', 'Products', 'Stores & UPI', 'Refunds'];
 
 const inFilter = (x: Transaction, filter: string): boolean => {
   if (filter === 'Gift cards') {return x.kind === 'giftcard';}
   if (filter === 'Bills') {return x.kind === 'bill';}
   if (filter === 'Products') {return x.kind === 'product';}
+  if (filter === 'Stores & UPI') {return x.kind === 'merchant';}
   if (filter === 'Refunds') {return x.status === 'refund_pending' || x.status === 'refunded';}
-  return ['giftcard', 'bill', 'product', 'offer'].includes(x.kind);
+  return isOrder(x);
 };
 const keyOf = (x: Transaction) => x.id;
 /** Draws one order. It stays the same between renders, so that the rows do too. */
@@ -53,7 +54,8 @@ export const TransactionsScreen = ({navigation}: ScreenProps<'Transactions'>) =>
   const all = useAppSelector(selectOrders);
   const totals = useMemo(() => {
     const ok = all.filter(x => x.status === 'success');
-    return {paid: ok.reduce((s, x) => s + paidTotal(x), 0), coins: ok.reduce((s, x) => s + x.coins, 0)};
+    // Money added to the wallet counts when it is spent, not twice.
+    return {paid: ok.filter(isOrder).reduce((s, x) => s + paidTotal(x), 0), coins: ok.reduce((s, x) => s + x.coins, 0)};
   }, [all]);
   const row = useOrderRow(navigation.navigate);
   return (

@@ -28,7 +28,7 @@ export const createBackend = ({onboarded = true} = {}) => {
     'GET /v1/rewards/balance': () => [200, {gold: {earn: 0, silver_achievers: 0}, streak: {count: 2}}],
     'GET /v1/rewards/lots': () => [200, lots],
     'GET /v1/rewards/ledger': () => [200, []],
-    'GET /v1/orders': () => [200, orders],
+    'GET /v1/orders/transactions': () => [200, {items: orders}],
     'GET /v1/wallet': () => [200, {active: true, balance: 1250, people: [{id: 'p1', name: 'Asha'}]}],
     'GET /v1/wallet/passbook': () => [200, []],
     'GET /v1/upi/mandates': () => [200, {items: mandates}],

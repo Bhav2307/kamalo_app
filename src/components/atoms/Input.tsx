@@ -1,13 +1,17 @@
 import React from 'react';
 import {StyleSheet, TextInput, TextInputProps} from 'react-native';
+import {useTranslate} from '../../hooks/language';
 import {glassStyles} from './Glass';
 import {colors, families, font, radius, size, space} from '../../theme';
 
 export interface InputProps extends TextInputProps {invalid?: boolean}
-export const Input = ({invalid, style, multiline, ...rest}: InputProps) => (
-  <TextInput placeholderTextColor={colors.faint} multiline={multiline} {...rest}
-    style={[styles.input, glassStyles.surface, multiline && styles.area, invalid && styles.invalid, style]} />
-);
+export const Input = ({invalid, style, multiline, placeholder, accessibilityLabel, ...rest}: InputProps) => {
+  const t = useTranslate();
+  return (
+    <TextInput placeholderTextColor={colors.faint} multiline={multiline} {...rest} placeholder={placeholder && t(placeholder)} accessibilityLabel={accessibilityLabel && t(accessibilityLabel)}
+      style={[styles.input, glassStyles.surface, multiline && styles.area, invalid && styles.invalid, style]} />
+  );
+};
 const styles = StyleSheet.create({
   input: {
     height: size.input, borderRadius: radius.md,

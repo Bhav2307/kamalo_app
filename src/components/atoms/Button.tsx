@@ -1,5 +1,6 @@
 import React from 'react';
 import {ActivityIndicator, StyleProp, StyleSheet, View, ViewStyle} from 'react-native';
+import {useTranslate} from '../../hooks/language';
 import {colors, radius, size, space} from '../../theme';
 import {glassStyles} from './Glass';
 import {Icon, IconName} from './Icon';
@@ -11,13 +12,14 @@ export interface ButtonProps {
   loading?: boolean; icon?: IconName; style?: StyleProp<ViewStyle>; testID?: string;
 }
 export const Button = ({label, onPress, variant = 'primary', small, disabled, loading, icon, style, testID}: ButtonProps) => {
+  const t = useTranslate();
   const primary = variant === 'primary';
   const link = variant === 'link';
   const ink = primary ? 'ink' : link ? 'copperHi' : 'cream';
   // A large button has its label on the left and an arrow on the right.
   const arrow = !small && !link;
   return (
-    <Touch to={0.96} testID={testID} accessibilityLabel={label} disabled={disabled || loading} onPress={onPress}
+    <Touch to={0.96} testID={testID} accessibilityLabel={t(label)} disabled={disabled || loading} onPress={onPress}
       style={[style, disabled && styles.dim]}>
       <View style={[styles.base, small && styles.small, link && styles.link, primary ? glassStyles.copper : !link && glassStyles.ghost, arrow && styles.wide]}>
         <View style={styles.row}>

@@ -13,7 +13,7 @@ export const getLedger = () => api.get<ServerLedgerEntry[]>(endpoints.ledger);
 export const getBreakdown = () => api.get<ServerBreakdown>(endpoints.coinBreakdown);
 export const getJourney = () => api.get<ServerJourney>(endpoints.coinJourney);
 export const getMissions = () => api.get<Missions>(endpoints.missions);
-export const getOrders = () => api.get<ServerOrder[]>(endpoints.orders);
+export const getTransactions = async (): Promise<ServerOrder[]> => (await api.get<{items: ServerOrder[]}>(endpoints.transactions)).items;
 export const getWallet = () => api.get<ServerWallet>(endpoints.wallet);
 export const getPassbook = () => api.get<ServerWalletEntry[]>(endpoints.passbook);
 export const getMandates = () => api.get<{items: ServerMandate[]}>(endpoints.mandates);

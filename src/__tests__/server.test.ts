@@ -22,7 +22,7 @@ const answers: Record<string, (body: any) => [number, unknown]> = {
   'GET /v1/rewards/lots': () => [200, [{id: 'L1', source: 'HP Pay fuel', amount: 7850, left: 7350, earned_at: new Date(now).toISOString(), expires_at: new Date(Date.now() + 86400000 * 20).toISOString()}]],
   'GET /v1/rewards/ledger': () => [200, [{id: 'G1', kind: 'earn', coins: 7850, desc: 'HP Pay fuel', at: new Date(now).toISOString(), lots: []}]],
   'GET /v1/missions': () => [200, {treasure: {items: [{done: true}, {done: false}, {done: false}, {done: false}]}, drive: {items: [{done: true}, {done: true}, {done: false}, {done: false}]}}],
-  'GET /v1/orders': () => [200, [order]],
+  'GET /v1/orders/transactions': () => [200, {items: [order]}],
   'GET /v1/wallet': () => [200, {active: true, balance: 1250, limit: 200000, added_this_month: 2000, people: [{id: 'rohan', name: 'Rohan Mehta'}]}],
   'GET /v1/wallet/passbook': () => [200, [{id: 'W1', kind: 'topup', title: 'Added from UPI', amount: 2000, at: new Date(now).toISOString()}]],
   'GET /v1/upi/mandates': () => [200, {items: [mandate]}],
@@ -84,11 +84,11 @@ describe('against the backend', () => {
   });
   it('keeps what is on the device when a call fails', async () => {
     const store = stateWithLogin();
-    answers['GET /v1/orders'] = () => [503, null];
+    answers['GET /v1/orders/transactions'] = () => [503, null];
     const before = store.getState().orders.items;
     await store.dispatch(syncFromServer());
     expect(store.getState().orders.items).toBe(before);
-    answers['GET /v1/orders'] = () => [200, [order]];
+    answers['GET /v1/orders/transactions'] = () => [200, {items: [order]}];
   });
   it('pays by what is being bought and takes the order and Coins from the server', async () => {
     const store = stateWithLogin();

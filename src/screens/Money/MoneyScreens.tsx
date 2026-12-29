@@ -172,7 +172,7 @@ export const RaiseFundsScreen = ({navigation}: ScreenProps<'RaiseFunds'>) => {
       ) : (
         <>
           <Band g="sunset" eyebrow="For your idea or venture" title="Raise Funds" />
-          <FormField label="Business name" value={name} onChangeText={v => {setName(v); setMissing(false);}} error={missing ? ' ' : null} />
+          <FormField label="Business name" value={name} onChangeText={v => {setName(v); setMissing(false);}} error={missing ? messages.businessName : null} />
           <ChipRow options={APP_SETTINGS.loanForm.stages} value={stage} onChange={setStage} />
           <FormField label="Amount needed" keyboardType="number-pad" value={amount} onChangeText={setAmount} />
           <FormField label="Your pitch" multiline value={pitch} onChangeText={setPitch} />

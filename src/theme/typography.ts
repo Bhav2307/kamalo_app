@@ -29,3 +29,9 @@ export const typography = {
   hero: {...make(families.headHeavy, 'hero'), letterSpacing: 6.4},
 } as const;
 export type TextVariant = keyof typeof typography;
+
+/** Hindi has marks above and below the letters. In a lower line iOS cuts them off. Its letters hang on one line, so they get no extra spacing. */
+const HINDI_LINE = 1.65;
+export const hindiTypography = Object.fromEntries(Object.entries(typography).map(([k, v]: [string, TextStyle]) => [
+  k, {lineHeight: Math.max(v.lineHeight ?? 0, Math.ceil((v.fontSize ?? 0) * HINDI_LINE)), letterSpacing: 0},
+])) as Record<TextVariant, TextStyle>;

@@ -10,6 +10,8 @@ import {LIMITS} from '../../data/catalog';
 import {sendAadhaarOtp, startDigilocker} from '../../features/auth/api';
 import {digilockerTxn} from '../../features/auth/digilockerTxn';
 import {confirmAadhaarOtp, confirmDigilocker, submitPan, submitSelfie} from '../../features/auth/thunks';
+import {selectHasCard} from '../../features/card/selectors';
+import {loadPrepaid} from '../../features/card/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
@@ -44,6 +46,8 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   /** The selfie cannot go on until the Aadhaar is verified again. */
   const [selfieBlocked, setSelfieBlocked] = useState(false);
   const busy = status === 'loading';
+  const hasCard = useAppSelector(selectHasCard);
+  useEffect(() => {if (step === 'done') {dispatch(loadPrepaid());}}, [dispatch, step]);
   const progress = {intro: 0, pan: 25, min: 50, aadhaar: 60, number: 65, code: 75, waiting: 75, selfie: 90, done: 100}[step];
 
   const verifyPan = async () => {
@@ -200,7 +204,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
       ) : (
         <>
           <View style={styles.centre}><Icon name="check" color="good" size={size.coinXl} /><Text variant="h2">Full KYC complete</Text></View>
-          <Button label="Get my card" onPress={() => navigation.replace('Card')} />
+          <Button label={hasCard ? 'Open my card' : 'Get my card'} onPress={() => navigation.replace('Card')} />
           <Button variant="ghost" label="Open wallet" onPress={() => navigation.replace('Wallet')} />
         </>
       )}

@@ -70,13 +70,13 @@ export const BusinessScreen = ({navigation}: ScreenProps<'Business'>) => {
       <Text variant="small" color="muted">STEP {step} OF 4</Text>
       {step === 1 ? (
         <>
-          <FormField label="Business name" placeholder="e.g. Sharma Kirana" value={d.name} onChangeText={name => set({name})} error={problem === 'name' ? ' ' : null} />
+          <FormField label="Business name" placeholder="e.g. Sharma Kirana" value={d.name} onChangeText={name => set({name})} error={problem === 'name' ? messages.businessName : null} />
           <ChipRow scroll={false} options={APP_SETTINGS.businessCategories} value={d.cat} onChange={cat => set({cat})} />
           <FormField label="City" value={d.city} onChangeText={city => set({city})} />
         </>
       ) : step === 2 ? (
         <>
-          <FormField label="Product" value={d.prod} onChangeText={prod => set({prod})} error={problem === 'prod' ? ' ' : null} />
+          <FormField label="Product" value={d.prod} onChangeText={prod => set({prod})} error={problem === 'prod' ? messages.product : null} />
           <FormField label="Price" keyboardType="number-pad" value={d.price} error={problem === 'price' ? messages.amount : null} onChangeText={v => set({price: v.replace(/\D/g, '')})} />
           <Card>
             <Row label="Discount" value={`${d.disc}%`} />

@@ -15,7 +15,8 @@ export const toUser = (u: ServerUser): AuthUser => ({
 });
 
 export const toTransaction = (o: ServerOrder): Transaction => {
-  const kind = o.kind === 'topup' ? 'wallet' : KINDS.includes(o.kind as TxKind) ? (o.kind as TxKind) : 'offer';
+  // The app treats every UPI payment as a payment to a merchant, also when it starts one.
+  const kind = o.kind === 'topup' ? 'wallet' : o.kind === 'upi' ? 'merchant' : KINDS.includes(o.kind as TxKind) ? (o.kind as TxKind) : 'offer';
   return {
     id: o.id, ts: ts(o.at), kind, title: o.title, brand: o.brand || null, amount: o.amount, coins: o.coins, coinsUsed: o.coins_used || undefined,
     status: STATUSES.includes(o.status as TxStatus) ? (o.status as TxStatus) : 'success', method: o.method, revealed: !!o.revealed,
