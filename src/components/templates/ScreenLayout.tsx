@@ -1,5 +1,5 @@
 import React, {ReactNode, useMemo, useRef} from 'react';
-import {Animated, Pressable, RefreshControl, StyleSheet, View} from 'react-native';
+import {Animated, KeyboardAvoidingView, Pressable, RefreshControl, StyleSheet, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {colors, radius, size, space} from '../../theme';
 import {glassStyles, Icon, Lights, ScrollMotion, Text} from '../atoms';
@@ -19,8 +19,13 @@ export const ScreenFrame = ({title, onBack, action, header, footer, children}: P
           {action}
         </View>
       ) : null}
-      {children}
-      {footer}
+      {footer ? (
+        // The room for the system buttons is not needed while the keyboard covers them, so the offset takes it off again.
+        <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={styles.grow}>
+          {children}
+          <View style={{paddingBottom: insets.bottom}}>{footer}</View>
+        </KeyboardAvoidingView>
+      ) : children}
     </View>
   );
 };

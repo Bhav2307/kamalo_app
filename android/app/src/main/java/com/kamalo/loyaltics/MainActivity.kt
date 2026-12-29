@@ -18,7 +18,9 @@ class MainActivity : ReactActivity() {
           WindowManager.LayoutParams.FLAG_SECURE,
       )
     }
-    super.onCreate(savedInstanceState)
+    // Null on purpose: react-native-screens cannot restore its screens, and the app would crash when
+    // Android reopens it after closing it in the background. JavaScript builds the screens again.
+    super.onCreate(null)
   }
 
   /**
