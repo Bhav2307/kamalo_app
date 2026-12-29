@@ -1,5 +1,6 @@
-import {api} from '../../services/apiClient';
+import {ApiError, api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
+import {deletePhoto, shrinkPhoto} from '../../services/image';
 import type {ServerUser} from '../sync/types';
 import type {AuthUser, LoginResult} from './types';
 
@@ -41,7 +42,23 @@ export const verifyDigilocker = async (txnId: string) => {
   kycSession.livenessToken = res?.liveness_token ?? null;
   return res;
 };
-export const liveness = () => api.post(endpoints.liveness, {liveness_token: kycSession.livenessToken, frames: 24});
+/** Sends a smaller copy of the selfie, and deletes that copy whatever the answer. True when the server then grants full KYC. */
+export const sendSelfie = async (photoUri: string): Promise<boolean> => {
+  if (!kycSession.livenessToken) {throw new ApiError(409, 'NO_LIVENESS_TOKEN', 'Verify your Aadhaar again to continue.');}
+  const uri = await shrinkPhoto(photoUri).catch(() => {throw new Error('Could not prepare the photo. Take it again.');});
+  const form = new FormData();
+  form.append('liveness_token', kycSession.livenessToken);
+  form.append('selfie', {uri, name: 'selfie.jpg', type: 'image/jpeg'});
+  try {
+    const res = await api.upload<{level?: string} | null>(endpoints.liveness, form);
+    kycSession.livenessToken = null;
+    return res?.level === 'full';
+  } catch (e) {
+    // The token works once, and these answers mean it is used up.
+    if (e instanceof ApiError && (e.status === 409 || e.status === 503)) {kycSession.livenessToken = null;}
+    throw e;
+  } finally {deletePhoto(uri);}
+};
 
 interface OnboardingResult {user: ServerUser}
 export const updateProfile = (patch: {name?: string; email?: string; lang?: string; prefs?: Partial<AuthUser['prefs']>}) => api.put(endpoints.profile, patch);

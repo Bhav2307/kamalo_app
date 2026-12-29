@@ -22,6 +22,17 @@ describe('apiClient with the real backend shape', () => {
     await expect(api.post('/v1/x', {})).rejects.toMatchObject({status: 422, message: 'Phone not valid', retryable: false});
   });
 
+  it('sends a form as it is, and leaves the Content-Type to fetch', async () => {
+    const seen: RequestInit[] = [];
+    setFetch(async (_, init) => {seen.push(init!); return res(200, env(200, {}));});
+    const form = new FormData();
+    await api.upload('/v1/x', form);
+    await api.post('/v1/x', {a: 1});
+    expect(seen[0].body).toBe(form);
+    expect(seen[0].headers).not.toHaveProperty('Content-Type');
+    expect(seen[1].headers).toHaveProperty('Content-Type', 'application/json');
+  });
+
   it('marks 503 as retryable', async () => {
     setFetch(async () => res(503, env(503, {}, 'No provider')));
     await expect(api.get('/v1/x')).rejects.toMatchObject({status: 503, retryable: true});

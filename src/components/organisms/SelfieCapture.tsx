@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState, Image, Linking, PermissionsAndroid, Platform, StyleSheet, View} from 'react-native';
 import {Camera, CameraType} from 'react-native-camera-kit';
 import type {CameraApi} from 'react-native-camera-kit';
+import {deletePhoto} from '../../services/image';
 import {colors, radius, size, space} from '../../theme';
 import {Button, Icon, Text} from '../atoms';
 import {Card} from '../molecules';
@@ -13,30 +14,38 @@ const CAPTURE_TIMEOUT_MS = 10000;
 /** On Android the library never answers if the camera is not ready, so the wait has an end. */
 const capture = async (camera: CameraApi): Promise<SelfiePhoto> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let gaveUp = false;
+  const fileUri = (uri: string) => (/^[a-z]+:/i.test(uri) ? uri : `file://${uri}`);
   try {
     const {uri, name} = await Promise.race([
-      camera.capture(),
-      new Promise<never>((_, reject) => {timer = setTimeout(() => reject(new Error('The camera did not answer')), CAPTURE_TIMEOUT_MS);}),
+      // A photo that comes after the wait has ended is not shown, so it is deleted.
+      camera.capture().then(p => {if (gaveUp && p.uri) {deletePhoto(fileUri(p.uri));} return p;}),
+      new Promise<never>((_, reject) => {timer = setTimeout(() => {gaveUp = true; reject(new Error('The camera did not answer'));}, CAPTURE_TIMEOUT_MS);}),
     ]);
     if (!uri) {throw new Error('The camera gave no photo');}
-    return {uri: /^[a-z]+:/i.test(uri) ? uri : `file://${uri}`, name};
+    return {uri: fileUri(uri), name};
   } finally {clearTimeout(timer);}
 };
 
 interface Props {
   busy: boolean;
+  /** Shown under the photo. */
+  note?: string;
   onSubmit: (photo: SelfiePhoto) => void;
   /** The user threw the photo away, so an error about it no longer applies. */
   onRetake?: () => void;
 }
-/** Front camera, then a preview where the user keeps the photo or takes another. */
-export const SelfieCapture = ({busy, onSubmit, onRetake}: Props) => {
+/** Front camera, then a preview where the user keeps the photo or takes another. The photo file is deleted on a retake and when this closes. */
+export const SelfieCapture = ({busy, note, onSubmit, onRetake}: Props) => {
   const camera = useRef<CameraApi>(null);
   const [started, setStarted] = useState(false);
   const [permission, setPermission] = useState<Permission>('unknown');
   const [taking, setTaking] = useState(false);
   const [photo, setPhoto] = useState<SelfiePhoto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const open = useRef(true);
+  useEffect(() => {open.current = true; return () => {open.current = false;};}, []);
+  useEffect(() => (photo ? () => {deletePhoto(photo.uri);} : undefined), [photo]);
 
   const ask = async () => {
     setStarted(true); setError(null);
@@ -63,7 +72,11 @@ export const SelfieCapture = ({busy, onSubmit, onRetake}: Props) => {
   const take = async () => {
     if (!camera.current || taking) {return;}
     setTaking(true); setError(null);
-    try {setPhoto(await capture(camera.current));} catch {setError('Could not take the photo. Try again.');}
+    try {
+      const taken = await capture(camera.current);
+      if (!open.current) {deletePhoto(taken.uri); return;}
+      setPhoto(taken);
+    } catch {setError('Could not take the photo. Try again.');}
     setTaking(false);
   };
   const retake = () => {setPhoto(null); setError(null); onRetake?.();};
@@ -88,7 +101,7 @@ export const SelfieCapture = ({busy, onSubmit, onRetake}: Props) => {
       <Text color="muted" center>{photo ? 'Is your face clear and fully visible?' : 'Keep your face inside the frame, in good light. Remove a cap or sunglasses.'}</Text>
       {photo ? (
         <>
-          <Text variant="small" color="muted" center>Test version: this photo is not sent or checked yet.</Text>
+          {note ? <Text variant="small" color="muted" center>{note}</Text> : null}
           <Button label="Use this photo" loading={busy} onPress={() => onSubmit(photo)} />
           <Button variant="ghost" label="Retake" disabled={busy} onPress={retake} />
         </>

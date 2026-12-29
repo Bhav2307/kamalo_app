@@ -4,6 +4,7 @@ import {Button, Icon, ProgressBar, Text, Toggle} from '../../components/atoms';
 import {Card, FormField, ListItem, OtpBoxes} from '../../components/molecules';
 import {DateTimeField} from '../../components/organisms/DateTimePicker';
 import {SelfieCapture} from '../../components/organisms/SelfieCapture';
+import type {SelfiePhoto} from '../../components/organisms/SelfieCapture';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {LIMITS} from '../../data/catalog';
 import {sendAadhaarOtp, startDigilocker} from '../../features/auth/api';
@@ -25,7 +26,7 @@ const DOB_START = new Date(2000, 0, 1);
 export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   const t = useT();
   const dispatch = useAppDispatch();
-  const {kyc, status, userId} = useAppSelector(s => s.auth);
+  const {kyc, status, userId, testMode} = useAppSelector(s => s.auth);
   const [step, setStep] = useState<Step>(kyc === 'full' ? 'done' : kyc === 'min' ? 'min' : 'intro');
   const [pan, setPan] = useState('');
   const [dob, setDob] = useState<Date | null>(null);
@@ -40,6 +41,8 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   /** Stops a second DigiLocker call while one is running. A ref, because two events can arrive before a re-render. */
   const inFlight = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  /** The selfie cannot go on until the Aadhaar is verified again. */
+  const [selfieBlocked, setSelfieBlocked] = useState(false);
   const busy = status === 'loading';
   const progress = {intro: 0, pan: 25, min: 50, aadhaar: 60, number: 65, code: 75, waiting: 75, selfie: 90, done: 100}[step];
 
@@ -130,13 +133,14 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
     return () => sub.remove();
   }, [step, checkDigilocker]);
 
-  /** The photo is not sent yet: `SelfieCapture` passes it here, ready for when the backend accepts an image. */
-  const selfie = async () => {
+  const backToAadhaar = () => {setSelfieBlocked(false); setOtp(''); setStep('aadhaar');};
+  const selfie = async (photo: SelfiePhoto) => {
     setError(null);
-    const res = await dispatch(submitSelfie());
-    if (submitSelfie.fulfilled.match(res)) {
-      fullKycDone();
-    } else {setError(res.error.message ?? 'Selfie check failed');}
+    const res = await dispatch(submitSelfie(photo.uri));
+    if (submitSelfie.fulfilled.match(res)) {fullKycDone(); return;}
+    setError(res.payload?.message ?? 'Selfie check failed');
+    if (res.payload?.next === 'restart') {backToAadhaar();}
+    if (res.payload?.next === 'aadhaar') {setSelfieBlocked(true);}
   };
 
   return (
@@ -191,7 +195,8 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
           <Button variant="link" label="Start again" onPress={() => {setStep('aadhaar'); setError(null);}} />
         </>
       ) : step === 'selfie' ? (
-        <SelfieCapture busy={busy} onSubmit={selfie} onRetake={() => setError(null)} />
+        selfieBlocked ? <Button label="Verify Aadhaar again" onPress={() => {setError(null); backToAadhaar();}} />
+          : <SelfieCapture busy={busy} note={testMode ? 'Test mode: your photo is not checked.' : undefined} onSubmit={selfie} onRetake={() => setError(null)} />
       ) : (
         <>
           <View style={styles.centre}><Icon name="check" color="good" size={size.coinXl} /><Text variant="h2">Full KYC complete</Text></View>

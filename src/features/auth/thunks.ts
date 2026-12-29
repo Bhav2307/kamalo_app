@@ -1,13 +1,15 @@
 import {createAsyncThunk} from '@reduxjs/toolkit';
+import {ApiError, isUnclear} from '../../services/apiClient';
 import {unregisterDevice} from '../../services/push';
 import type {AppDispatch, RootState} from '../../app/store';
+import {getProfile} from '../sync/api';
 import {toUser} from '../sync/mappers';
 import {pushToServer} from '../sync/push';
 import {syncFromServer} from '../sync/thunks';
 import {authActions} from './slice';
 import * as authApi from './api';
 import {digilockerTxn} from './digilockerTxn';
-import type {LoginResult} from './types';
+import type {LoginResult, SelfieFailure} from './types';
 
 export const requestOtp = createAsyncThunk('auth/requestOtp', async (phone: string) => {
   const res = await authApi.sendOtp(phone);
@@ -36,9 +38,27 @@ export const confirmAadhaarOtp = createAsyncThunk<RootState['auth']['kyc'], {txn
     await dispatch(syncFromServer());
     return getState().auth.kyc;
   });
-export const submitSelfie = createAsyncThunk('auth/submitSelfie', async () => {
-  await authApi.liveness();
-});
+/** Succeeds only when the server says that KYC is full. */
+export const submitSelfie = createAsyncThunk<void, string, {state: RootState; dispatch: AppDispatch; rejectValue: SelfieFailure}>(
+  'auth/submitSelfie', async (photoUri, {dispatch, getState, rejectWithValue}) => {
+    try {
+      if (await authApi.sendSelfie(photoUri)) {return;}
+      return rejectWithValue({next: 'aadhaar', message: 'The selfie check did not finish. Verify your Aadhaar again.'});
+    } catch (e) {
+      const message = (e as Error).message;
+      const status = e instanceof ApiError ? e.status : null;
+      if (status === 503) {return rejectWithValue({next: 'aadhaar', message});}
+      // No clear answer, or a used token: an earlier upload may have worked, so the server is asked before the user repeats anything.
+      if (status !== null && (status === 409 || isUnclear(e))) {
+        const profile = await getProfile().catch(() => null);
+        if (profile && getState().auth.token) {
+          dispatch(authActions.applyUser(toUser(profile.user)));
+          if (getState().auth.kyc === 'full') {return;}
+        }
+      }
+      return rejectWithValue({next: status === 409 ? 'restart' : 'photo', message});
+    }
+  });
 
 /** Ends onboarding. The server adds the 1,000 welcome Coins. */
 export const completeOnboarding = createAsyncThunk<void, void, {state: RootState; dispatch: AppDispatch}>('auth/completeOnboarding', async (_, {dispatch, getState}) => {

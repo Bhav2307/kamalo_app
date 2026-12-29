@@ -35,6 +35,9 @@ const startedByUser = (method: string, path: string): boolean =>
 export const setFetch = (f: FetchLike | null) => {fetchImpl = f;};
 export const setTokenProvider = (p: () => string | null) => {tokenProvider = p;};
 
+/** A photo on a slow network needs longer than an ordinary call. */
+const UPLOAD_TIMEOUT_MS = 60000;
+
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 interface Envelope {code: number; status: 'T' | 'F'; info?: string; data?: unknown; message?: string}
 /** The backend wraps every answer as {code, status, data, message}. A bare payload is accepted too. */
@@ -61,15 +64,17 @@ const refreshSession = (): Promise<boolean> => {
 };
 
 const request = async <T>(method: Method, path: string, body?: unknown, noRefresh = false): Promise<T> => {
+  const form = body instanceof FormData;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), env.timeoutMs);
+  const timer = setTimeout(() => controller.abort(), form ? Math.max(env.timeoutMs, UPLOAD_TIMEOUT_MS) : env.timeoutMs);
   const token = tokenProvider();
   const send: FetchLike = fetchImpl ?? ((u, i) => fetch(u, i));
   try {
     const response = await send(env.baseUrl + (fetchImpl ? path : path.replace(/^\/v1(?=\/)/, env.apiRoot)), {
       method,
-      headers: {Accept: 'application/json', 'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {})},
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // For a form, fetch adds the Content-Type itself, because it must name the boundary.
+      headers: {Accept: 'application/json', ...(form ? {} : {'Content-Type': 'application/json'}), ...(token ? {Authorization: `Bearer ${token}`} : {})},
+      body: body === undefined ? undefined : form ? body : JSON.stringify(body),
       signal: controller.signal,
     });
     const raw = await response.json().catch(() => null);
@@ -98,6 +103,7 @@ const request = async <T>(method: Method, path: string, body?: unknown, noRefres
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  upload: <T>(path: string, form: FormData) => request<T>('POST', path, form),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}),
   del: <T>(path: string) => request<T>('DELETE', path),
 };

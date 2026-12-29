@@ -15,3 +15,5 @@ export interface AuthState {
   prefs: {offers: boolean; coins: boolean; payments: boolean; auto: boolean};
   status: 'idle' | 'loading' | 'error'; error: string | null;
 }
+/** What the user does after a failed selfie: `photo` sends or takes it again, `aadhaar` offers the Aadhaar step, `restart` goes there at once. */
+export interface SelfieFailure {next: 'photo' | 'aadhaar' | 'restart'; message: string}

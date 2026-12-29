@@ -24,3 +24,5 @@ jest.mock('@notifee/react-native', () => ({
   AndroidImportance: {HIGH: 4},
   EventType: {PRESS: 1},
 }));
+jest.mock('@bam.tech/react-native-image-resizer', () => ({__esModule: true, default: {createResizedImage: jest.fn(async () => ({uri: 'file:///small.jpg'}))}}));
+jest.mock('@dr.pogodin/react-native-fs', () => ({unlink: jest.fn(async () => {})}));

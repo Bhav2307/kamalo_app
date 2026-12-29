@@ -1,9 +1,12 @@
 import React from 'react';
 import {AppState, Image, Linking, PermissionsAndroid, Platform} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
+import ImageResizer from '@bam.tech/react-native-image-resizer';
+import {unlink} from '@dr.pogodin/react-native-fs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {createBackend} from '../../jest/backend';
 import {setFetch, setTokenProvider} from '../services/apiClient';
+import {deletePhoto} from '../services/image';
 import {store} from '../app/store';
 import {authActions} from '../features/auth/slice';
 import {digilockerTxn} from '../features/auth/digilockerTxn';
@@ -55,6 +58,7 @@ const takeSelfie = async (tree: ReactTestRenderer.ReactTestRenderer) => {for (co
 const calls = (path: string) => backend.seen.filter(c => c.path === path);
 
 beforeEach(async () => {
+  (unlink as jest.Mock).mockReset().mockResolvedValue(undefined);
   mockCapture.mockReset().mockResolvedValue({uri: 'file:///selfie1.jpg', name: 'selfie1.jpg'});
   mockStatus.mockReset().mockResolvedValue(true);
   await AsyncStorage.clear();
@@ -222,6 +226,120 @@ describe('selfie', () => {
     expect(store.getState().auth.kyc).toBe('min');
     await press(tree, 'Retake');
     expect(text(tree)).not.toContain('Face not clear');
+    act(() => tree.unmount());
+  });
+
+  it('sends a smaller copy of the photo as a form', async () => {
+    const append = jest.spyOn(FormData.prototype, 'append');
+    const tree = await toSelfie();
+    await takeSelfie(tree);
+    expect((ImageResizer.createResizedImage as jest.Mock).mock.lastCall[0]).toBe('file:///selfie1.jpg');
+    expect(append.mock.calls).toEqual([['liveness_token', 'LT1'], ['selfie', {uri: 'file:///small.jpg', name: 'selfie.jpg', type: 'image/jpeg'}]]);
+    expect(text(tree)).toContain('Full KYC complete');
+    act(() => tree.unmount());
+  });
+
+  const deleted = () => (unlink as jest.Mock).mock.calls.map(c => c[0]);
+
+  it('deletes both photo files after the upload, even when deleting fails', async () => {
+    (unlink as jest.Mock).mockRejectedValue(new Error('ENOENT'));
+    const tree = await toSelfie();
+    await press(tree, 'Start selfie check');
+    await press(tree, 'Take photo');
+    expect(deleted()).toEqual([]);
+    await press(tree, 'Use this photo');
+    expect(deleted().sort()).toEqual(['file:///selfie1.jpg', 'file:///small.jpg']);
+    expect(text(tree)).toContain('Full KYC complete');
+    act(() => tree.unmount());
+  });
+
+  it('keeps the photo for another try after a failed upload, and deletes it on a retake or on leaving', async () => {
+    backend.answers['POST /v1/kyc/liveness'] = () => [422, {}, 'Face not clear'];
+    const tree = await toSelfie();
+    await takeSelfie(tree);
+    expect(deleted()).toEqual(['file:///small.jpg']);
+    await press(tree, 'Retake');
+    expect(deleted()).toEqual(['file:///small.jpg', 'file:///selfie1.jpg']);
+    mockCapture.mockResolvedValue({uri: '/data/selfie2.jpg', name: 'selfie2.jpg'});
+    await press(tree, 'Take photo');
+    act(() => tree.unmount());
+    expect(deleted()).toContain('file:///data/selfie2.jpg');
+  });
+
+  it('deletes a photo that arrives after the user has left', async () => {
+    let arrive: (p: object) => void = () => {};
+    mockCapture.mockReturnValue(new Promise(r => {arrive = r;}));
+    const tree = await toSelfie();
+    await press(tree, 'Start selfie check');
+    await press(tree, 'Take photo');
+    act(() => tree.unmount());
+    arrive({uri: 'file:///late.jpg', name: 'late.jpg'});
+    await flush();
+    expect(deleted()).toEqual(['file:///late.jpg']);
+  });
+
+  it('never deletes anything but a photo file', async () => {
+    for (const uri of ['file:///data/cache', 'file:///data/cache/', 'content://media/1.jpg', '']) {await deletePhoto(uri);}
+    expect(deleted()).toEqual([]);
+  });
+
+  it('does not finish KYC on a success answer without the full level', async () => {
+    backend.answers['POST /v1/kyc/liveness'] = () => [200, {level: 'min'}];
+    const tree = await toSelfie();
+    await takeSelfie(tree);
+    expect(store.getState().auth.kyc).toBe('min');
+    expect(button(tree, 'Verify Aadhaar again')).toBeDefined();
+    act(() => tree.unmount());
+  });
+
+  it('goes back to the Aadhaar step when the token has expired', async () => {
+    backend.answers['POST /v1/kyc/liveness'] = () => [409, {}, 'Token expired'];
+    const tree = await toSelfie();
+    await takeSelfie(tree);
+    expect(text(tree)).toContain('Token expired');
+    expect(button(tree, 'Verify with DigiLocker')).toBeDefined();
+    act(() => tree.unmount());
+  });
+
+  it('shows the message and waits for the user when the face check is not set up', async () => {
+    backend.answers['POST /v1/kyc/liveness'] = () => [503, {}, 'Face check is not available'];
+    const tree = await toSelfie();
+    await takeSelfie(tree);
+    expect(text(tree)).toContain('Face check is not available');
+    expect(button(tree, 'Use this photo')).toBeUndefined();
+    await press(tree, 'Verify Aadhaar again');
+    expect(button(tree, 'Verify with DigiLocker')).toBeDefined();
+    expect(text(tree)).not.toContain('Face check is not available');
+    act(() => tree.unmount());
+  });
+
+  it('asks the server after a lost answer: finishes if the upload worked, else lets the user send again', async () => {
+    const works = backend.answers['POST /v1/kyc/liveness'];
+    const lose = (reach: boolean) => setFetch(async (url, init) => {
+      if (!url.endsWith('/v1/kyc/liveness')) {return backend.fetch(url, init);}
+      if (reach) {works(undefined);}
+      throw new Error('Network request failed');
+    });
+    const tree = await toSelfie();
+    lose(false);
+    await takeSelfie(tree);
+    expect(text(tree)).toContain('No connection to the server');
+    expect(store.getState().auth.kyc).toBe('min');
+    lose(true);
+    await press(tree, 'Use this photo');
+    expect(text(tree)).toContain('Full KYC complete');
+    act(() => tree.unmount());
+  });
+
+  it('says that the photo is not checked to test users only', async () => {
+    const NOTE = 'your photo is not checked';
+    const tree = await toSelfie();
+    await press(tree, 'Start selfie check');
+    await press(tree, 'Take photo');
+    expect(text(tree)).not.toContain(NOTE);
+    const {auth} = store.getState();
+    await act(async () => {store.dispatch(authActions.applyUser({...auth, id: auth.userId!, recentBrands: [], testMode: true}));});
+    expect(text(tree)).toContain(NOTE);
     act(() => tree.unmount());
   });
 

@@ -138,7 +138,7 @@ The server is the boss for money: it works out prices and Coins, and the app onl
 ## 6. Important notes and known limits
 - Not yet built with Gradle or run on a physical device (per README). Camera (Scan & Pay) is untested on device.
 - **PINs and payment OTPs typed in the app are not sent or checked.** A payment gateway or UPI SDK has to replace those steps before real money moves.
-- The KYC selfie step takes a photo with the front camera, but does not send it: `/v1/kyc/liveness` still gets a fixed `frames` value.
+- The KYC selfie step takes a photo with the front camera and uploads it to `/v1/kyc/liveness`. The photo files are deleted from the phone afterwards. The server does not check it yet: test mode always passes, and live mode always answers 503.
 - Sliders are +/- buttons; some animations are missing (see PARITY_REPORT.md).
 - `.env` is bundled into the app: no secrets.
 - Package id: `com.kamalo.loyaltics`.

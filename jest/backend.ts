@@ -60,7 +60,7 @@ export const createBackend = ({onboarded = true} = {}) => {
     'POST /v1/kyc/aadhaar/digilocker/verify': b => (b.txn_id === 'DL1' ? [200, {liveness_token: 'LT1'}] : [400, {}, 'Not verified']),
     'POST /v1/kyc/aadhaar/otp': () => [200, {txn_id: 'AT1'}],
     'POST /v1/kyc/aadhaar/verify': b => (b.txn_id === 'AT1' && b.otp === '123456' ? [200, {liveness_token: 'LT2'}] : [422, {field: 'otp'}, 'The code is incorrect']),
-    'POST /v1/kyc/liveness': () => {user.kyc = 'full'; return [200, {}];},
+    'POST /v1/kyc/liveness': () => {user.kyc = 'full'; return [200, {liveness: true, face_match: 0.97, level: 'full'}];},
     'POST /v1/upi/mandates/intent': b => {mandates.unshift({id: 'UM2', purpose: b.purpose, amount: b.amount, on: true, status: 'ACTIVE', next_debit: iso(5), history: []}); return [201, {id: 'UM2'}];},
     'POST /v1/upi/mandates/UM2/approve': () => [200, mandates[0]],
     'GET /v1/wallet/prepaid': () => [200, {registered: false, kyc_status: '', card: null}],
@@ -73,7 +73,8 @@ export const createBackend = ({onboarded = true} = {}) => {
   const fetch = async (url: string, init?: RequestInit) => {
     const path = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
     const method = init?.method ?? 'GET';
-    const body = init?.body ? JSON.parse(init.body as string) : undefined;
+    const raw = init?.body as any;
+    const body = raw instanceof FormData ? Object.fromEntries((raw as any).entries()) : raw ? JSON.parse(raw) : undefined;
     seen.push({method, path, body});
     const reveal = /^\/v1\/orders\/(\w+)(\/reveal)?$/.exec(path);
     const found = reveal && orders.find(o => o.id === reveal[1]);

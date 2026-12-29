@@ -47,7 +47,7 @@ const slice = createSlice({
     b.addCase(submitPan.rejected, (s, a) => {s.status = 'error'; s.error = a.error.message ?? 'Could not check the PAN';});
     b.addCase(submitSelfie.pending, s => {s.status = 'loading'; s.error = null;});
     b.addCase(submitSelfie.fulfilled, s => {s.status = 'idle'; s.kyc = 'full';});
-    b.addCase(submitSelfie.rejected, (s, a) => {s.status = 'error'; s.error = a.error.message ?? 'Selfie check failed';});
+    b.addCase(submitSelfie.rejected, (s, a) => {s.status = 'error'; s.error = a.payload?.message ?? 'Selfie check failed';});
   },
 });
 export const authActions = slice.actions;

@@ -142,6 +142,7 @@ PODS:
     - React-cxxstableapi
   - React-callinvoker/callinvokerUmbrella (0.89.1):
     - React-cxxstableapi
+  - React-Codegen (0.1.0)
   - React-Core (0.89.1):
     - React-Core-prebuilt
     - React-Core/Default (= 0.89.1)
@@ -1646,6 +1647,32 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - react-native-image-resizer (3.0.11):
+    - hermes-engine
+    - RCT-Folly
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Codegen
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-FabricImage
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - react-native-razorpay (3.0.0):
     - hermes-engine
     - razorpay-pod
@@ -2221,6 +2248,30 @@ PODS:
     - ReactNativeDependencies
     - Yoga
   - ReactNativeDependencies (0.89.1)
+  - ReactNativeFs (2.42.0):
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-FabricImage
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - RNCAsyncStorage (2.2.0):
     - hermes-engine
     - RCTRequired
@@ -2488,6 +2539,7 @@ DEPENDENCIES:
   - React-microtasksnativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/microtasks`)
   - React-mutationobservernativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/mutationobserver`)
   - react-native-config (from `../node_modules/react-native-config`)
+  - "react-native-image-resizer (from `../node_modules/@bam.tech/react-native-image-resizer`)"
   - react-native-razorpay (from `../node_modules/react-native-razorpay`)
   - react-native-safe-area-context (from `../node_modules/react-native-safe-area-context`)
   - React-NativeModulesApple (from `../node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios`)
@@ -2528,6 +2580,7 @@ DEPENDENCIES:
   - ReactCommon/turbomodule/core (from `../node_modules/react-native/ReactCommon`)
   - ReactNativeCameraKit (from `../node_modules/react-native-camera-kit`)
   - ReactNativeDependencies (from `../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)
+  - "ReactNativeFs (from `../node_modules/@dr.pogodin/react-native-fs`)"
   - "RNCAsyncStorage (from `../node_modules/@react-native-async-storage/async-storage`)"
   - "RNCClipboard (from `../node_modules/@react-native-clipboard/clipboard`)"
   - "RNFBApp (from `../node_modules/@react-native-firebase/app`)"
@@ -2552,6 +2605,7 @@ SPEC REPOS:
     - PromisesObjC
     - razorpay-core-pod
     - razorpay-pod
+    - React-Codegen
 
 EXTERNAL SOURCES:
   boost:
@@ -2651,6 +2705,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native/ReactCommon/react/nativemodule/mutationobserver"
   react-native-config:
     :path: "../node_modules/react-native-config"
+  react-native-image-resizer:
+    :path: "../node_modules/@bam.tech/react-native-image-resizer"
   react-native-razorpay:
     :path: "../node_modules/react-native-razorpay"
   react-native-safe-area-context:
@@ -2731,6 +2787,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-camera-kit"
   ReactNativeDependencies:
     :podspec: "../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec"
+  ReactNativeFs:
+    :path: "../node_modules/@dr.pogodin/react-native-fs"
   RNCAsyncStorage:
     :path: "../node_modules/@react-native-async-storage/async-storage"
   RNCClipboard:
@@ -2779,6 +2837,7 @@ SPEC CHECKSUMS:
   React: 6f6010d52b3010234388210d6ded010299eccea6
   React-bridging: d08da8a0f4f3f8519c8e25752c79ef2eef3cdae9
   React-callinvoker: 5c5fd52ac3624dad3927eced3fbe160b04416134
+  React-Codegen: 4b8b4817cea7a54b83851d4c1f91f79aa73de30a
   React-Core: bb8e40161caf8f64ad36eee487c2a908b5f5c90a
   React-Core-prebuilt: 8afd7eb36a8ada9994bd88411d084501b79dc25d
   React-CoreModules: d285558099472865a6ff2a4bdbee5e66f8577b32
@@ -2811,6 +2870,7 @@ SPEC CHECKSUMS:
   React-microtasksnativemodule: b12c7e72e019e5bbbfd9e3039e5a548ffb6972aa
   React-mutationobservernativemodule: e77c8490fc997912bbd0246c70ed4e1fbeef624e
   react-native-config: 80f377edd329eed5583359fabec45542dcab6088
+  react-native-image-resizer: 246649beb4782c17a1e01189972570b70508f45e
   react-native-razorpay: cf5c6f9991221361b72577257967069977a48e32
   react-native-safe-area-context: e2ae331af8db45020c821dad16607cf7d90f49ec
   React-NativeModulesApple: 9b99407d3738e2581749281efc0b569c5d4a1ed4
@@ -2851,6 +2911,7 @@ SPEC CHECKSUMS:
   ReactCommon: e9e4550a7ee293b8186ca3e4246bc467bfffd2b1
   ReactNativeCameraKit: 0a221e4de7a43117a251a369871c78dda322c815
   ReactNativeDependencies: 890532ff89b1599792ad71429ec6a2b4f47a5907
+  ReactNativeFs: 809f26d92ecfdd5ee53ce33b1f8a5cbf4e59f98b
   RNCAsyncStorage: 8b635de6c3ad8e21886464b806816a1b86d10ddc
   RNCClipboard: 9f5f9501de3b83a2b86944a8f61593304b712662
   RNFBApp: e793d24c33948674dba030e6c667b33c98628de1
