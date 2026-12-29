@@ -17,8 +17,9 @@ const REVEAL = 140;
  * Lets a block of a scrolling page rise into view. Blocks on the first page come in one after the other.
  * Blocks further down follow the scroll position. Use it as a direct child of the page, and only on tab screens:
  * their room for the dock lets the last block scroll far enough.
+ * `delay` replaces the wait before a block of the first page comes in, for content that answers a tap.
  */
-export const Reveal = ({children, style}: {children: ReactNode; style?: StyleProp<ViewStyle>}) => {
+export const Reveal = ({children, style, delay}: {children: ReactNode; style?: StyleProp<ViewStyle>; delay?: number}) => {
   const scrollY = useContext(ScrollMotion);
   const still = useStill();
   const {height} = useWindowDimensions();
@@ -28,7 +29,7 @@ export const Reveal = ({children, style}: {children: ReactNode; style?: StylePro
   const from = y === null ? 0 : y - height + HIDDEN;
   const below = from > 0;
   const enters = y !== null && !below;
-  const wait = Math.min(420, Math.max(0, y ?? 0) * 0.6);
+  const wait = delay ?? Math.min(420, Math.max(0, y ?? 0) * 0.6);
   useEffect(() => {
     if (enters) {Animated.timing(enter, {toValue: 1, duration: 520, delay: wait, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false}).start();}
     // `wait` counts only for the first run. A block that moves later must not start again.

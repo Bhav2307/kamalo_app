@@ -5,6 +5,7 @@ import {NavigationContainer} from '@react-navigation/native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {Provider} from 'react-redux';
 import {makeStore} from '../app/store';
+import {Reveal} from '../components/atoms';
 import {applyCatalog} from '../features/home/catalog';
 import {homeActions} from '../features/home/slice';
 import {loadHome} from '../features/home/thunks';
@@ -100,6 +101,35 @@ describe('Shop', () => {
     await act(async () => {store.dispatch(homeActions.setSearch('zzzz'));});
     expect(changed(before)).toBeLessThan(5);
     expect(shop().every((p, i) => p === box[i])).toBe(true);
+  });
+  it('draws nothing while its entrance animations run and after they end', async () => {
+    // The coin counter of Home is still mounted, and it counts in JS. Let it end first.
+    await wait(2000);
+    await act(async () => {store.dispatch(homeActions.setShopMode('offline'));});
+    await act(async () => {store.dispatch(homeActions.setShopMode('online'));});
+    // The test renderer measures nothing, and the blocks wait for their position before they come in.
+    const blocks = tree.root.findAllByType(Reveal).flatMap(r => r.findAll(n => typeof n.type === 'string' && !!n.props.onLayout));
+    expect(blocks.length).toBeGreaterThan(8);
+    await act(async () => {blocks.forEach(b => b.props.onLayout({nativeEvent: {layout: {x: 0, y: 100, width: 300, height: 50}}}));});
+    const before = props();
+    await wait(3000);
+    expect(props().filter(p => !before.includes(p))).toEqual([]);
+  });
+  it('draws only the two chips that change when a category is picked', async () => {
+    const chips = () => tree.root.findAll(n => (n.type as unknown) === 'Text' && ['Hot', 'Food', 'Fuel'].includes(n.props.children)).map(n => n.props);
+    const before = chips();
+    expect(before).toHaveLength(3);
+    await act(async () => {store.dispatch(homeActions.setShopCat('Food'));});
+    expect(chips().filter(p => !before.includes(p)).map(p => p.children)).toEqual(['Hot', 'Food']);
+  });
+  it('switches between offers and merchants', async () => {
+    await act(async () => {store.dispatch(homeActions.setShopMode('offline'));});
+    await wait();
+    expect(textOf()).toContain('Nearby merchants');
+    expect(textOf()).not.toContain('Brand11');
+    await act(async () => {store.dispatch(homeActions.setShopMode('online'));});
+    await wait();
+    expect(textOf()).toContain('Brand11');
   });
   it('keeps the offers that still match while typing', async () => {
     const before = props();

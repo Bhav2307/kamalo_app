@@ -7,7 +7,7 @@ import {fmt, inr} from '../../utils/format';
 import {BrandTile, Button, glassStyles, Gradient, Icon, Text, Touch} from '../atoms';
 import {Card} from '../molecules';
 
-const OfferRow = memo(({offer: o, onPress}: {offer: Offer; onPress: (o: Offer) => void}) => (
+export const OfferRow = memo(({offer: o, onPress}: {offer: Offer; onPress: (o: Offer) => void}) => (
   <Card style={styles.row}>
     <BrandTile id={o.id} />
     <View style={styles.grow}>

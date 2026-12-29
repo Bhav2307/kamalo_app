@@ -1,8 +1,8 @@
-import React, {memo, ReactNode, useEffect, useRef, useState} from 'react';
+import React, {memo, ReactNode, useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, Easing, Pressable, ScrollView, StyleProp, StyleSheet, TextInput, TextInputProps, View, ViewStyle} from 'react-native';
 import {colors, families, font, GradientName, radius, size, space, Tone} from '../../theme';
 import {useStill} from '../../hooks/useStill';
-import {Button, Chip, glassStyles, Gradient, Icon, IconBox, IconName, Input, Text, Toggle} from '../atoms';
+import {Button, Chip, glassStyles, Gradient, Icon, IconBox, IconName, Input, Text, Toggle, Touch} from '../atoms';
 import type {TextColor} from '../atoms/Text';
 import type {InputProps} from '../atoms/Input';
 
@@ -79,22 +79,63 @@ export const SearchBar = (props: TextInputProps) => (
   </View>
 );
 
-export const ChipRow = ({options, value, onChange, scroll = true}: {options: string[]; value: string; onChange: (v: string) => void; scroll?: boolean}) => {
-  const chips = options.map(o => <Chip key={o} label={o} on={o === value} onPress={() => onChange(o)} />);
+/** A chip whose copper glass fades in on the UI thread when it is picked. Only the chips that change are drawn again. */
+const LiveChip = memo(({label, on, onChange}: {label: string; on: boolean; onChange: (v: string) => void}) => {
+  const still = useStill();
+  const v = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => {
+    if (still) {v.setValue(on ? 1 : 0); return;}
+    const a = Animated.timing(v, {toValue: on ? 1 : 0, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: true, isInteraction: false});
+    a.start();
+    return () => a.stop();
+  }, [on, still, v]);
+  return (
+    <Touch to={0.92} accessibilityState={{selected: on}} onPress={() => onChange(label)} style={[styles.liveChip, glassStyles.surface]}>
+      <Animated.View pointerEvents="none" style={[styles.chipLens, glassStyles.lens, {opacity: v}]} />
+      <Text variant="chip" color={on ? 'ink' : 'soft'}>{label}</Text>
+    </Touch>
+  );
+});
+
+export const ChipRow = ({options, value, onChange, scroll = true, live}: {options: string[]; value: string; onChange: (v: string) => void; scroll?: boolean; /** Animates the pick. Pass an `onChange` that stays the same. */ live?: boolean}) => {
+  const chips = options.map(o => (live
+    ? <LiveChip key={o} label={o} on={o === value} onChange={onChange} />
+    : <Chip key={o} label={o} on={o === value} onPress={() => onChange(o)} />));
   return scroll
     ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.chips, styles.bleedIn]}>{chips}</ScrollView>
     : <View style={[styles.chips, styles.wrap]}>{chips}</View>;
 };
 
-export const Segmented = ({options, value, onChange}: {options: string[]; value: string; onChange: (v: string) => void}) => (
-  <View style={styles.segment}>
-    {options.map(o => (
-      <Pressable key={o} accessibilityRole="tab" accessibilityState={{selected: o === value}} onPress={() => onChange(o)} style={[styles.segItem, o === value && glassStyles.lens]}>
-        <Text variant="button" color={o === value ? 'ink' : 'soft'}>{o}</Text>
-      </Pressable>
-    ))}
-  </View>
-);
+/** The glass behind the picked segment. One view slides between the segments. `at` counts in segments. */
+const SegmentLens = ({at, width}: {at: number; width: number}) => {
+  const still = useStill();
+  const v = useRef(new Animated.Value(at)).current;
+  useEffect(() => {
+    if (still) {v.setValue(at); return;}
+    const a = Animated.spring(v, {toValue: at, damping: 22, stiffness: 260, mass: 0.8, useNativeDriver: true, isInteraction: false});
+    a.start();
+    return () => a.stop();
+  }, [at, still, v]);
+  const move = useMemo(() => ({transform: [{translateX: v.interpolate({inputRange: [0, 1], outputRange: [0, width]})}]}), [v, width]);
+  return <Animated.View pointerEvents="none" style={[styles.segLens, glassStyles.lens, {width}, move]} />;
+};
+
+export const Segmented = ({options, value, onChange, slide}: {options: string[]; value: string; onChange: (v: string) => void; /** The glass slides to the new pick. */ slide?: boolean}) => {
+  const [row, setRow] = useState(0);
+  const at = options.indexOf(value);
+  // Until the row is measured, the picked segment draws the glass itself, so the first frame is complete.
+  const slides = !!slide && row > 0 && at >= 0;
+  return (
+    <View style={styles.segment} onLayout={slide ? e => setRow(e.nativeEvent.layout.width - 2 * (size.border + space.xs)) : undefined}>
+      {slides ? <SegmentLens at={at} width={row / options.length} /> : null}
+      {options.map(o => (
+        <Pressable key={o} accessibilityRole="tab" accessibilityState={{selected: o === value}} onPress={() => onChange(o)} style={[styles.segItem, !slides && o === value && glassStyles.lens]}>
+          <Text variant="button" color={o === value ? 'ink' : 'soft'}>{o}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+};
 
 export const EmptyState = ({text, action, onAction}: {text: string; action?: string; onAction?: () => void}) => (
   <View style={styles.empty}>
@@ -200,6 +241,10 @@ const styles = StyleSheet.create({
   bleedIn: {paddingHorizontal: space.lg},
   segment: {flexDirection: 'row', borderWidth: size.border, borderColor: colors.lineStrong, borderRadius: radius.xl, padding: space.xs},
   segItem: {flex: 1, height: size.iconBox, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center'},
+  segLens: {position: 'absolute', left: space.xs, top: space.xs, height: size.iconBox, borderRadius: radius.lg},
+  liveChip: {height: size.chip, paddingHorizontal: space.lg, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center'},
+  /** Covers the border of the chip too. */
+  chipLens: {position: 'absolute', left: -size.border, right: -size.border, top: -size.border, bottom: -size.border, borderRadius: radius.pill},
   empty: {alignItems: 'center', gap: space.md, paddingVertical: space.xxxl},
   error: {flexDirection: 'row', alignItems: 'center', gap: space.md},
   skeleton: {backgroundColor: colors.lineStrong, borderRadius: radius.md},
