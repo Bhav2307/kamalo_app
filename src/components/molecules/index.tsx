@@ -31,10 +31,10 @@ export const Section = ({title, action, onAction, children}: {title?: string; ac
   </View>
 );
 
-export const Band = ({g, eyebrow, title, text, children}: {g: GradientName; eyebrow: string; title: string; text?: string; children?: ReactNode}) => (
+export const Band = ({g, eyebrow, title, format = String, text, children}: {g: GradientName; eyebrow: string; /** A number counts up to its value. */ title: string | number; /** How a number is written. */ format?: (n: number) => string; text?: string; children?: ReactNode}) => (
   <Gradient name={g} decorated style={styles.band}>
     <Text variant="eyebrow" color="white">{eyebrow.toUpperCase()}</Text>
-    <Text variant="h2" color="white">{title}</Text>
+    {typeof title === 'number' ? <CountUp variant="h2" color="white" value={title} format={format} /> : <Text variant="h2" color="white">{title}</Text>}
     {text ? <Text color="white">{text}</Text> : null}
     {children}
   </Gradient>

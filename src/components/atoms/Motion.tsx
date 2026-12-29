@@ -48,6 +48,25 @@ export const Reveal = ({children, style, delay}: {children: ReactNode; style?: S
   return <Animated.View onLayout={onLayout} style={[style, scrollY && !still && move]}>{children}</Animated.View>;
 };
 
+/**
+ * Comes into view once, when it is first drawn. It does not follow the scroll position, so it works on every page and in
+ * lists. `rise` is how far it moves up; with 0 it only fades. Without a `delay` it is there at once.
+ */
+export const Enter = ({children, delay, rise = 36, style}: {children: ReactNode; delay: number | null; rise?: number; style?: StyleProp<ViewStyle>}) => {
+  const still = useStill();
+  // Decided once: a change of `delay` must not start it again.
+  const [wait] = useState(delay);
+  const v = useRef(new Animated.Value(wait === null ? 1 : 0)).current;
+  useEffect(() => {
+    if (wait === null) {return;}
+    const a = Animated.timing(v, {toValue: 1, duration: 520, delay: wait, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false});
+    a.start();
+    return () => a.stop();
+  }, [v, wait]);
+  const move = useMemo(() => ({opacity: v, transform: [{translateY: v.interpolate({inputRange: [0, 1], outputRange: [rise, 0]})}]}), [v, rise]);
+  return <Animated.View style={[style, !still && wait !== null && move]}>{children}</Animated.View>;
+};
+
 /** Small items that pop up one after the other. */
 export const Pop = ({index, children, style}: {index: number; children: ReactNode; style?: StyleProp<ViewStyle>}) => {
   const still = useStill();
@@ -82,7 +101,8 @@ export const CountUp = ({value, format, ...text}: {value: number; format: (n: nu
       const time = Date.now();
       begin = begin || time;
       const p = Math.min(1, (time - begin) / COUNT);
-      now.current = Math.round(from + (value - from) * (1 - (1 - p) ** 3));
+      // The last step shows the exact value, because an amount of money can have paise.
+      now.current = p < 1 ? Math.round(from + (value - from) * (1 - (1 - p) ** 3)) : value;
       setShown(now.current);
       if (p < 1) {frame = requestAnimationFrame(step);}
     };
