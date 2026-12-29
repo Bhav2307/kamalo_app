@@ -15,8 +15,9 @@ const HIDDEN = size.header * 2;
 const REVEAL = 140;
 /**
  * Lets a block of a scrolling page rise into view. Blocks on the first page come in one after the other.
- * Blocks further down follow the scroll position. Use it as a direct child of the page, and only on tab screens:
- * their room for the dock lets the last block scroll far enough.
+ * Blocks further down follow the scroll position. Use it as a direct child of the page. On tab screens the
+ * room for the dock lets the last block scroll far enough. On other screens, leave the blocks in the last 180dp of the page
+ * without it, or they stay half visible.
  * `delay` replaces the wait before a block of the first page comes in, for content that answers a tap.
  */
 export const Reveal = ({children, style, delay}: {children: ReactNode; style?: StyleProp<ViewStyle>; delay?: number}) => {
@@ -107,4 +108,18 @@ export const CoinFlip = ({s, turn}: {s: number; turn: number}) => {
       <Coin s={s} />
     </Animated.View>
   );
+};
+
+/** Half a turn forward when `on` becomes true, and back when it becomes false. For icons that look the same upside down. */
+export const HalfTurn = ({on, children}: {on: boolean; children: ReactNode}) => {
+  const still = useStill();
+  const v = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => {
+    if (still) {v.setValue(on ? 1 : 0); return;}
+    const a = Animated.timing(v, {toValue: on ? 1 : 0, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false});
+    a.start();
+    return () => a.stop();
+  }, [on, still, v]);
+  const move = useMemo(() => ({transform: [{rotate: v.interpolate({inputRange: [0, 1], outputRange: ['0deg', '180deg']})}]}), [v]);
+  return <Animated.View style={move}>{children}</Animated.View>;
 };

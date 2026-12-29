@@ -1,7 +1,7 @@
-import React, {useState} from 'react';
+import React, {memo, useState} from 'react';
 import {useNavigation} from '@react-navigation/native';
 import {Pressable, StyleSheet, View} from 'react-native';
-import {Button, Icon, ProgressBar, Text, Toggle} from '../../components/atoms';
+import {Button, CoinFlip, glassStyles, HalfTurn, Icon, Pop, ProgressBar, Reveal, Text, Toggle} from '../../components/atoms';
 import {Card, EmptyState, ListItem, Row, SearchBar, Section, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
@@ -16,45 +16,114 @@ import {coinValue, fmt, fmtDate, inr} from '../../utils/format';
 import {autoCoins, DAY, mandateMax, SILVER} from '../../utils/rules';
 import {TabShell} from '../shared/TabShell';
 
-export const AutoScreen = () => {
+/**
+ * Every section of the tab is a memo component that reads only the state it shows, as on Home and Shop. So a switch draws
+ * its own row and the totals, and not the whole screen.
+ *
+ * All movement runs on the UI thread and ends by itself. Only the two counting totals work in JS, for less than a second.
+ * `Reveal` needs its blocks to be direct children of the page.
+ */
+
+/** The reward rules are changed in place when the catalog loads. This value changes with them. */
+const useRulesAt = () => useAppSelector(s => s.home.catalogAt);
+const useAutoCoins = () => useAppSelector(s => selectAutoTotals(s).coins);
+
+/** The coin turns when the tab opens and when the monthly Coins change. */
+const Title = memo(() => {
   const nav = useNavigation();
   const t = useT();
+  const coins = useAutoCoins();
+  return (
+    <Reveal>
+      <View style={styles.title}><CoinFlip s={size.coin} turn={coins} /><Text variant="h2" style={styles.grow}>{t('Auto KAMALO')}</Text><Button small label="Add" icon="plus" onPress={() => nav.navigate('AutoAdd')} /></View>
+      <Text color="muted">Set up your regular payments once and keep earning every month.</Text>
+    </Reveal>
+  );
+});
+
+const Spending = memo(() => {
+  const count = useAppSelector(s => selectAutoTotals(s).count);
+  const monthly = useAppSelector(s => selectAutoTotals(s).monthly);
+  return <Reveal><StatRow><Stat label="Active mandates" value={String(count)} /><Stat label="Monthly Kharcha" value={monthly} format={inr} /></StatRow></Reveal>;
+});
+
+const Earning = memo(() => {
+  const coins = useAutoCoins();
+  useRulesAt();
+  return <Reveal><StatRow><Stat label="Coins this month" value={coins} format={fmt} tone="copperHi" /><Stat label="Tentative value" value={inr(coinValue(coins))} /></StatRow></Reveal>;
+});
+
+const Goal = memo(() => {
+  const coins = useAutoCoins();
+  useRulesAt();
+  return (
+    <Reveal><Card>
+      <Text variant="title">Silver in {coins ? Math.ceil(SILVER / coins) : '—'} months from Auto KAMALO alone</Text>
+      <ProgressBar pct={((coins * 12) / SILVER) * 100} />
+      <Text color="muted">Work once, earn every month: {fmt(coins * 12)} Coins a year.</Text>
+    </Card></Reveal>
+  );
+});
+
+/** Takes plain values and not the mandate, because each sync brings new objects with the same content. */
+const MandateRow = memo(({id, name, amount, next, on, order}: {id: string; name: string; amount: number; next: string; on: boolean; order: number}) => {
+  const nav = useNavigation();
   const toast = useToast();
   const dispatch = useAppDispatch();
+  // Decided once, so a row that moves in the list does not pop up again.
+  const [first] = useState(order);
+  return (
+    <ListItem title={name} sub={`${inr(amount)} · next ${next}`} onPress={() => nav.navigate('MandateDetails', {id})}
+      left={<Pop index={first} style={[styles.icon, glassStyles.surface]}><HalfTurn on={on}><Icon name="auto" color="sky" /></HalfTurn></Pop>}
+      right={<Toggle slide label={`${name} on or off`} on={on} onPress={() => {dispatch(toggleMandate(id)); toast(on ? `${name} paused` : `${name} resumed`);}} />} />
+  );
+});
+
+/** Rows after this one pop up together, so a long list does not keep the user waiting. */
+const LEAD = 6;
+const Mandates = memo(() => {
+  const nav = useNavigation();
   const list = useAppSelector(selectMandates);
-  const totals = useAppSelector(selectAutoTotals);
+  return (
+    <Reveal><Section title="Your mandates">
+      {list.length
+        ? <Card>{list.map((m, i) => <MandateRow key={m.id} id={m.id} name={m.n} amount={m.amt} next={m.next} on={m.on} order={Math.min(i, LEAD)} />)}</Card>
+        : <EmptyState text="No automatic payments yet." action="+ Add" onAction={() => nav.navigate('AutoAdd')} />}
+    </Section></Reveal>
+  );
+});
+
+const Recommended = memo(() => {
+  const nav = useNavigation();
+  return <Reveal><Button variant="ghost" label="SEE RECOMMENDED APPS" onPress={() => nav.navigate('AutoAdd')} /></Reveal>;
+});
+
+const Community = memo(() => {
+  const nav = useNavigation();
   const community = useAppSelector(selectCommunity) ?? COMMUNITY_EMPTY;
   return (
-    <TabShell>
-      <View style={styles.between}><Text variant="h2">{t('Auto KAMALO')}</Text><Button small label="Add" icon="plus" onPress={() => nav.navigate('AutoAdd')} /></View>
-      <Text color="muted">Set up your regular payments once and keep earning every month.</Text>
-      <StatRow><Stat label="Active mandates" value={String(totals.count)} /><Stat label="Monthly Kharcha" value={inr(totals.monthly)} /></StatRow>
-      <StatRow><Stat label="Coins this month" value={fmt(totals.coins)} tone="copperHi" /><Stat label="Tentative value" value={inr(coinValue(totals.coins))} /></StatRow>
-      <Card>
-        <Text variant="title">Silver in {totals.coins ? Math.ceil(SILVER / totals.coins) : '—'} months from Auto KAMALO alone</Text>
-        <ProgressBar pct={((totals.coins * 12) / SILVER) * 100} />
-        <Text color="muted">Work once, earn every month: {fmt(totals.coins * 12)} Coins a year.</Text>
-      </Card>
-      <Section title="Your mandates">
-        {list.length ? (
-          <Card>
-            {list.map(m => (
-              <ListItem key={m.id} icon="auto" tone="sky" title={m.n} sub={`${inr(m.amt)} · next ${m.next}`} onPress={() => nav.navigate('MandateDetails', {id: m.id})}
-                right={<Toggle label={`${m.n} on or off`} on={m.on} onPress={() => {dispatch(toggleMandate(m.id)); toast(m.on ? `${m.n} paused` : `${m.n} resumed`);}} />} />
-            ))}
-          </Card>
-        ) : <EmptyState text="No automatic payments yet." action="+ Add" onAction={() => nav.navigate('AutoAdd')} />}
-      </Section>
-      <Button variant="ghost" label="SEE RECOMMENDED APPS" onPress={() => nav.navigate('AutoAdd')} />
-      <Card>
+    <>
+      <Reveal><Card>
         <Text variant="title">Community</Text>
         <Row label="Members you invited" value={fmt(community.invited)} /><Row label="Active this month" value={fmt(community.active)} /><Row label="Community Coins" value={fmt(community.coins)} />
         <Button label="INVITE YOUR COMMUNITY" onPress={() => nav.navigate('ReferSheet')} />
-      </Card>
-      <Card><Text variant="title">This month</Text><Row label="Spending" value={fmt(community.month.spending)} /><Row label="Auto KAMALO" value={fmt(community.month.autoCoins)} /><Row label="Community" value={fmt(community.month.communityCoins)} /><Row label="Total" value={`${fmt(community.month.total)} Coins`} tone="copperHi" /></Card>
-    </TabShell>
+      </Card></Reveal>
+      <Reveal><Card><Text variant="title">This month</Text><Row label="Spending" value={fmt(community.month.spending)} /><Row label="Auto KAMALO" value={fmt(community.month.autoCoins)} /><Row label="Community" value={fmt(community.month.communityCoins)} /><Row label="Total" value={`${fmt(community.month.total)} Coins`} tone="copperHi" /></Card></Reveal>
+    </>
   );
-};
+});
+
+export const AutoScreen = () => (
+  <TabShell motion>
+    <Title />
+    <Spending />
+    <Earning />
+    <Goal />
+    <Mandates />
+    <Recommended />
+    <Community />
+  </TabShell>
+);
 
 export const AutoAddSheet = ({navigation}: ScreenProps<'AutoAdd'>) => {
   const [q, setQ] = useState('');
@@ -122,7 +191,7 @@ export const AutoApproveScreen = ({navigation, route}: ScreenProps<'AutoApprove'
         </>
       ) : (
         <>
-          <View style={styles.done}><Icon name="check" color="good" size={size.coinXl} /><Text variant="h2">AutoPay active</Text><Text color="muted">{id}</Text></View>
+          <View style={styles.done}><Pop index={0}><Icon name="check" color="good" size={size.coinXl} /></Pop><Text variant="h2">AutoPay active</Text><Text color="muted">{id}</Text></View>
           <Button label="Go to Auto KAMALO" onPress={() => navigation.navigate('Tabs', {screen: 'Auto'})} />
         </>
       )}
@@ -155,7 +224,9 @@ export const MandateDetailsScreen = ({navigation, route}: ScreenProps<'MandateDe
   );
 };
 const styles = StyleSheet.create({
-  between: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+  title: {flexDirection: 'row', alignItems: 'center', gap: space.sm},
+  grow: {flex: 1},
+  icon: {width: size.iconBox, height: size.iconBox, borderRadius: size.iconBox * 0.3, alignItems: 'center', justifyContent: 'center'},
   stepper: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
   step: {paddingHorizontal: space.sm, paddingVertical: space.sm, borderRadius: radius.sm, borderWidth: size.border, borderColor: colors.lineStrong},
   done: {alignItems: 'center', gap: space.md, paddingVertical: space.xxxl},

@@ -2,7 +2,7 @@ import React, {memo, ReactNode, useEffect, useMemo, useRef, useState} from 'reac
 import {Animated, Easing, Pressable, ScrollView, StyleProp, StyleSheet, TextInput, TextInputProps, View, ViewStyle} from 'react-native';
 import {colors, families, font, GradientName, radius, size, space, Tone} from '../../theme';
 import {useStill} from '../../hooks/useStill';
-import {Button, Chip, glassStyles, Gradient, Icon, IconBox, IconName, Input, Text, Toggle, Touch} from '../atoms';
+import {Button, Chip, CountUp, glassStyles, Gradient, Icon, IconBox, IconName, Input, Text, Toggle, Touch} from '../atoms';
 import type {TextColor} from '../atoms/Text';
 import type {InputProps} from '../atoms/Input';
 
@@ -47,20 +47,29 @@ export const Row = ({label, value, tone = 'text'}: {label: string; value: string
 export interface ListItemProps {
   title: string; sub?: string; icon?: IconName; tone?: Tone; left?: ReactNode; right?: ReactNode; toggle?: boolean; onPress?: () => void;
   /** The title is a short call to action, such as USE NOW. */ accent?: boolean;
+  /** The row gives way under the finger. */ springy?: boolean;
 }
-export const ListItem = ({title, sub, icon, tone = 'copper', left, right, toggle, onPress, accent}: ListItemProps) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} disabled={!onPress} style={styles.item}>
+export const ListItem = ({springy, ...item}: ListItemProps) => {
+  const {title, onPress} = item;
+  const press = {accessibilityRole: 'button', accessibilityLabel: title, onPress, disabled: !onPress, style: styles.item} as const;
+  return springy ? <Touch to={0.97} {...press}><ItemBody {...item} /></Touch> : <Pressable {...press}><ItemBody {...item} /></Pressable>;
+};
+const ItemBody = ({title, sub, icon, tone = 'copper', left, right, toggle, onPress, accent}: Omit<ListItemProps, 'springy'>) => (
+  <>
     {left ?? (icon ? <IconBox name={icon} tone={tone} /> : null)}
     <View style={styles.grow}>
       {accent ? <Text variant="eyebrow" color="copperHi">{title}</Text> : <Text variant="bodyBold">{title}</Text>}
       {sub ? <Text variant="small" color="muted">{sub}</Text> : null}
     </View>
     {right ?? (toggle !== undefined ? <View pointerEvents="none"><Toggle on={toggle} /></View> : onPress ? <Icon name="right" color="faint" size={size.iconSm} /> : null)}
-  </Pressable>
+  </>
 );
 
-export const Stat = ({label, value, tone = 'text', plain}: {label: string; value: string; tone?: TextColor; /** Only an outline, for use inside a card. */ plain?: boolean}) => (
-  <View style={[styles.stat, !plain && glassStyles.surface]}><Text variant="small" color="muted">{label}</Text><Text variant="stat" color={tone}>{value}</Text></View>
+export const Stat = ({label, value, format = String, tone = 'text', plain}: {label: string; /** A number counts up to its value. */ value: string | number; /** How a number is written. */ format?: (n: number) => string; tone?: TextColor; /** Only an outline, for use inside a card. */ plain?: boolean}) => (
+  <View style={[styles.stat, !plain && glassStyles.surface]}>
+    <Text variant="small" color="muted">{label}</Text>
+    {typeof value === 'number' ? <CountUp variant="stat" color={tone} value={value} format={format} /> : <Text variant="stat" color={tone}>{value}</Text>}
+  </View>
 );
 export const StatRow = ({children}: {children: ReactNode}) => <View style={styles.statRow}>{children}</View>;
 

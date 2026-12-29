@@ -1,11 +1,13 @@
-import React, {useEffect, useState} from 'react';
+import React, {memo, useDeferredValue, useEffect, useState} from 'react';
+import {useNavigation} from '@react-navigation/native';
 import {StyleSheet, View} from 'react-native';
-import {Avatar, Badge, Button, Text} from '../../components/atoms';
+import {Avatar, Badge, Button, IconBox, Pop, Reveal, Text} from '../../components/atoms';
 import {Card, FormField, ListItem, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {APP_SETTINGS, LANGUAGES} from '../../data/catalog';
 import {getReferral} from '../../features/auth/api';
+import type {AuthState} from '../../features/auth/types';
 import {changeLang, logoutUser, saveDetails} from '../../features/auth/thunks';
 import {noticeActions} from '../../features/notifications/slice';
 import {selectCoins} from '../../features/rewards/selectors';
@@ -18,41 +20,96 @@ import {hasSilver, silverPct} from '../../utils/rules';
 import {Lang} from '../../types/models';
 
 type Link = 'PersonalDetails' | 'Kyc' | 'Language' | 'NotificationSettings' | 'Orders' | 'Transactions' | 'Ledger' | 'Tickets' | 'Wallet' | 'Card' | 'Money' | 'Business' | 'Help' | 'HowCoins';
+type Sub = string | ((auth: AuthState) => string);
+type Group = [string, [Link & keyof RootParams, string, Sub][]];
+
+/** On the first page. They are drawn at once. */
+const TOP: Group[] = [
+  ['Account', [['PersonalDetails', 'Personal details', 'Name, email'], ['Kyc', 'KYC', a => (a.kyc === 'none' ? 'Not started' : a.kyc === 'min' ? 'Minimum done' : 'Full')], ['Language', 'Language', a => (a.lang === 'hi' ? 'हिन्दी' : 'English')], ['NotificationSettings', 'Notifications', 'Choose what we send you']]],
+];
+/** Further down. They are drawn right after the first page, so that the screen opens sooner. */
+const REST: Group[] = [
+  ['Activity', [['Orders', 'My Orders', 'Gift cards, bills, products'], ['Transactions', 'Transactions', 'Every payment and refund'], ['Ledger', 'Coin ledger', 'Earned, used and expiring Coins'], ['Tickets', 'My tickets', 'Your support requests']]],
+  ['Money', [['Wallet', 'KAMALO Wallet', a => (a.kyc === 'none' ? 'Not active' : 'Active')], ['Card', 'Prepaid Card', 'Get your card'], ['Money', 'Loans and advances', 'Explore options'], ['Business', 'Kamalopreneur', 'Start your business']]],
+  ['Support', [['Help', 'Help and support', 'FAQs, chat, tickets'], ['HowCoins', 'How Coins work', 'Earning, expiry, Silver and Gold']]],
+];
+
+/**
+ * Every section below is a memo component that reads only the state it shows, as on the tab screens. All movement runs on
+ * the UI thread and ends by itself. Only the counting numbers work in JS, for less than a second.
+ */
+
+/** The reward rules are changed in place when the catalog loads. This value changes with them. */
+const useRulesAt = () => useAppSelector(s => s.home.catalogAt);
+
+const Head = memo(() => {
+  const name = useAppSelector(s => s.auth.name);
+  const phone = useAppSelector(s => s.auth.phone);
+  const full = useAppSelector(s => s.auth.kyc === 'full');
+  useRulesAt();
+  const silver = useAppSelector(s => hasSilver(selectCoins(s)));
+  return (
+    <Reveal style={styles.head}>
+      <Pop index={0}><Avatar name={name} /></Pop>
+      <View>
+        <Text variant="title">{name || 'Kamalo User'}</Text>
+        <Text color="muted">+91 {phone}</Text>
+        <View style={styles.tags}>
+          <Pop index={2}><Badge label={full ? 'KYC done' : 'KYC pending'} tone="amber" /></Pop>
+          <Pop index={4}><Badge label={silver ? 'Silver' : 'Silver in progress'} tone="violet" /></Pop>
+        </View>
+      </View>
+    </Reveal>
+  );
+});
+
+const Numbers = memo(() => {
+  const coins = useAppSelector(selectCoins);
+  const orders = useAppSelector(s => s.orders.items.length);
+  useRulesAt();
+  return <Reveal><StatRow><Stat label="Coins" value={coins} format={fmt} /><Stat label="Silver" value={`${Math.floor(silverPct(coins))}%`} /><Stat label="Orders" value={orders} /></StatRow></Reveal>;
+});
+
+const LinkRow = memo(({screen, title, sub}: {screen: Link; title: string; sub: Sub}) => {
+  const nav = useNavigation();
+  const t = useT();
+  const text = useAppSelector(s => (typeof sub === 'function' ? sub(s.auth) : sub));
+  return <ListItem springy icon="right" title={t(title)} sub={text} onPress={() => nav.navigate(screen as never)} />;
+});
+
+const LinkGroup = memo(({group: [name, items]}: {group: Group}) => {
+  const t = useT();
+  return (
+    <Reveal>
+      <Text variant="eyebrow" color="muted">{t(name).toUpperCase()}</Text>
+      {items.map(([screen, title, sub]) => <LinkRow key={screen} screen={screen} title={title} sub={sub} />)}
+    </Reveal>
+  );
+});
+
+/** Without `Reveal`: this page has no dock below it, so its last block cannot scroll far enough to come in fully. */
+const LogOut = memo(() => {
+  const nav = useNavigation();
+  const t = useT();
+  const dispatch = useAppDispatch();
+  return (
+    <Button variant="ghost" label={t('Log out')} onPress={() => {
+      dispatch(logoutUser());
+      dispatch(noticeActions.hideBanner());
+      nav.reset({index: 0, routes: [{name: 'Login'}]});
+    }} />
+  );
+});
 
 export const ProfileScreen = ({navigation}: ScreenProps<'Profile'>) => {
   const t = useT();
-  const dispatch = useAppDispatch();
-  const auth = useAppSelector(s => s.auth);
-  const orders = useAppSelector(s => s.orders.items.length);
-  const coins = useAppSelector(selectCoins);
-  const groups: [string, [Link & keyof RootParams, string, string][]][] = [
-    ['Account', [['PersonalDetails', 'Personal details', 'Name, email'], ['Kyc', 'KYC', auth.kyc === 'none' ? 'Not started' : auth.kyc === 'min' ? 'Minimum done' : 'Full'], ['Language', 'Language', auth.lang === 'hi' ? 'हिन्दी' : 'English'], ['NotificationSettings', 'Notifications', 'Choose what we send you']]],
-    ['Activity', [['Orders', 'My Orders', 'Gift cards, bills, products'], ['Transactions', 'Transactions', 'Every payment and refund'], ['Ledger', 'Coin ledger', 'Earned, used and expiring Coins'], ['Tickets', 'My tickets', 'Your support requests']]],
-    ['Money', [['Wallet', 'KAMALO Wallet', auth.kyc === 'none' ? 'Not active' : 'Active'], ['Card', 'Prepaid Card', 'Get your card'], ['Money', 'Loans and advances', 'Explore options'], ['Business', 'Kamalopreneur', 'Start your business']]],
-    ['Support', [['Help', 'Help and support', 'FAQs, chat, tickets'], ['HowCoins', 'How Coins work', 'Earning, expiry, Silver and Gold']]],
-  ];
+  const all = useDeferredValue(true, false);
   return (
-    <ScreenLayout title={t('Profile')} onBack={() => navigation.goBack()}>
-      <View style={styles.head}>
-        <Avatar name={auth.name} />
-        <View>
-          <Text variant="title">{auth.name || 'Kamalo User'}</Text>
-          <Text color="muted">+91 {auth.phone}</Text>
-          <View style={styles.tags}><Badge label={auth.kyc === 'full' ? 'KYC done' : 'KYC pending'} tone="amber" /><Badge label={hasSilver(coins) ? 'Silver' : 'Silver in progress'} tone="violet" /></View>
-        </View>
-      </View>
-      <StatRow><Stat label="Coins" value={fmt(coins)} /><Stat label="Silver" value={`${Math.floor(silverPct(coins))}%`} /><Stat label="Orders" value={String(orders)} /></StatRow>
-      {groups.map(([g, items]) => (
-        <View key={g}>
-          <Text variant="eyebrow" color="muted">{t(g).toUpperCase()}</Text>
-          {items.map(([screen, title, sub]) => <ListItem key={screen} icon="right" title={t(title)} sub={sub} onPress={() => navigation.navigate(screen as never)} />)}
-        </View>
-      ))}
-      <Button variant="ghost" label={t('Log out')} onPress={() => {
-        dispatch(logoutUser());
-        dispatch(noticeActions.hideBanner());
-        navigation.reset({index: 0, routes: [{name: 'Login'}]});
-      }} />
+    <ScreenLayout motion title={t('Profile')} onBack={() => navigation.goBack()}>
+      <Head />
+      <Numbers />
+      {TOP.map(g => <LinkGroup key={g[0]} group={g} />)}
+      {all ? <>{REST.map(g => <LinkGroup key={g[0]} group={g} />)}<LogOut /></> : null}
     </ScreenLayout>
   );
 };
@@ -84,13 +141,14 @@ export const LanguageScreen = ({navigation}: ScreenProps<'Language'>) => {
     <ScreenLayout title={t('Language')} onBack={() => navigation.goBack()}>
       <Text color="muted">Choose the language for KAMALO.</Text>
       <Card>{LANGUAGES.map(([code, name, sub]) => (
-        <ListItem key={code} icon={lang === code ? 'check' : 'globe'} tone={lang === code ? 'good' : 'muted'} title={name} sub={sub}
+        <ListItem key={code} springy left={lang === code ? <Pop index={0}><IconBox name="check" tone="good" /></Pop> : <IconBox name="globe" tone="muted" />} title={name} sub={sub}
           onPress={code === 'en' || code === 'hi' ? () => {dispatch(changeLang(code as Lang)); toast(code === 'hi' ? 'भाषा बदलकर हिन्दी कर दी गई' : 'Language set to English'); navigation.goBack();} : undefined} />
       ))}</Card>
     </ScreenLayout>
   );
 };
 
+const REFER_STEPS = [['send', '1. Share your link'], ['user', '2. Your friend joins'], ['star', '3. You both earn Coins']] as const;
 export const ReferSheet = ({navigation}: ScreenProps<'ReferSheet'>) => {
   const toast = useToast();
   const code = useAppSelector(s => s.auth.referralCode);
@@ -105,7 +163,7 @@ export const ReferSheet = ({navigation}: ScreenProps<'ReferSheet'>) => {
       <Text variant="h3">Refer & Earn</Text>
       <Card><Text variant="title">{link || 'Your link is not ready yet'}</Text>{server ? <Text color="muted">{server.joined} joined with your link</Text> : null}</Card>
       <Button label="Copy" disabled={!link} onPress={() => {copy(link); toast('Link copied');}} />
-      <ListItem icon="send" title="1. Share your link" /><ListItem icon="user" title="2. Your friend joins" /><ListItem icon="star" title="3. You both earn Coins" />
+      {REFER_STEPS.map(([icon, title], i) => <ListItem key={title} title={title} left={<Pop index={i * 3}><IconBox name={icon} tone="copper" /></Pop>} />)}
     </SheetLayout>
   );
 };
