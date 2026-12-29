@@ -1,7 +1,7 @@
 import {api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
 import type {ServerPayMethod} from '../home/catalog';
-import type {ServerBreakdown, ServerJourney, ServerCard, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWalletEntry} from './types';
+import type {ServerBreakdown, ServerJourney, ServerCard, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWallet, ServerWalletEntry} from './types';
 
 interface Balance {gold: {earn: number; silver_achievers: number}; streak: {count: number}}
 interface Missions {treasure: {items: {done: boolean}[]}; drive: {items: {done: boolean}[]}}
@@ -14,7 +14,7 @@ export const getBreakdown = () => api.get<ServerBreakdown>(endpoints.coinBreakdo
 export const getJourney = () => api.get<ServerJourney>(endpoints.coinJourney);
 export const getMissions = () => api.get<Missions>(endpoints.missions);
 export const getOrders = () => api.get<ServerOrder[]>(endpoints.orders);
-export const getWallet = () => api.get<{active: boolean; balance: number; people?: {id: string; name: string}[]}>(endpoints.wallet);
+export const getWallet = () => api.get<ServerWallet>(endpoints.wallet);
 export const getPassbook = () => api.get<ServerWalletEntry[]>(endpoints.passbook);
 export const getMandates = () => api.get<{items: ServerMandate[]}>(endpoints.mandates);
 export const getCard = () => api.get<ServerCard | null>(endpoints.cards);

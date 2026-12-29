@@ -23,7 +23,7 @@ const answers: Record<string, (body: any) => [number, unknown]> = {
   'GET /v1/rewards/ledger': () => [200, [{id: 'G1', kind: 'earn', coins: 7850, desc: 'HP Pay fuel', at: new Date(now).toISOString(), lots: []}]],
   'GET /v1/missions': () => [200, {treasure: {items: [{done: true}, {done: false}, {done: false}, {done: false}]}, drive: {items: [{done: true}, {done: true}, {done: false}, {done: false}]}}],
   'GET /v1/orders': () => [200, [order]],
-  'GET /v1/wallet': () => [200, {active: true, balance: 1250, people: [{id: 'rohan', name: 'Rohan Mehta'}]}],
+  'GET /v1/wallet': () => [200, {active: true, balance: 1250, limit: 200000, added_this_month: 2000, people: [{id: 'rohan', name: 'Rohan Mehta'}]}],
   'GET /v1/wallet/passbook': () => [200, [{id: 'W1', kind: 'topup', title: 'Added from UPI', amount: 2000, at: new Date(now).toISOString()}]],
   'GET /v1/upi/mandates': () => [200, {items: [mandate]}],
   'GET /v1/auto/community': () => [200, {invited: 4, active_this_month: 2, community_coins: 120, month: {spending: 900, auto_coins: 300, community_coins: 120, total_coins: 420}}],
@@ -67,8 +67,9 @@ describe('against the backend', () => {
     expect(balance(s.rewards.ledger)).toBe(7350);
     expect(s.rewards).toMatchObject({streak: 5, community: 63, mission: [true, false, false, false], drive: [true, true, false, false]});
     expect(s.orders.items).toMatchObject([{id: 'TX1', title: 'HP Pay', amount: 1980, status: 'success'}]);
-    expect(s.wallet).toMatchObject({bal: 1250, people: [{id: 'rohan', name: 'Rohan Mehta'}]});
-    expect(s.wallet.txns[0]).toMatchObject({title: 'Added from UPI', amt: 2000});
+    expect(s.wallet).toMatchObject({bal: 1250, active: true, limit: 200000, addedThisMonth: 2000});
+    expect(s.wallet).not.toHaveProperty('people'); // sample names, sent in test mode only
+    expect(s.wallet.txns[0]).toMatchObject({title: 'Added from UPI', amt: 2000, kind: 'topup'});
     expect(s.auto.mandates[0]).toMatchObject({id: 'UM1', n: 'Rent', amt: 15000, on: true});
     expect(s.notifications.items[0]).toMatchObject({id: 'N1', cat: 'payments', link: {screen: 'OrderDetails', params: {id: 'TX1'}}});
     expect(s.support.tickets[0]).toMatchObject({id: 'TKT1', cat: 'Gift cards'});

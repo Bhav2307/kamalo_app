@@ -13,7 +13,7 @@ import {walletActions} from '../wallet/slice';
 import * as server from './api';
 import {applyPayMethods} from '../home/catalog';
 import {balance as coinBalance, expiryInfo, SILVER} from '../../utils/rules';
-import {toBreakdown, toJourney, toSegment, toBusiness, toCommunity, toCard, toLedger, toLoan, toMandate, toNotice, toTicket, toTransaction, toUser, toWalletTxn} from './mappers';
+import {toBreakdown, toJourney, toSegment, toBusiness, toCommunity, toCard, toLedger, toLoan, toMandate, toNotice, toTicket, toTransaction, toUser, toWallet, toWalletTxn} from './mappers';
 
 const done = (r: PromiseSettledResult<unknown>): boolean => r.status === 'fulfilled';
 const flags = (items?: {done: boolean}[]) => (items && items.length === 4 ? items.map(i => i.done) : undefined);
@@ -50,7 +50,7 @@ export const syncFromServer = createAsyncThunk<number, void, {state: RootState}>
   if (journey.status === 'fulfilled') {dispatch(rewardsActions.applyServer({journey: toJourney(journey.value)}));}
   if (orders.status === 'fulfilled') {dispatch(ordersActions.applyServer(orders.value.map(toTransaction)));}
   if (wallet.status === 'fulfilled') {
-    dispatch(walletActions.applyServer({bal: wallet.value.balance, txns: passbook.status === 'fulfilled' ? passbook.value.map(toWalletTxn) : getState().wallet.txns, people: wallet.value.people ?? []}));
+    dispatch(walletActions.applyServer(toWallet(wallet.value, passbook.status === 'fulfilled' ? passbook.value.map(toWalletTxn) : getState().wallet.txns)));
   }
   if (mandates.status === 'fulfilled') {dispatch(autoActions.applyServer(mandates.value.items.map(toMandate)));}
   if (card.status === 'fulfilled' && card.value) {dispatch(cardActions.applyServer(toCard(card.value)));}

@@ -1,24 +1,34 @@
-import React, {useState} from 'react';
+import React, {useCallback, useRef, useState} from 'react';
 import {View} from 'react-native';
-import {Button, Chip, Text} from '../../components/atoms';
-import {Band, Card, ChipRow, EmptyState, FormField, ListItem, PinPad, Section} from '../../components/molecules';
+import {useFocusEffect} from '@react-navigation/native';
+import {Button, Chip, IconName, Text} from '../../components/atoms';
+import {Band, Card, ChipRow, EmptyState, FormField, ListItem, PinPad, Row, Section} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {APP_SETTINGS, LIMITS} from '../../data/catalog';
 import {selectWallet} from '../../features/wallet/selectors';
-import {sendMoney} from '../../features/wallet/thunks';
-import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
+import {loadWallet, sendMoney} from '../../features/wallet/thunks';
+import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
-import {fmtDateTime, inr, money} from '../../utils/format';
-import {addMoneyError, sendMoneyError} from '../../utils/validators';
+import {fmtDateTime, inr, money, uuid} from '../../utils/format';
+import {addMoneyError, messages, moneyRecipientError, sendMoneyError} from '../../utils/validators';
+
+const KIND_ICON: Record<string, IconName> = {
+  topup: 'plus', payment: 'shop', sent: 'send', received: 'money', refund: 'receipt', convert: 'auto', coins: 'star', card_load: 'card',
+};
 
 export const WalletScreen = ({navigation}: ScreenProps<'Wallet'>) => {
   const t = useT();
   const kyc = useAppSelector(s => s.auth.kyc);
   const wallet = useAppSelector(selectWallet);
+  const dispatch = useAppDispatch();
+  // Asked again on every return, because KYC or a payment can have changed it.
+  useFocusEffect(useCallback(() => {dispatch(loadWallet());}, [dispatch]));
+  const limit = wallet.limit ?? (kyc === 'full' ? LIMITS.walletBalance : LIMITS.walletMonthly);
+  const limitText = kyc === 'full' ? `Limit ${inr(limit)}` : wallet.addedThisMonth === undefined ? `Limit ${inr(limit)} a month` : `${money(wallet.addedThisMonth)} of ${inr(limit)} added this month`;
   return (
     <ScreenLayout title={`KAMALO ${t('Wallet')}`} onBack={() => navigation.goBack()}>
-      {kyc === 'none' ? (
+      {kyc === 'none' || wallet.active === false ? (
         <>
           <Band g="teal" eyebrow="KAMALO PPI Wallet" title="Spend → Save → Earn Coins" text="Pay at stores and online from one balance and earn Coins on every spend." />
           <Card>
@@ -26,17 +36,17 @@ export const WalletScreen = ({navigation}: ScreenProps<'Wallet'>) => {
             <ListItem icon="star" tone="pink" title="Extra Coins" sub="Bonus Coins on wallet payments" />
             <ListItem icon="shield" tone="teal" title="Safe and regulated" sub="Issued with an RBI-authorised partner" />
           </Card>
-          <Button label="Activate with PAN" onPress={() => navigation.navigate('Kyc')} />
+          <Button label={kyc === 'none' ? 'Activate with PAN' : 'Complete KYC'} onPress={() => navigation.navigate('Kyc')} />
         </>
       ) : (
         <>
-          <Band g="violet" eyebrow="Wallet balance" title={money(wallet.bal)} text={`Limit ${kyc === 'full' ? inr(LIMITS.walletBalance) : `${inr(LIMITS.walletMonthly)} a month`}`} />
+          <Band g="violet" eyebrow="Wallet balance" title={money(wallet.bal)} text={limitText} />
           <Button label="Add money" icon="plus" onPress={() => navigation.navigate('AddMoney')} />
           <Button variant="ghost" label="Send" icon="send" onPress={() => navigation.navigate(kyc === 'full' ? 'SendMoney' : 'Kyc')} />
           <Button variant="ghost" label="Scan & pay" icon="scan" onPress={() => navigation.navigate('Scanner')} />
           <Section title="Passbook">
             {wallet.txns.length ? <Card>{wallet.txns.map(x => (
-              <ListItem key={x.id} icon={x.amt > 0 ? 'plus' : 'send'} tone={x.amt > 0 ? 'good' : 'rose'} title={x.title} sub={fmtDateTime(x.ts)}
+              <ListItem key={x.id} icon={KIND_ICON[x.kind ?? ''] ?? 'wallet'} tone={x.amt > 0 ? 'good' : 'rose'} title={x.title} sub={fmtDateTime(x.ts)}
                 right={<Text variant="bodyBold" color={x.amt > 0 ? 'good' : 'text'}>{x.amt > 0 ? '+' : ''}{money(x.amt)}</Text>} />
             ))}</Card> : <EmptyState text="No wallet entries yet." />}
           </Section>
@@ -48,6 +58,7 @@ export const WalletScreen = ({navigation}: ScreenProps<'Wallet'>) => {
 
 export const AddMoneySheet = ({navigation}: ScreenProps<'AddMoney'>) => {
   const kyc = useAppSelector(s => s.auth.kyc);
+  const wallet = useAppSelector(selectWallet);
   const [amount, setAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
   return (
@@ -56,7 +67,7 @@ export const AddMoneySheet = ({navigation}: ScreenProps<'AddMoney'>) => {
       <FormField label="Amount" keyboardType="number-pad" value={amount} error={error} onChangeText={v => {setAmount(v.replace(/\D/g, '')); setError(null);}} />
       <ChipRow options={APP_SETTINGS.quickAmounts.wallet.map(a => `+${a}`)} value={`+${amount}`} onChange={v => setAmount(v.slice(1))} />
       <Button label="Proceed" onPress={() => {
-        const e = addMoneyError(Number(amount), kyc);
+        const e = addMoneyError(Number(amount), kyc, wallet);
         if (e) {setError(e); return;}
         navigation.replace('Payment', {request: {kind: 'walletAdd', title: 'Add money to wallet', brand: null, amount: Number(amount), coins: 0, noCoins: true, server: {purpose: 'wallet', amount: Number(amount)}}});
       }} />
@@ -64,40 +75,68 @@ export const AddMoneySheet = ({navigation}: ScreenProps<'AddMoney'>) => {
   );
 };
 
+/** Number and amount, then the PIN, then done. */
 export const SendMoneySheet = ({navigation}: ScreenProps<'SendMoney'>) => {
   const dispatch = useAppDispatch();
-  const toast = useToast();
   const balance = useAppSelector(s => s.wallet.bal);
-  const contacts = useAppSelector(s => s.wallet.people) ?? [];
-  const [person, setPerson] = useState<{id: string; name: string} | null>(null);
+  const own = useAppSelector(s => s.auth.phone);
+  const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('');
   const [pin, setPin] = useState('');
-  const [step, setStep] = useState<'who' | 'amount' | 'pin' | 'done'>('who');
-  const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState<'details' | 'pin' | 'done'>('details');
+  const [busy, setBusy] = useState(false);
+  const [unclear, setUnclear] = useState(false);
+  const [errors, setErrors] = useState<{phone?: string | null; amount?: string | null; form?: string | null}>({});
+  const requestId = useRef('');
+  const next = () => {
+    const found = {phone: moneyRecipientError(phone, own), amount: sendMoneyError(Number(amount), balance)};
+    setErrors(found);
+    if (found.phone || found.amount) {return;}
+    // One id for this payment. Every retry of it sends the same one.
+    requestId.current = uuid();
+    setStep('pin');
+  };
+  const send = async () => {
+    if (busy) {return;}
+    setBusy(true);
+    setErrors({});
+    const res = await dispatch(sendMoney({to: phone, amount: Number(amount), requestId: requestId.current}));
+    setBusy(false);
+    setPin('');
+    if (sendMoney.fulfilled.match(res)) {setStep('done'); return;}
+    setErrors({form: res.payload?.message ?? messages.sendUnknown});
+    // After an unclear answer the details stay fixed, so that every retry is the same payment. A later refusal
+    // (such as too many tries) does not unlock them, because it says nothing about the first try.
+    if (res.payload?.unclear === false && !unclear) {setStep('details');} else {setUnclear(true);}
+  };
+  // Closing in the middle of a call would hide whether the money was sent.
+  const close = () => {if (!busy) {navigation.goBack();}};
   return (
-    <SheetLayout onClose={() => navigation.goBack()}>
+    <SheetLayout onClose={close}>
       <Text variant="h3">Send money</Text>
-      {step === 'who' && !contacts.length ? <EmptyState text="No contacts to send to yet." /> : step === 'who' ? contacts.map(c => <ListItem key={c.id} icon="user" tone="sky" title={c.name} onPress={() => {setPerson(c); setStep('amount');}} />)
-        : step === 'amount' ? (
-          <>
-            <Text color="muted">To {person?.name}</Text>
-            <FormField label="Amount" keyboardType="number-pad" value={amount} error={error} onChangeText={v => {setAmount(v.replace(/\D/g, '')); setError(null);}} />
-            <Button label="Send" onPress={() => {const e = sendMoneyError(Number(amount), balance); if (e) {setError(e); toast(e);} else {setStep('pin');}}} />
-          </>
-        ) : step === 'pin' ? (
-          <PinPad length={4} value={pin} onChange={setPin} onSubmit={async () => {
-            if (sendMoneyError(Number(amount), balance) || !person) {return;}
-            const res = await dispatch(sendMoney({to: person.id, name: person.name, amount: Number(amount)}));
-            if (sendMoney.rejected.match(res)) {toast(res.error.message ?? 'Could not send the money'); setPin(''); setStep('amount'); return;}
-            setStep('done');
-          }} />
-        ) : (
-          <View>
-            <Text variant="h2" color="good">{inr(Number(amount))} sent to {person?.name}</Text>
-            <Button label="Done" onPress={() => navigation.goBack()} />
-          </View>
-        )}
-      <Chip label="Close" onPress={() => navigation.goBack()} />
+      {step === 'details' ? (
+        <>
+          <Text color="muted">You have {money(balance)}</Text>
+          <FormField label="Recipient's mobile number" keyboardType="number-pad" maxLength={10} value={phone} error={errors.phone} onChangeText={v => {setPhone(v.replace(/\D/g, '')); setErrors({});}} />
+          <FormField label="Amount" keyboardType="number-pad" value={amount} error={errors.amount} onChangeText={v => {setAmount(v.replace(/\D/g, '')); setErrors({});}} />
+          {errors.form ? <Text color="bad">{errors.form}</Text> : null}
+          <Button label="Send" onPress={next} />
+        </>
+      ) : step === 'pin' ? (
+        <>
+          <Row label="To" value={`+91 ${phone}`} />
+          <Row label="Amount" value={inr(Number(amount))} />
+          {errors.form ? <Text color="bad">{errors.form}</Text> : null}
+          {busy ? <Text color="muted" center>Sending…</Text> : <PinPad length={4} value={pin} onChange={setPin} onSubmit={send} />}
+          {busy || unclear ? null : <Button variant="link" label="Change details" onPress={() => {setPin(''); setStep('details');}} />}
+        </>
+      ) : (
+        <View>
+          <Text variant="h2" color="good">{inr(Number(amount))} sent to +91 {phone}</Text>
+          <Button label="Done" onPress={close} />
+        </View>
+      )}
+      {step === 'done' ? null : <Chip label="Close" onPress={close} />}
     </SheetLayout>
   );
 };

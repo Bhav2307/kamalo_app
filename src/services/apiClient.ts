@@ -7,6 +7,9 @@ export class ApiError extends Error {
   }
 }
 
+/** No usable answer came back, so a call that moves money or Coins may have worked all the same. */
+export const isUnclear = (e: unknown): boolean => !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
+
 type FetchLike = (url: string, init?: RequestInit) => Promise<Pick<Response, 'ok' | 'status' | 'json'>>;
 let fetchImpl: FetchLike | null = null;
 let tokenProvider: () => string | null = () => null;

@@ -20,6 +20,7 @@ export interface ServerShop {
 export interface ServerNotice {id: string; cat: string; title: string; body: string; read: boolean; at: string; target?: {screen: string; ref?: string}}
 export interface ServerTicket {id: string; category: string; order_id: string; desc: string; status: string; reply?: string; at: string}
 export interface ServerLoan {id: string; name: string; lender: string; amount: number; emi: number; tenure: number; at: string}
+export interface ServerWallet {active: boolean; balance: number; limit?: number; added_this_month?: number}
 export interface ServerWalletEntry {id: string; kind: string; title: string; amount: number; at: string}
 export interface ServerCommunity {
   invited: number; active_this_month: number; community_coins: number;

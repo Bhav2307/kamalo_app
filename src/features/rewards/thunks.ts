@@ -5,7 +5,7 @@ import {messages} from '../../utils/validators';
 import {ordersActions} from '../orders/slice';
 import {toTransaction} from '../sync/mappers';
 import {syncFromServer} from '../sync/thunks';
-import {ApiError} from '../../services/apiClient';
+import {isUnclear} from '../../services/apiClient';
 import {CoinTransferInput, redeemVoucher, sendCoinTransfer} from './api';
 
 /** The voucher, its code and the Coins are the server's. Returns the id of the new order, or an empty string when the server did not say which one it is. */
@@ -29,7 +29,7 @@ export const transferCoins = createAsyncThunk<void, CoinTransferInput, {state: R
     try {
       await sendCoinTransfer(input);
     } catch (e) {
-      const unclear = !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
+      const unclear = isUnclear(e);
       return rejectWithValue({unclear, message: unclear ? messages.transferUnknown : (e as Error).message});
     }
     await dispatch(syncFromServer());

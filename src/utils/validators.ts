@@ -19,7 +19,6 @@ export const messages = {
   // Getters, because the server can change the limits after this file is loaded.
   get upiLimit() {return `UPI allows up to ${inr(PAY_LIMITS.upiPerPayment)} per payment`;},
   get walletMin() {return `Minimum ${inr(PAY_LIMITS.walletMinTopup)}`;},
-  get walletMinKyc() {return `Minimum KYC allows up to ${inr(LIMITS.walletMonthly)} a month`;},
   dob: 'Enter your date of birth as YYYY-MM-DD',
   income: 'Enter your monthly income',
   walletBalance: 'Not enough wallet balance',
@@ -28,20 +27,34 @@ export const messages = {
   coins: 'Enter how many Coins to send',
   coinBalance: 'Not enough Coins',
   ownNumber: 'You cannot send Coins to your own number',
+  ownNumberMoney: 'You cannot send money to your own number',
+  sendUnknown: 'We could not confirm this payment. Enter your PIN to try again: the money will not be sent twice.',
   transferUnknown: 'We could not confirm this transfer. Tap Send again: the Coins will not be sent twice.',
   ticket: 'Add a few more details (at least 10 characters)',
   kfs: 'Please accept the Key Fact Statement',
   shopUpi: 'UPI ID looks like name@bank',
 } as const;
 
-export const addMoneyError = (amount: number, kyc: string): string | null =>
-  !(amount >= PAY_LIMITS.walletMinTopup) ? messages.walletMin : kyc === 'min' && amount > LIMITS.walletMonthly ? messages.walletMinKyc : null;
+/** The user's own numbers from GET /wallet. Without them the general limits of the app are used. */
+export interface WalletRoom {bal: number; limit?: number; addedThisMonth?: number}
+export const addMoneyError = (amount: number, kyc: string, wallet?: WalletRoom): string | null => {
+  if (!(amount >= PAY_LIMITS.walletMinTopup)) {return messages.walletMin;}
+  if (kyc === 'min') {
+    const limit = wallet?.limit ?? LIMITS.walletMonthly;
+    const added = wallet?.addedThisMonth ?? 0;
+    if (amount + added <= limit) {return null;}
+    return added ? `You can add ${inr(Math.max(0, Math.floor(limit - added)))} more this month` : `Minimum KYC allows up to ${inr(limit)} a month`;
+  }
+  const limit = wallet?.limit;
+  return limit !== undefined && wallet && wallet.bal + amount > limit ? `Your wallet can hold up to ${inr(limit)}` : null;
+};
 export const sendMoneyError = (amount: number, balance: number): string | null =>
   !(amount > 0) ? messages.amount : amount > balance ? messages.walletBalance : null;
 export const upiAmountError = (amount: number): string | null =>
   !(amount >= 1) ? messages.amount : amount > PAY_LIMITS.upiPerPayment ? messages.upiLimit : null;
 /** The lowest and highest number of Coins are the server's to check, because they can change there. */
-export const coinRecipientError = (phone: string, own: string): string | null =>
-  !isMobile(phone) ? messages.mobile : phone === own.replace(/\D/g, '').slice(-10) ? messages.ownNumber : null;
+export const coinRecipientError = (phone: string, own: string, ownMessage: string = messages.ownNumber): string | null =>
+  !isMobile(phone) ? messages.mobile : phone === own.replace(/\D/g, '').slice(-10) ? ownMessage : null;
+export const moneyRecipientError = (phone: string, own: string): string | null => coinRecipientError(phone, own, messages.ownNumberMoney);
 export const coinAmountError = (coins: number, balance: number): string | null =>
   !(Number.isInteger(coins) && coins > 0) ? messages.coins : coins > balance ? messages.coinBalance : null;

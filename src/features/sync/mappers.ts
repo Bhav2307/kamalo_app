@@ -1,7 +1,8 @@
 import {Business, Card, CoinShare, Community, Journey, Preset, Ledger, Loan, Mandate, Notice, NotifCat, Ticket, Transaction, TxKind, TxStatus, WalletTxn} from '../../types/models';
 import {fmtDate} from '../../utils/format';
 import type {AuthUser} from '../auth/types';
-import type {ServerBreakdown, ServerJourney, ServerCard, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWalletEntry} from './types';
+import type {ServerBreakdown, ServerJourney, ServerCard, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWallet, ServerWalletEntry} from './types';
+import type {WalletState} from '../wallet/types';
 
 const ts = (iso?: string | null): number => {const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : Date.now();};
 const KINDS: TxKind[] = ['giftcard', 'offer', 'bill', 'product', 'merchant', 'wallet', 'loan'];
@@ -65,7 +66,8 @@ export const toTicket = (t: ServerTicket): Ticket => ({id: t.id, ts: ts(t.at), c
 
 export const toLoan = (l: ServerLoan): Loan => ({name: l.name, amt: l.amount, lender: l.lender, emi: l.emi, tenure: l.tenure, ts: ts(l.at), id: l.id});
 
-export const toWalletTxn = (e: ServerWalletEntry): WalletTxn => ({id: e.id, ts: ts(e.at), title: e.title, amt: e.amount});
+export const toWalletTxn = (e: ServerWalletEntry): WalletTxn => ({id: e.id, ts: ts(e.at), title: e.title, amt: e.amount, kind: e.kind});
+export const toWallet = (w: ServerWallet, txns: WalletTxn[]): WalletState => ({bal: w.balance, txns, active: w.active, limit: w.limit, addedThisMonth: w.added_this_month});
 
 export const toBreakdown = (b: ServerBreakdown | null): CoinShare[] =>
   (b?.items ?? []).filter(i => !!i.label && Number.isFinite(i.percent)).map(i => ({key: i.key ?? i.label, label: i.label, percent: i.percent}));
