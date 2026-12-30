@@ -7,19 +7,21 @@ import {SelfieCapture} from '../../components/organisms/SelfieCapture';
 import type {SelfiePhoto} from '../../components/organisms/SelfieCapture';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {LIMITS} from '../../data/catalog';
-import {sendAadhaarOtp, startDigilocker} from '../../features/auth/api';
-import {digilockerTxn} from '../../features/auth/digilockerTxn';
-import {confirmAadhaarOtp, confirmDigilocker, submitPan, submitSelfie} from '../../features/auth/thunks';
+import {sendAadhaarOtp, startDigilocker, startHyperkyc} from '../../features/auth/api';
+import {digilockerTxn, hyperkycFinished, hyperkycTxn} from '../../features/auth/kycTxn';
+import {confirmAadhaarOtp, confirmDigilocker, confirmHyperkyc, submitPan, submitSelfie} from '../../features/auth/thunks';
 import {selectHasCard} from '../../features/card/selectors';
 import {loadPrepaid} from '../../features/card/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
+import {openHyperKyc} from '../../services/hyperkyc';
 import {size, space} from '../../theme';
 import {inr, isoDate} from '../../utils/format';
 import {isAadhaar, isDob, isPan, messages} from '../../utils/validators';
 
-type Step = 'intro' | 'pan' | 'min' | 'aadhaar' | 'number' | 'code' | 'waiting' | 'selfie' | 'done';
+/** `verify` and `checking` are the HyperVerge check. `aadhaar` to `selfie` are the older steps, for a server without it. */
+type Step = 'intro' | 'pan' | 'min' | 'verify' | 'checking' | 'aadhaar' | 'number' | 'code' | 'waiting' | 'selfie' | 'done';
 
 const RESEND_SECONDS = 30;
 /** Where the date of birth calendar opens, so that most people do not have to scroll far. */
@@ -28,7 +30,7 @@ const DOB_START = new Date(2000, 0, 1);
 export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   const t = useT();
   const dispatch = useAppDispatch();
-  const {kyc, status, userId, testMode} = useAppSelector(s => s.auth);
+  const {kyc, status, userId, testMode, lang} = useAppSelector(s => s.auth);
   const [step, setStep] = useState<Step>(kyc === 'full' ? 'done' : kyc === 'min' ? 'min' : 'intro');
   const [pan, setPan] = useState('');
   const [dob, setDob] = useState<Date | null>(null);
@@ -40,7 +42,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   const [otp, setOtp] = useState('');
   const [otpTxn, setOtpTxn] = useState('');
   const [left, setLeft] = useState(0);
-  /** Stops a second DigiLocker call while one is running. A ref, because two events can arrive before a re-render. */
+  /** Stops a second DigiLocker or HyperVerge call while one is running. A ref, because two events can arrive before a re-render. */
   const inFlight = useRef(false);
   const [error, setError] = useState<string | null>(null);
   /** The selfie cannot go on until the Aadhaar is verified again. */
@@ -48,7 +50,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   const busy = status === 'loading';
   const hasCard = useAppSelector(selectHasCard);
   useEffect(() => {if (step === 'done') {dispatch(loadPrepaid());}}, [dispatch, step]);
-  const progress = {intro: 0, pan: 25, min: 50, aadhaar: 60, number: 65, code: 75, waiting: 75, selfie: 90, done: 100}[step];
+  const progress = {intro: 0, pan: 25, min: 50, verify: 60, checking: 90, aadhaar: 60, number: 65, code: 75, waiting: 75, selfie: 90, done: 100}[step];
 
   const verifyPan = async () => {
     if (!isPan(pan)) {setError(messages.pan); return;}
@@ -65,6 +67,58 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
     setStep('done');
     dispatch(notify({cat: 'payments', title: 'Full KYC complete', body: 'Card, transfers and loans are unlocked.', link: {screen: 'Card'}}));
   }, [dispatch]);
+
+  /** `quiet` is a check the user did not ask for: it says nothing unless there is an answer. `problem` is why the SDK stopped. */
+  const askHyperkyc = useCallback(async (txnId: string, quiet: boolean, problem?: string) => {
+    try {
+      const result = await dispatch(confirmHyperkyc(txnId)).unwrap();
+      if (result === 'approved') {setError(null); fullKycDone(); return;}
+      // The user is done, but HyperVerge has not told the server yet. Asking them to start again would be wrong.
+      const waiting = result === 'pending' && (await hyperkycFinished.load(userId)) === txnId;
+      if (result === 'review' || waiting) {setError(null); setStep('checking'); return;}
+      setStep('verify');
+      if (result === 'rejected') {setError('We could not verify you. Try again.');} else if (!quiet) {setError(problem ?? 'Your verification is not finished. Start again when you are ready.');}
+    } catch (e) {
+      // The check may well have passed, so the user can ask again instead of repeating it.
+      setStep('checking');
+      if (!quiet) {setError((e as Error).message);}
+    }
+  }, [dispatch, fullKycDone, userId]);
+  const openVerification = async () => {
+    if (!consent) {setError(messages.consent); return;}
+    if (inFlight.current) {return;}
+    inFlight.current = true; setWorking(true); setError(null);
+    try {
+      const session = await startHyperkyc();
+      if (session) {
+        await hyperkycTxn.save(userId, session.transactionId);
+        const closed = await openHyperKyc(session, lang);
+        if (closed.finished) {await hyperkycFinished.save(userId, session.transactionId);}
+        await askHyperkyc(session.transactionId, false, closed.problem);
+      } else {setStep('aadhaar');}
+    } catch (e) {setError((e as Error).message);}
+    inFlight.current = false; setWorking(false);
+  };
+  const recheckHyperkyc = useCallback(async (quiet: boolean) => {
+    if (inFlight.current) {return;}
+    inFlight.current = true;
+    const txnId = await hyperkycTxn.load(userId);
+    if (txnId) {
+      setWorking(true);
+      if (!quiet) {setError(null);}
+      await askHyperkyc(txnId, quiet);
+      setWorking(false);
+    }
+    inFlight.current = false;
+  }, [askHyperkyc, userId]);
+  // Picks up a check that was going on when the user left or the app was closed.
+  useEffect(() => {if (kyc === 'min' && step === 'min') {recheckHyperkyc(true);}}, [kyc, step, recheckHyperkyc]);
+  // Android may report the HyperVerge screens as closed too early, so the server is asked again when the user is really back.
+  useEffect(() => {
+    if (step !== 'verify' && step !== 'checking') {return;}
+    const sub = AppState.addEventListener('change', state => {if (state === 'active') {recheckHyperkyc(true);}});
+    return () => sub.remove();
+  }, [step, recheckHyperkyc]);
 
   const openDigilocker = async () => {
     if (!consent) {setError(messages.consent); return;}
@@ -167,7 +221,19 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
       ) : step === 'min' ? (
         <>
           <Card><Text variant="h3" color="good">Minimum KYC done</Text><Text color="muted">Your wallet is active.</Text></Card>
-          <Button label="Upgrade to full KYC" onPress={() => setStep('aadhaar')} />
+          <Button label="Upgrade to full KYC" onPress={() => setStep('verify')} />
+          <Button variant="ghost" label="Open wallet" onPress={() => navigation.replace('Wallet')} />
+        </>
+      ) : step === 'verify' ? (
+        <>
+          <Card><Text variant="h3">Verify your Aadhaar and take a selfie</Text><Text color="muted">Our partner HyperVerge does this check. Keep your Aadhaar and the mobile number linked to it ready.</Text></Card>
+          <ListItem title="I give consent to verify my Aadhaar" right={<Toggle label="Consent" on={consent} onPress={() => {setConsent(!consent); setError(null);}} />} />
+          <Button label="Start verification" loading={working} onPress={openVerification} />
+        </>
+      ) : step === 'checking' ? (
+        <>
+          <Card><Text variant="h3">We are checking your details</Text><Text color="muted">This can take some time. You can leave this screen and come back later.</Text></Card>
+          <Button label="Check again" loading={working} onPress={() => recheckHyperkyc(false)} />
           <Button variant="ghost" label="Open wallet" onPress={() => navigation.replace('Wallet')} />
         </>
       ) : step === 'aadhaar' ? (

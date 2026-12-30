@@ -9,7 +9,7 @@ import {setFetch, setTokenProvider} from '../services/apiClient';
 import {deletePhoto} from '../services/image';
 import {store} from '../app/store';
 import {authActions} from '../features/auth/slice';
-import {digilockerTxn} from '../features/auth/digilockerTxn';
+import {digilockerTxn} from '../features/auth/kycTxn';
 import {confirmOtp, requestOtp, submitPan} from '../features/auth/thunks';
 import {Button, Toggle} from '../components/atoms';
 import {FormField, OtpBoxes} from '../components/molecules';
@@ -51,6 +51,8 @@ const startVerification = async () => {
   const tree = await mount();
   await press(tree, 'Upgrade to full KYC');
   await act(async () => {tree.root.findByType(Toggle).props.onPress();});
+  // This server has no HyperVerge check, so the older steps open.
+  await press(tree, 'Start verification');
   await press(tree, 'Verify with DigiLocker');
   return tree;
 };
@@ -145,9 +147,10 @@ describe('Aadhaar OTP', () => {
   const toNumber = async () => {
     const tree = await mount();
     await press(tree, 'Upgrade to full KYC');
-    await press(tree, 'Use Aadhaar OTP');
+    await press(tree, 'Start verification');
     expect(text(tree)).toContain('Please give consent');
     await act(async () => {tree.root.findByType(Toggle).props.onPress();});
+    await press(tree, 'Start verification');
     await press(tree, 'Use Aadhaar OTP');
     return tree;
   };

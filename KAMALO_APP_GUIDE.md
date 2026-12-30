@@ -68,7 +68,7 @@ You set a monthly auto-payment (fuel, electricity, OTT). You approve with a 6-di
 - Bills (BBPS): fetch bill, pay, optional auto-pay. Mobile recharge: pick a plan. Billers and plans come from the server.
 
 ### 2.9 Other
-KYC (PAN → Aadhaar OTP → selfie), Notifications (4 categories, deep links), Help/Support (FAQ, chat, tickets), Refer & Earn, Language (English and Hindi work).
+KYC (PAN → Aadhaar and selfie with HyperVerge), Notifications (4 categories, deep links), Help/Support (FAQ, chat, tickets), Refer & Earn, Language (English and Hindi work).
 
 ---
 
@@ -138,7 +138,11 @@ The server is the boss for money: it works out prices and Coins, and the app onl
 ## 6. Important notes and known limits
 - Not yet built with Gradle or run on a physical device (per README). Camera (Scan & Pay) is untested on device.
 - **PINs and payment OTPs typed in the app are not sent or checked.** A payment gateway or UPI SDK has to replace those steps before real money moves.
-- The KYC selfie step takes a photo with the front camera and uploads it to `/v1/kyc/liveness`. The photo files are deleted from the phone afterwards. The server does not check it yet: test mode always passes, and live mode always answers 503.
+- Full KYC (Aadhaar and selfie) uses the HyperVerge SDK, `react-native-hyperkyc-sdk`. The server needs two endpoints:
+  - `POST /v1/kyc/hyperverge/start`, body `{consent: true}`, answers `{access_token, workflow_id, transaction_id}`. `access_token` includes the `Bearer ` prefix. The HyperVerge app key stays on the server. The server stores which user the transaction belongs to.
+  - `POST /v1/kyc/hyperverge/verify`, body `{transaction_id}`, answers `{status}`: `approved`, `pending` (not finished), `review` or `rejected`. The server must check that the transaction belongs to the signed-in user, ask HyperVerge for the result, and set the user's `kyc` to `full` before it answers `approved`.
+  - While `start` answers 404, the app uses the older steps (DigiLocker or Aadhaar OTP, then the selfie below).
+- The older KYC selfie step takes a photo with the front camera and uploads it to `/v1/kyc/liveness`. The photo files are deleted from the phone afterwards. The server does not check it yet: test mode always passes, and live mode always answers 503.
 - Sliders are +/- buttons; some animations are missing (see PARITY_REPORT.md).
 - `.env` is bundled into the app: no secrets.
 - Package id: `com.kamalo.loyaltics`.

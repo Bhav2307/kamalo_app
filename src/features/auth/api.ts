@@ -1,8 +1,9 @@
 import {ApiError, api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
 import {deletePhoto, shrinkPhoto} from '../../services/image';
+import type {HyperKycSession} from '../../services/hyperkyc';
 import type {ServerUser} from '../sync/types';
-import type {AuthUser, LoginResult} from './types';
+import type {AuthUser, HyperKycStatus, LoginResult} from './types';
 
 /** The Aadhaar check (OTP or DigiLocker) hands this to the selfie step. It is short-lived and need not survive a restart. */
 const kycSession: {livenessToken: string | null} = {livenessToken: null};
@@ -41,6 +42,23 @@ export const verifyDigilocker = async (txnId: string) => {
   const res = await api.post<{liveness_token?: string} | null>(endpoints.digilockerVerify, {txn_id: txnId});
   kycSession.livenessToken = res?.liveness_token ?? null;
   return res;
+};
+/** Null when this server has no HyperVerge check yet. The older Aadhaar steps are used then. */
+export const startHyperkyc = async (): Promise<HyperKycSession | null> => {
+  let res: {access_token?: string; workflow_id?: string; transaction_id?: string} | null;
+  try {res = await api.post(endpoints.hyperkycStart, {consent: true});} catch (e) {
+    if (e instanceof ApiError && e.status === 404) {return null;}
+    throw e;
+  }
+  // The SDK crashes on iOS when one of these is missing.
+  if (!res?.access_token || !res.workflow_id || !res.transaction_id) {throw new Error('Verification is not available right now. Try again.');}
+  return {accessToken: res.access_token, workflowId: res.workflow_id, transactionId: res.transaction_id};
+};
+/** The server asks HyperVerge itself. An unknown status counts as a review, so it never unlocks anything. */
+export const verifyHyperkyc = async (transactionId: string): Promise<HyperKycStatus> => {
+  const res = await api.post<{status?: string} | null>(endpoints.hyperkycVerify, {transaction_id: transactionId});
+  const status = res?.status;
+  return status === 'approved' || status === 'pending' || status === 'rejected' ? status : 'review';
 };
 /** Sends a smaller copy of the selfie, and deletes that copy whatever the answer. True when the server then grants full KYC. */
 export const sendSelfie = async (photoUri: string): Promise<boolean> => {

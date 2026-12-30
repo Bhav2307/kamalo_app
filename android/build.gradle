@@ -21,6 +21,16 @@ buildscript {
 
 apply plugin: "com.facebook.react.rootproject"
 
+// HyperVerge publishes its KYC SDK only here. The filter keeps every other library away from this repository.
+allprojects {
+    repositories {
+        maven {
+            url = uri("https://s3.ap-south-1.amazonaws.com/hvsdk/android/releases")
+            content { includeGroup("co.hyperverge") }
+        }
+    }
+}
+
 // Some libraries (for example react-native-camera-kit) hardcode an old compileSdk, which fails the AAR
 // metadata check because newer AndroidX and fbjni need 35 or 36+. Use the app's compileSdk for them all.
 subprojects { subproject ->

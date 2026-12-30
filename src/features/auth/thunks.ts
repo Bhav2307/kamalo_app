@@ -8,8 +8,8 @@ import {pushToServer} from '../sync/push';
 import {syncFromServer} from '../sync/thunks';
 import {authActions} from './slice';
 import * as authApi from './api';
-import {digilockerTxn} from './digilockerTxn';
-import type {LoginResult, SelfieFailure} from './types';
+import {digilockerTxn, hyperkycTxn} from './kycTxn';
+import type {HyperKycStatus, LoginResult, SelfieFailure} from './types';
 
 export const requestOtp = createAsyncThunk('auth/requestOtp', async (phone: string) => {
   const res = await authApi.sendOtp(phone);
@@ -28,6 +28,17 @@ export const confirmDigilocker = createAsyncThunk<RootState['auth']['kyc'], stri
     await digilockerTxn.clear();
     await dispatch(syncFromServer());
     return getState().auth.kyc;
+  });
+/** Asks the server how a HyperVerge check ended. `approved` only once the user's profile says that KYC is full. */
+export const confirmHyperkyc = createAsyncThunk<HyperKycStatus, string, {state: RootState; dispatch: AppDispatch}>(
+  'auth/confirmHyperkyc', async (transactionId, {dispatch, getState}) => {
+    const status = await authApi.verifyHyperkyc(transactionId);
+    if (status === 'rejected') {await hyperkycTxn.clear();}
+    if (status !== 'approved') {return status;}
+    await dispatch(syncFromServer());
+    if (getState().auth.kyc !== 'full') {return 'review';}
+    await hyperkycTxn.clear();
+    return status;
   });
 /** The same for the code sent to the phone linked to the Aadhaar. */
 export const confirmAadhaarOtp = createAsyncThunk<RootState['auth']['kyc'], {txnId: string; otp: string}, {state: RootState; dispatch: AppDispatch}>(

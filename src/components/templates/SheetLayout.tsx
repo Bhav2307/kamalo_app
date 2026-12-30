@@ -3,6 +3,7 @@ import {KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View} from 'rea
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {glassStyles} from '../atoms';
 import {colors, layout, radius, size, space} from '../../theme';
+import {SystemBarFade} from './SystemBarFade';
 
 export const SheetLayout = ({children, onClose}: {children: ReactNode; onClose: () => void}) => {
   const insets = useSafeAreaInsets();
@@ -12,6 +13,7 @@ export const SheetLayout = ({children, onClose}: {children: ReactNode; onClose: 
       <View style={[styles.sheet, glassStyles.surface, glassStyles.solid, {maxHeight: `${layout.sheetMaxRatio * 100}%`}]}>
         <View style={styles.handle} />
         <ScrollView contentContainerStyle={[styles.body, {paddingBottom: space.xl + insets.bottom}]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        <SystemBarFade above={space.xl} />
       </View>
     </KeyboardAvoidingView>
   );

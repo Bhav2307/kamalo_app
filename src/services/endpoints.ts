@@ -14,6 +14,9 @@ export const endpoints = {
   aadhaarVerify: '/v1/kyc/aadhaar/verify',
   digilockerStart: '/v1/kyc/aadhaar/digilocker',
   digilockerVerify: '/v1/kyc/aadhaar/digilocker/verify',
+  /** Aadhaar and selfie in the HyperVerge screens. */
+  hyperkycStart: '/v1/kyc/hyperverge/start',
+  hyperkycVerify: '/v1/kyc/hyperverge/verify',
   merchants: '/v1/merchants',
   liveness: '/v1/kyc/liveness',
   /** The Zokudo prepaid card. The server's /cards is a different card, which the app does not use. */

@@ -3,6 +3,7 @@ import {Animated, KeyboardAvoidingView, Pressable, RefreshControl, StyleSheet, V
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {colors, radius, size, space} from '../../theme';
 import {glassStyles, Icon, Lights, ScrollMotion, Text} from '../atoms';
+import {SystemBarFade} from './SystemBarFade';
 
 export interface Props {title?: string; onBack?: () => void; action?: ReactNode; header?: ReactNode; footer?: ReactNode; children: ReactNode; onRefresh?: () => void; refreshing?: boolean; /** Lets `Reveal` blocks follow the scroll position. */ motion?: boolean; /** Extra room below the content, for the floating dock. */ bottomSpace?: number}
 /** The page around the content: the lights, the title bar and the footer. */
@@ -26,6 +27,8 @@ export const ScreenFrame = ({title, onBack, action, header, footer, children}: P
           <View style={{paddingBottom: insets.bottom}}>{footer}</View>
         </KeyboardAvoidingView>
       ) : children}
+      {/* A footer already stands above the system buttons, and the tabs (the only pages with a header) have the dock's fade. */}
+      {footer || header ? null : <SystemBarFade above={space.xxxl} />}
     </View>
   );
 };
