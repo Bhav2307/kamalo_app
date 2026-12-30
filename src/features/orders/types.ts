@@ -1,4 +1,4 @@
-import {PayRequest, Transaction} from '../../types/models';
+import {PayRequest, ProviderStatus, Transaction} from '../../types/models';
 /** A checkout that succeeded on Razorpay but that the server has not confirmed yet. Kept on the phone until it is. */
 export interface PendingPay {intentId: string; razorpay_payment_id: string; razorpay_signature: string}
 export interface OrdersState {items: Transaction[]; status: 'idle' | 'loading' | 'error'; error: string | null; pending?: PendingPay[]}
@@ -10,4 +10,5 @@ export interface PayInput {
 /** What the user pays: the bill after Coins (payable), plus the platform fee and its GST. */
 export interface Charges {amount: number; payable: number; platformFee: number; feeGst: number; total: number}
 export interface PayReview {review: Charges}
-export interface PayResult {txId: string; ok: boolean; amount: number; coins: number}
+/** `ok` is false for a recharge or bill that the operator refused, although the money was taken. The server refunds it. */
+export interface PayResult {txId: string; ok: boolean; amount: number; coins: number; provider?: ProviderStatus}

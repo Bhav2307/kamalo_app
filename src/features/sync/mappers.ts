@@ -1,4 +1,4 @@
-import {Business, CoinShare, Community, Journey, Preset, Ledger, Loan, Mandate, Notice, NotifCat, Ticket, Transaction, TxKind, TxStatus, WalletTxn} from '../../types/models';
+import {Business, CoinShare, Community, Journey, Preset, Ledger, Loan, Mandate, Notice, NotifCat, Ticket, ProviderStatus, Transaction, TxKind, TxStatus, WalletTxn} from '../../types/models';
 import {fmtDate} from '../../utils/format';
 import type {AuthUser} from '../auth/types';
 import type {ServerBreakdown, ServerJourney, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWallet, ServerWalletEntry} from './types';
@@ -7,6 +7,8 @@ import type {WalletState} from '../wallet/types';
 const ts = (iso?: string | null): number => {const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : Date.now();};
 const KINDS: TxKind[] = ['giftcard', 'offer', 'bill', 'product', 'merchant', 'wallet', 'loan'];
 const STATUSES: TxStatus[] = ['success', 'refund_pending', 'refunded', 'failed'];
+const PROVIDER: ProviderStatus[] = ['pending', 'success', 'failed'];
+export const toProvider = (v?: string | null): ProviderStatus | undefined => PROVIDER.find(p => p === v);
 
 export const toUser = (u: ServerUser): AuthUser => ({
   id: u.id, phone: u.phone, name: u.name, email: u.email, onboarded: u.onboarded, lang: u.lang === 'hi' ? 'hi' : 'en', interests: u.interests ?? [],
@@ -17,10 +19,11 @@ export const toUser = (u: ServerUser): AuthUser => ({
 export const toTransaction = (o: ServerOrder): Transaction => {
   // The app treats every UPI payment as a payment to a merchant, also when it starts one.
   const kind = o.kind === 'topup' ? 'wallet' : o.kind === 'upi' ? 'merchant' : KINDS.includes(o.kind as TxKind) ? (o.kind as TxKind) : 'offer';
+  const provider = toProvider(o.provider_status);
   return {
     id: o.id, ts: ts(o.at), kind, title: o.title, brand: o.brand || null, amount: o.amount, coins: o.coins, coinsUsed: o.coins_used || undefined,
     status: STATUSES.includes(o.status as TxStatus) ? (o.status as TxStatus) : 'success', method: o.method, revealed: !!o.revealed,
-    ...(o.platform_fee ? {platformFee: o.platform_fee} : {}), ...(o.fee_gst ? {feeGst: o.fee_gst} : {}),
+    ...(provider ? {provider} : {}), ...(o.platform_fee ? {platformFee: o.platform_fee} : {}), ...(o.fee_gst ? {feeGst: o.fee_gst} : {}),
     ...(o.ref ? {ref: o.ref} : {}), ...(o.reason ? {reason: o.reason} : {}), ...(o.code ? {code: o.code} : {}), ...(o.pin ? {pin: o.pin} : {}),
     ...(o.refund_due ? {refundDue: ts(o.refund_due)} : {}), ...(o.has_code ? {hasCode: true} : {}),
   };

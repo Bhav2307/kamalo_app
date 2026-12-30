@@ -55,7 +55,9 @@ export const VOUCHER_BRANDS: string[] = [];
 export const VOUCHERS_BY_BRAND: Record<string, number[]> = {};
 export const voucherValues = (brand: string): number[] => VOUCHERS_BY_BRAND[brand] ?? [];
 export const AUTO_CATEGORIES: {g: string; items: [string, number][]}[] = [];
-export const BILLERS: Record<string, string[]> = {};
+/** `code` is what the server knows the biller by. The same name can be in two categories. */
+export interface Biller {code: string; name: string; payBy: 'recharge' | 'bill'}
+export const BILLERS: Record<string, Biller[]> = {};
 export const PLANS: {price: number; text: string; popular?: boolean; coins?: number}[] = [];
 export const BANKS: string[] = [];
 export const FAQ: [string, string, string][] = [];

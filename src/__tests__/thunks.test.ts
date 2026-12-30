@@ -143,7 +143,7 @@ describe('recharge plans', () => {
   });
   it("sends the server's own code of the chosen plan", async () => {
     const store = await signedIn();
-    await store.dispatch(pay({request: {kind: 'bill', title: 'Recharge', brand: null, amount: 299, coins: 150, server: {purpose: 'recharge', number: '9876543210', operatorName: 'Operator', planPrice: 299}}, method: 'UPI', useCoins: false}));
+    await store.dispatch(pay({request: {kind: 'bill', title: 'Recharge', brand: null, amount: 299, coins: 150, server: {purpose: 'recharge', number: '9876543210', operator: 'o1', planPrice: 299}}, method: 'UPI', useCoins: false}));
     expect(backend.seen.find(c => c.path === '/v1/payments/intents')!.body).toMatchObject({purpose: 'recharge', operator: 'o1', plan: 'PLAN_A'});
   });
 });

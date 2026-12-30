@@ -3,12 +3,16 @@ import {Pressable, StyleSheet, View} from 'react-native';
 import {Transaction, TxStatus} from '../../types/models';
 import {size, space, Tone} from '../../theme';
 import {fmt, fmtDateTime, money, paidTotal} from '../../utils/format';
+import {isConfirming} from '../../features/orders/selectors';
 import {Badge, BrandTile, Text} from '../atoms';
 import {Card} from '../molecules';
 
-export const statusLabel: Record<TxStatus, [string, Tone]> = {
+const statusLabel: Record<TxStatus, [string, Tone]> = {
   success: ['Success', 'good'], refund_pending: ['Refund pending', 'warn'], refunded: ['Refunded', 'sky'], failed: ['Failed', 'bad'],
 };
+/** A paid recharge or bill is only a success once the operator says so. */
+export const statusOf = (t: Transaction): [string, Tone] =>
+  isConfirming(t) ? ['Confirming', 'warn'] : t.status === 'success' && t.provider === 'failed' ? statusLabel.refund_pending : statusLabel[t.status];
 export const TransactionRow = memo(({item: t, onPress}: {item: Transaction; onPress: (id: string) => void}) => (
   <Pressable accessibilityRole="button" accessibilityLabel={t.title} onPress={() => onPress(t.id)}>
     <Card style={styles.row}>
@@ -17,7 +21,7 @@ export const TransactionRow = memo(({item: t, onPress}: {item: Transaction; onPr
         <Text variant="label" numberOfLines={1}>{t.title}</Text>
         <Text variant="small" color="muted">{fmtDateTime(t.ts)} · {t.method}</Text>
         <View style={styles.tags}>
-          <Badge label={statusLabel[t.status][0]} tone={statusLabel[t.status][1]} />
+          <Badge label={statusOf(t)[0]} tone={statusOf(t)[1]} />
           {t.status === 'success' && t.coins ? <Text variant="small" color="copper">+{fmt(t.coins)} Coins</Text> : null}
         </View>
       </View>

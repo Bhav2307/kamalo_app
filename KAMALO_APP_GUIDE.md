@@ -65,7 +65,8 @@ You set a monthly auto-payment (fuel, electricity, OTT). You approve with a 6-di
 ### 2.8 UPI Scan & Pay, Bills, Recharge
 - QR is parsed by `parseUpiQr` (`upi://pay?pa=…&pn=…&am=…`).
 - UPI coins: **50% of the amount to a merchant, 20% to a person** (`upiCoins`).
-- Bills (BBPS): fetch bill, pay, optional auto-pay. Mobile recharge: pick a plan. Billers and plans come from the server.
+- Bills (BBPS): fetch bill, pay, optional auto-pay. Mobile recharge: pick a plan or enter an amount. DTH: subscriber ID and amount. Billers and plans come from the server; `pay_by` picks the form and billers with `available: false` are hidden.
+- A recharge or bill is only done when the operator says so (`provider_status`). Until then the order shows "Confirming". A refused one is refunded by the server. The app does not poll: a push, or opening the order, brings the result.
 
 ### 2.9 Other
 KYC (PAN → Aadhaar and selfie with HyperVerge), Notifications (4 categories, deep links), Help/Support (FAQ, chat, tickets), Refer & Earn, Language (English and Hindi work).

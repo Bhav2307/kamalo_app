@@ -87,6 +87,8 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   // Closing is blocked while a payment is running.
   const close = () => {if (step !== 'processing') {navigation.goBack();}};
 
+  // A recharge of any amount has no Coins in the catalogue, so the server's figure is shown.
+  const earns = request.coins || (request.kind === 'bill' ? quote?.coins_to_earn ?? 0 : 0);
   const discount = review ? review.amount - review.payable : withCoins ? coinOffer!.discount : 0;
 
   return (
@@ -95,7 +97,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
         <>
           <Text variant="h3">{request.title}</Text>
           <Text variant="big">{money(total ?? request.amount - discount)}</Text>
-          {request.coins ? <Text color="copperHi">You will earn {fmt(request.coins)} Coins</Text> : null}
+          {earns ? <Text color="copperHi">You will earn {fmt(earns)} Coins</Text> : null}
           {quoteError ? <EmptyState text={quoteError} action="Try again" onAction={loadQuote} /> : !quote ? <ActivityIndicator color={colors.copperHi} /> : (
             <>
               {coinOffer ? (
@@ -134,6 +136,17 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
           <Text variant="h3">Processing</Text>
           <Text color="muted">Contacting bank · Confirming · Adding Coins</Text>
         </View>
+      ) : result?.ok && result.provider === 'pending' ? (
+        <View style={styles.centre}>
+          <ActivityIndicator size="large" color={colors.copperHi} />
+          <Text variant="h2">Confirming</Text>
+          <Text color="muted">{money(result.amount)} paid</Text>
+          <Text color="muted" center>{messages.providerPending}</Text>
+          <View style={styles.wide}>
+            <Button label="View receipt" onPress={() => navigation.replace('OrderDetails', {id: result.txId})} />
+            <Button variant="link" label="Done" onPress={() => navigation.goBack()} />
+          </View>
+        </View>
       ) : result?.ok ? (
         <View style={styles.centre}>
           <Icon name="check" color="good" size={size.coinXl} />
@@ -150,7 +163,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
         <View style={styles.centre}>
           <Icon name="close" color="bad" size={size.coinXl} />
           <Text variant="h2">{failure?.pending ? 'Payment not confirmed' : 'Payment failed'}</Text>
-          <Text color="muted" center>{failure?.message ?? 'Bank did not confirm the payment in time'}</Text>
+          <Text color="muted" center>{failure?.message ?? (result?.provider === 'failed' ? messages.providerFailed : 'Bank did not confirm the payment in time')}</Text>
           <View style={styles.wide}>
             {result ? <><Row label="Amount" value={money(result.amount)} /><Row label="Reference" value={result.txId} /><Row label="Method" value={method} /></> : null}
             {failure?.pending ? <Button label="Check My Orders" onPress={() => navigation.replace('Transactions')} /> : <Button label="Retry" onPress={retry} />}

@@ -3,14 +3,14 @@ import {Button, Text} from '../../components/atoms';
 import {Band, Card, EmptyState, FormField, ListItem, Row, SearchBar, Section} from '../../components/molecules';
 import {TransactionList} from '../../components/organisms/TransactionList';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {BILLERS, PLANS} from '../../data/catalog';
+import {Biller, BILLERS, PLANS} from '../../data/catalog';
 import {selectOrders} from '../../features/orders/selectors';
 import {useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {fetchBill as loadBill, ServerBill} from '../../features/bills/api';
 import {fmt, fmtDate, inr} from '../../utils/format';
 import {DAY} from '../../utils/rules';
-import {isMobile, messages} from '../../utils/validators';
+import {isMobile, isSubscriberId, messages} from '../../utils/validators';
 
 export const BillsScreen = ({navigation}: ScreenProps<'Bills'>) => {
   const t = useT();
@@ -28,45 +28,61 @@ export const BillsScreen = ({navigation}: ScreenProps<'Bills'>) => {
 export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
   const {category} = route.params;
   const mobile = category === 'Mobile';
-  const [biller, setBiller] = useState<string | null>(null);
+  const [biller, setBiller] = useState<Biller | null>(null);
+  const [amount, setAmount] = useState('');
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [num, setNum] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [plans, setPlans] = useState(false);
   const [bill, setBill] = useState<ServerBill | null>(null);
-  const list = (BILLERS[category] ?? []).filter(b => b.toLowerCase().includes(q.toLowerCase()));
+  const list = (BILLERS[category] ?? []).filter(b => b.name.toLowerCase().includes(q.toLowerCase()));
   const fetchBill = async () => {
     if (num.length < 6) {setError(messages.consumer); return;}
     setBusy(true);
     try {
-      const found = await loadBill(biller!, num);
+      const found = await loadBill(biller!.code, num);
       if (!found.bill_id) {throw new Error('This bill cannot be paid right now. Please try again later.');}
       setBill(found); setError(null);
     } catch (e) {setError((e as Error).message);}
     setBusy(false);
   };
   const billCoins = bill?.coins ?? 0;
-  const reset = () => {setBiller(null); setBill(null); setPlans(false); setNum(''); setError(null);};
+  const reset = () => {setBiller(null); setBill(null); setPlans(false); setNum(''); setError(null); setAmount(''); setAmountError(null);};
+  const numberError = mobile ? (isMobile(num) ? null : messages.recharge) : isSubscriberId(num) ? null : messages.subscriber;
+  /** Either a plan or any amount. The server works out the price from it. */
+  const recharge = (price: number, coins: number, choice: {planPrice: number} | {amount: number}) =>
+    navigation.navigate('Payment', {request: {kind: 'bill', title: `${biller!.name} recharge · ${num}`, brand: null, amount: price, coins, server: {purpose: 'recharge', number: num, operator: biller!.code, ...choice}}});
+  const rechargeAmount = () => {
+    const value = Number(amount);
+    if (numberError) {setError(numberError); return;}
+    if (!(value > 0)) {setAmountError(messages.amount); return;}
+    recharge(value, 0, {amount: value});
+  };
+  const amountField = <FormField label="Amount" keyboardType="number-pad" maxLength={5} value={amount} error={amountError} onChangeText={v => {setAmount(v.replace(/\D/g, '')); setAmountError(null);}} />;
   return (
     <ScreenLayout title={category} onBack={() => (biller ? reset() : navigation.goBack())}>
       {!biller ? (
         <>
           <SearchBar placeholder="Search billers" value={q} onChangeText={setQ} />
-          {list.length ? <Card>{list.map(b => <ListItem key={b} icon="receipt" title={b} onPress={() => setBiller(b)} />)}</Card> : <EmptyState text="No billers match." />}
+          {list.length ? <Card>{list.map(b => <ListItem key={b.code} icon="receipt" title={b.name} onPress={() => setBiller(b)} />)}</Card> : <EmptyState text={BILLERS[category]?.length ? 'No billers match.' : 'No billers are available right now. Please try again later.'} />}
           <Button variant="link" label="All categories" onPress={() => navigation.navigate('Bills')} />
         </>
       ) : (
         <>
-          <Card><Row label="Biller" value={biller} /><Button variant="link" label="Change biller" onPress={reset} /></Card>
-          {mobile ? (
+          <Card><Row label="Biller" value={biller.name} /><Button variant="link" label="Change biller" onPress={reset} /></Card>
+          {biller.payBy === 'recharge' ? (
             plans ? (
-              <Card>{PLANS.map(p => <ListItem key={p.price} icon="phone" tone="sky" title={`${inr(p.price)}${p.popular ? ' · Popular' : ''}`} sub={p.text}
-                onPress={() => navigation.navigate('Payment', {request: {kind: 'bill', title: `${biller} recharge · ${num}`, brand: null, amount: p.price, coins: p.coins ?? 0, server: {purpose: 'recharge', number: num, operatorName: biller, planPrice: p.price}}})} />)}</Card>
+              <>
+                {PLANS.length ? <Card>{PLANS.map(p => <ListItem key={p.price} icon="phone" tone="sky" title={`${inr(p.price)}${p.popular ? ' · Popular' : ''}`} sub={p.text}
+                  onPress={() => recharge(p.price, p.coins ?? 0, {planPrice: p.price})} />)}</Card> : null}
+                <Card><Text variant="title">Recharge with any amount</Text>{amountField}<Button label="Recharge" onPress={rechargeAmount} /></Card>
+              </>
             ) : (
               <>
-                <FormField label="Mobile number" keyboardType="number-pad" maxLength={10} value={num} error={error} onChangeText={v => {setNum(v.replace(/\D/g, '')); setError(null);}} />
-                <Button label="See plans" onPress={() => (isMobile(num) ? setPlans(true) : setError(messages.recharge))} />
+                <FormField label={mobile ? 'Mobile number' : 'Subscriber ID'} keyboardType="number-pad" maxLength={mobile ? 10 : 15} value={num} error={error} onChangeText={v => {setNum(v.replace(/\D/g, '')); setError(null);}} />
+                {mobile ? <Button label="See plans" onPress={() => (numberError ? setError(numberError) : setPlans(true))} /> : <>{amountField}<Button label="Recharge" onPress={rechargeAmount} /></>}
               </>
             )
           ) : (
@@ -77,7 +93,7 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
                 <Card>
                   <Row label="Customer" value={bill.customer} /><Row label="Due date" value={fmtDate(Date.now() + bill.due_in_days * DAY)} /><Row label="Amount" value={inr(bill.amount)} />
                   {billCoins ? <Text color="copperHi">You will earn {fmt(billCoins)} Coins</Text> : null}
-                  <Button label={`PAY ${inr(bill.amount)}`} onPress={() => navigation.navigate('Payment', {request: {kind: 'bill', title: `${category} bill · ${biller}`, brand: null, amount: bill.amount, coins: billCoins, server: {purpose: 'bill', bill_id: bill.bill_id}}})} />
+                  <Button label={`PAY ${inr(bill.amount)}`} onPress={() => navigation.navigate('Payment', {request: {kind: 'bill', title: `${category} bill · ${biller.name}`, brand: null, amount: bill.amount, coins: billCoins, server: {purpose: 'bill', bill_id: bill.bill_id}}})} />
                   <Button variant="link" label="Auto-pay this bill every month" onPress={() => navigation.navigate('AutoApprove', {purpose: category, amount: bill.amount})} />
                 </Card>
               ) : <Button label="Fetch bill" loading={busy} onPress={fetchBill} />}

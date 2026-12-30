@@ -1,7 +1,7 @@
 import {api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
 import type {CheckoutProof, RazorpayOrder} from '../../services/razorpay';
-import {billerCode, planCode} from '../bills/api';
+import {planCode} from '../bills/api';
 import type {ServerOrder} from '../sync/types';
 
 export const METHOD_ID: Record<string, string> = {UPI: 'upi', 'KAMALO Wallet': 'wallet', Card: 'card', Netbanking: 'netbanking'};
@@ -17,8 +17,8 @@ const idByName = async (path: string, name: string): Promise<string> => {
 };
 
 const resolve = async (p: Purchase): Promise<Record<string, unknown>> => {
-  const {productName, merchantName, operatorName, planPrice, ...rest} = p;
-  if (typeof operatorName === 'string' && typeof planPrice === 'number') {return {...rest, operator: await billerCode(operatorName), plan: await planCode(planPrice)};}
+  const {productName, merchantName, planPrice, ...rest} = p;
+  if (typeof planPrice === 'number') {return {...rest, plan: await planCode(planPrice)};}
   if (typeof productName === 'string') {return {...rest, product: await idByName(endpoints.products, productName)};}
   if (typeof merchantName === 'string') {return {...rest, merchant: await idByName(endpoints.catalogMerchants, merchantName)};}
   return rest;
@@ -34,7 +34,7 @@ export interface Intent {
   /** Present when the money is collected through Razorpay checkout. A wallet payment has none. */
   razorpay?: RazorpayOrder | null;
 }
-export interface Confirmed {status?: string; order?: ServerOrder; coins_credited?: number; coins_used?: number; balance?: number}
+export interface Confirmed {status?: string; /** Recharges and bills only. */ provider_status?: string | null; order?: ServerOrder; coins_credited?: number; coins_used?: number; balance?: number}
 
 /** The price with the platform fee and GST. Saves nothing on the server. */
 export const getQuote = async (purchase: Purchase) => api.post<Quote>(endpoints.paymentQuote, await resolve(purchase));

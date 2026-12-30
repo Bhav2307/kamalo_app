@@ -1,4 +1,6 @@
 export const isMobile = (v: string): boolean => /^[6-9]\d{9}$/.test(v);
+/** A DTH subscriber ID. */
+export const isSubscriberId = (v: string): boolean => /^\d{8,15}$/.test(v);
 export const isPan = (v: string): boolean => /^[A-Z]{5}\d{4}[A-Z]$/.test(v.toUpperCase());
 export const isAadhaar = (v: string): boolean => /^\d{12}$/.test(v);
 /** The 5th character of an IFSC is always zero. */
@@ -24,6 +26,7 @@ export const messages = {
   consent: 'Please give consent to continue',
   consumer: 'Enter a valid number (at least 6 characters)',
   recharge: 'Enter a valid 10-digit number',
+  subscriber: 'Enter a subscriber ID of 8 to 15 digits',
   upi: 'Enter a UPI ID like name@bank or a 10-digit mobile number',
   amount: 'Enter an amount',
   // Getters, because the server can change the limits after this file is loaded.
@@ -42,6 +45,8 @@ export const messages = {
   walletBalance: 'Not enough wallet balance',
   walletLow: 'Wallet balance is low. Add money or pick another method.',
   payUnknown: 'We could not confirm this payment. Check My Orders before you pay again.',
+  providerPending: 'The operator or biller has not confirmed yet. Check My Orders for the result. Please do not pay again.',
+  providerFailed: 'The operator or biller did not accept this payment. Your money is being refunded.',
   coins: 'Enter how many Coins to send',
   coinBalance: 'Not enough Coins',
   ownNumber: 'You cannot send Coins to your own number',

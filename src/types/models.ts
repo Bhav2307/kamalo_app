@@ -4,6 +4,8 @@ export type Lang = 'en' | 'hi';
 export type LedgerKind = 'earn' | 'bonus' | 'burn' | 'expire';
 export type TxKind = 'giftcard' | 'offer' | 'bill' | 'product' | 'merchant' | 'wallet' | 'loan';
 export type TxStatus = 'success' | 'refund_pending' | 'refunded' | 'failed';
+/** What the operator or biller did with a recharge or bill. The payment itself has its own status. */
+export type ProviderStatus = 'pending' | 'success' | 'failed';
 export type NotifCat = 'offers' | 'coins' | 'payments' | 'auto';
 export type PayMethod = 'UPI' | 'KAMALO Wallet' | 'Card' | 'Netbanking';
 
@@ -13,7 +15,7 @@ export interface Ledger { lots: Lot[]; entries: LedgerEntry[] }
 
 export interface Transaction {
   id: string; ts: number; kind: TxKind; title: string; brand: string | null; amount: number; coins: number;
-  platformFee?: number; feeGst?: number; coinsUsed?: number; status: TxStatus; method: string; code?: string; pin?: string; revealed?: boolean; ref?: string; reason?: string; refundDue?: number; hasCode?: boolean;
+  platformFee?: number; feeGst?: number; coinsUsed?: number; status: TxStatus; provider?: ProviderStatus; method: string; code?: string; pin?: string; revealed?: boolean; ref?: string; reason?: string; refundDue?: number; hasCode?: boolean;
 }
 export interface LinkTarget { screen: string; params?: object }
 export interface Notice { id: string; ts: number; cat: NotifCat; title: string; body: string; read: boolean; link?: LinkTarget }

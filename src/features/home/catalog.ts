@@ -13,7 +13,7 @@ interface ServerBanner {id: string; kicker?: string; title: string; text?: strin
 interface ServerGiftCard {id: string; offer_id: string; denominations: number[]; name?: string; brand?: string; category?: string; letter?: string}
 interface ServerProduct {name: string; category: string; price: number; old_price: number; coins: number; delivery_text?: string}
 interface ServerMerchant {name: string; category: string; distance_km: number; save: number; coins: number; min_spend?: number}
-interface ServerBiller {name: string; category: string}
+interface ServerBiller {code: string; name: string; category: string; pay_by?: 'recharge' | 'bill'; /** False when it cannot be paid yet. */ available?: boolean}
 interface ServerPlan {price: number; days: number; data: string; popular: boolean; coins?: number; benefits?: string}
 interface ServerAutoItem {name: string; group: string; amount: number}
 interface ServerFaq {topic: string; question: string; answer: string}
@@ -47,6 +47,8 @@ export interface HomeContentPayload {
 }
 export interface ServerPayMethod {id: string; label?: string; enabled?: boolean; note?: string}
 
+/** For a server that does not send pay_by yet. */
+const RECHARGED = ['Mobile', 'DTH'];
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
 /** For settings the app cannot work without: an empty answer keeps what is there. */
 const swap = <T>(list: T[], next: T[] | undefined) => {if (next?.length) {list.splice(0, list.length, ...next);}};
@@ -129,7 +131,10 @@ export const applyCatalog = (c: CatalogPayload): void => {
   cards.forEach(g => {VOUCHERS_BY_BRAND[g.offer_id] = g.denominations;});
   if (c.billers?.billers.length) {
     Object.keys(BILLERS).forEach(k => {delete BILLERS[k];});
-    c.billers.categories.forEach(cat => {BILLERS[cat] = c.billers!.billers.filter(b => b.category === cat).map(b => b.name);});
+    c.billers.categories.forEach(cat => {
+      const list = c.billers!.billers.filter(b => b.category === cat && b.available !== false);
+      if (list.length) {BILLERS[cat] = list.map(b => ({code: b.code, name: b.name, payBy: b.pay_by ?? (RECHARGED.includes(cat) ? 'recharge' : 'bill')}));}
+    });
   }
   replace(PLANS, c.plans?.map(p => ({price: p.price, text: [`${p.days} days`, p.data, p.benefits].filter(Boolean).join(' · '), ...(p.popular ? {popular: true} : {}), ...(positive(p.coins) ? {coins: p.coins} : {})})));
   if (c.autoItems?.length) {

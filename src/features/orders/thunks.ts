@@ -9,10 +9,11 @@ import {paidTotal, uuid} from '../../utils/format';
 import {balance, coinDiscount} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 import {noticeActions} from '../notifications/slice';
-import {toTransaction} from '../sync/mappers';
+import {toProvider, toTransaction} from '../sync/mappers';
 import {syncAfterPayment} from '../sync/thunks';
 import type {ServerOrder} from '../sync/types';
 import {Confirmed, confirmPayment, createIntent, METHOD_ID} from './api';
+import {isConfirming} from './selectors';
 import {ordersActions} from './slice';
 import {PayInput, PayResult, PayReview} from './types';
 
@@ -90,9 +91,13 @@ export const pay = createAsyncThunk<PayResult | PayReview, PayInput, {state: Roo
       dispatch(syncAfterPayment({confirmed: ok && !!res.order}));
       if (!res.order) {throw named('PayPending', messages.payUnknown);}
       dispatch(ordersActions.removePending(intent.intent_id));
-      const order = toTransaction(res.order);
+      const mapped = toTransaction(res.order);
+      const provider = toProvider(res.provider_status) ?? mapped.provider;
+      const order = provider ? {...mapped, provider} : mapped;
       dispatch(ordersActions.upsert(order));
-      return {txId: order.id, ok, amount: intent.total ?? paidTotal(order), coins: ok ? res.coins_credited ?? res.order.coins : 0};
+      // A refused recharge or bill still answers SUCCESS, because the money was taken. It has been refunded.
+      const good = ok && provider !== 'failed';
+      return {txId: order.id, ok: good, amount: intent.total ?? paidTotal(order), coins: good ? res.coins_credited ?? res.order.coins : 0, ...(provider ? {provider} : {})};
     } finally {
       inFlight = false;
     }
@@ -135,6 +140,12 @@ export const revealOrder = (id: string) => async (dispatch: AppDispatch) => {
 };
 
 /** The list leaves out the reference, reason and refund date. The details screen asks for the whole order. */
-export const loadOrder = (id: string) => async (dispatch: AppDispatch) => {
-  try {dispatch(ordersActions.upsert(toTransaction(await api.get<ServerOrder>(endpoints.order(id)))));} catch {/* the list copy stays on screen */}
+export const loadOrder = (id: string) => async (dispatch: AppDispatch, getState: () => RootState) => {
+  try {
+    const fresh = toTransaction(await api.get<ServerOrder>(endpoints.order(id)));
+    const before = getState().orders.items.find(o => o.id === id);
+    dispatch(ordersActions.upsert(fresh));
+    // The operator has answered. A failure brings a refund and takes the Coins back.
+    if (before && isConfirming(before) && !isConfirming({...before, ...fresh})) {dispatch(syncAfterPayment());}
+  } catch {/* the list copy stays on screen */}
 };

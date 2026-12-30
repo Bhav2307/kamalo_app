@@ -932,5 +932,11 @@
  "Business owner": "बिज़नेस मालिक",
  "Professional": "प्रोफ़ेशनल",
  "Student": "छात्र",
- "Retired": "सेवानिवृत्त"
+ "Retired": "सेवानिवृत्त",
+ "Subscriber ID": "सब्सक्राइबर आईडी",
+ "Recharge with any amount": "किसी भी राशि से रिचार्ज करें",
+ "Enter a subscriber ID of 8 to 15 digits": "8 से 15 अंकों की सब्सक्राइबर आईडी डालें",
+ "No billers are available right now. Please try again later.": "अभी कोई बिलर उपलब्ध नहीं है। कृपया बाद में कोशिश करें।",
+ "The operator or biller has not confirmed yet. Check My Orders for the result. Please do not pay again.": "ऑपरेटर या बिलर ने अभी पुष्टि नहीं की है। नतीजा मेरे ऑर्डर में देखें। कृपया दोबारा भुगतान न करें।",
+ "The operator or biller did not accept this payment. Your money is being refunded.": "ऑपरेटर या बिलर ने यह भुगतान स्वीकार नहीं किया। आपके पैसे वापस किए जा रहे हैं।"
 }

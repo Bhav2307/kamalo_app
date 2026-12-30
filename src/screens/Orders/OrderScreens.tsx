@@ -2,10 +2,10 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {Badge, Button, glassStyles, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, Row, Stat, StatRow} from '../../components/molecules';
-import {statusLabel, TransactionRow} from '../../components/organisms/TransactionList';
+import {statusOf, TransactionRow} from '../../components/organisms/TransactionList';
 import {ListLayout} from '../../components/templates/ListLayout';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {isOrder, selectOrder, selectOrders} from '../../features/orders/selectors';
+import {isConfirming, isOrder, selectOrder, selectOrders} from '../../features/orders/selectors';
 import {loadOrder, resumePayments, revealOrder} from '../../features/orders/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
@@ -13,6 +13,7 @@ import {colors, radius, size, space} from '../../theme';
 import type {Transaction} from '../../types/models';
 import {copy} from '../../utils/clipboard';
 import {fmt, fmtDate, fmtDateTime, money, paidTotal} from '../../utils/format';
+import {messages} from '../../utils/validators';
 
 const FILTERS = ['All', 'Gift cards', 'Bills', 'Products', 'Stores & UPI', 'Refunds'];
 
@@ -74,7 +75,8 @@ export const OrderDetailsScreen = ({navigation, route}: ScreenProps<'OrderDetail
   if (!tx) {return <ScreenLayout title="Order" onBack={() => navigation.goBack()}><EmptyState text="Order not found." /></ScreenLayout>;}
   return (
     <ScreenLayout title="Order details" onBack={() => navigation.goBack()}>
-      <Card><Text variant="title">{tx.title}</Text><Text variant="big">{money(paidTotal(tx))}</Text><Badge label={statusLabel[tx.status][0]} tone={statusLabel[tx.status][1]} /></Card>
+      <Card><Text variant="title">{tx.title}</Text><Text variant="big">{money(paidTotal(tx))}</Text><Badge label={statusOf(tx)[0]} tone={statusOf(tx)[1]} /></Card>
+      {isConfirming(tx) ? <Card><Text color="muted">{messages.providerPending}</Text><Button variant="ghost" label="Check again" onPress={() => dispatch(loadOrder(tx.id))} /></Card> : null}
       {(tx.code || tx.hasCode) && tx.status === 'success' ? (
         tx.revealed && tx.code ? (
           <Card>
