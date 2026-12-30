@@ -4,7 +4,7 @@
  */
 export type Part =
   | 'profile' | 'rewards' | 'orders' | 'wallet'
-  | 'breakdown' | 'journey' | 'mandates' | 'loans' | 'applications' | 'shop' | 'notices' | 'tickets' | 'community' | 'methods';
+  | 'breakdown' | 'journey' | 'mandates' | 'loans' | 'applications' | 'shop' | 'notices' | 'tickets' | 'community' | 'methods' | 'digitalGold' | 'goldRates';
 
 let last = 0;
 const newest: Partial<Record<Part, number>> = {};

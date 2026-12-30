@@ -3,6 +3,7 @@ import auth from '../features/auth/slice';
 import auto from '../features/auto/slice';
 import business from '../features/business/slice';
 import card from '../features/card/slice';
+import digitalGold from '../features/digitalGold/slice';
 import home from '../features/home/slice';
 import loans from '../features/loans/slice';
 import notifications from '../features/notifications/slice';
@@ -11,12 +12,14 @@ import rewards from '../features/rewards/slice';
 import support from '../features/support/slice';
 import wallet from '../features/wallet/slice';
 
-const combined = combineReducers({auth, auto, business, card, home, loans, notifications, orders, rewards, support, wallet});
+const combined = combineReducers({auth, auto, business, card, digitalGold, home, loans, notifications, orders, rewards, support, wallet});
 export type RootState = ReturnType<typeof combined>;
 
 /** Slices that survive a restart. Only the last four digits of the card are ever known to the app. Temporary things (chat, banner, loading flags) start fresh. */
 export const persisted = (s: RootState) => ({
-  auth: {...s.auth, status: 'idle' as const, error: null}, auto: s.auto, business: s.business, card: {home: s.card.home, pendingLoad: s.card.pendingLoad}, loans: s.loans,
+  auth: {...s.auth, status: 'idle' as const, error: null}, auto: s.auto, business: s.business, card: {home: s.card.home, pendingLoad: s.card.pendingLoad},
+  // A saved price would be out of date.
+  digitalGold: {home: s.digitalGold.home, openTrade: s.digitalGold.openTrade, openOrder: s.digitalGold.openOrder}, loans: s.loans,
   notifications: {...s.notifications, banner: null, toast: null}, orders: s.orders, rewards: s.rewards,
   support: {...s.support, chat: []}, wallet: s.wallet,
 });

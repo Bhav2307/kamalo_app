@@ -216,7 +216,9 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
   );
 };
 
-const STAGES = ['Applied', 'Under review', 'Approved', 'Disbursed'];
+const STAGES = ['Applied', 'Under review', 'Approved'
+  // , 'Disbursed'
+];
 /** What the user reads in place of the server's status. An overdue loan is between the user and the lender. */
 const SHOWN: Record<string, string> = {Rejected: 'Not approved', Defaulted: 'Disbursed'};
 /** The server's own note never changes, so each status has its line here. */
@@ -278,12 +280,12 @@ const ApplicationCard = ({a, onPay, onOpen, children}: {a: LoanApplication; onPa
         </>
       )}
       {children}
-      {fee ? (
+      {/* {fee ? (
         <>
           <Text variant="small" color="muted">{fee.coins_back > 0 ? `Paying the fee is optional. You get ${fmt(fee.coins_back)} Coins back.` : 'Paying the fee is optional.'}</Text>
           <Button label={`Pay ${money(fee.amount)}`} onPress={() => onPay(feeRequest(a, fee))} />
         </>
-      ) : null}
+      ) : null} */}
     </Card>
   );
 };

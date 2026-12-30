@@ -281,6 +281,7 @@ const Work = memo(() => {
         <Card>
           <ListItem icon="wallet" tone="violet" title="KAMALO PPI Wallet" sub="Spend → Save → Earn Coins" onPress={() => go.to('Wallet')} />
           <ListItem icon="card" tone="rose" title="KAMALO Prepaid Card" sub="Everyday payments + rewards" onPress={() => go.to('Card')} />
+          <ListItem icon="star" tone="amber" title="Digital Gold" sub="Gold and silver by weight" onPress={() => go.to('DigitalGold')} />
           <ListItem icon="users" tone="teal" title="Refer & Earn" sub="Bring people to KAMALO" onPress={() => go.to('ReferSheet')} />
           <ListItem icon="auto" tone="sky" title="Auto KAMALO" sub="Automate recurring payments" onPress={() => go.tab('Auto')} />
         </Card>

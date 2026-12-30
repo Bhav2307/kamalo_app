@@ -30,7 +30,7 @@ let onKycNeeded: KycHandler | null = null;
 export const setKycHandler = (h: KycHandler | null) => {onKycNeeded = h;};
 /** Only what the user starts. The card balance is read when its screen opens, so it must not move the user to another screen. */
 const startedByUser = (method: string, path: string): boolean =>
-  method !== 'GET' && /^\/v1\/(wallet|payments\/intents)\b/.test(path) && path !== endpoints.prepaidBalance;
+  method !== 'GET' && /^\/v1\/(wallet|payments\/intents|gold\/(register|buy|sell|coins\/orders))\b/.test(path) && path !== endpoints.prepaidBalance;
 
 export const setFetch = (f: FetchLike | null) => {fetchImpl = f;};
 export const setTokenProvider = (p: () => string | null) => {tokenProvider = p;};
@@ -63,10 +63,10 @@ const refreshSession = (): Promise<boolean> => {
   return refreshing;
 };
 
-const request = async <T>(method: Method, path: string, body?: unknown, noRefresh = false): Promise<T> => {
+const request = async <T>(method: Method, path: string, body?: unknown, noRefresh = false, minTimeoutMs = 0): Promise<T> => {
   const form = body instanceof FormData;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), form ? Math.max(env.timeoutMs, UPLOAD_TIMEOUT_MS) : env.timeoutMs);
+  const timer = setTimeout(() => controller.abort(), Math.max(env.timeoutMs, form ? UPLOAD_TIMEOUT_MS : minTimeoutMs));
   const token = tokenProvider();
   const send: FetchLike = fetchImpl ?? ((u, i) => fetch(u, i));
   try {
@@ -90,7 +90,7 @@ const request = async <T>(method: Method, path: string, body?: unknown, noRefres
   } catch (error) {
     if (error instanceof ApiError) {
       // An expired access token: renew once and repeat the call. Login and refresh calls are never retried.
-      if (error.status === 401 && !noRefresh && !path.includes('/auth/') && (await refreshSession())) {return request<T>(method, path, body, true);}
+      if (error.status === 401 && !noRefresh && !path.includes('/auth/') && (await refreshSession())) {return request<T>(method, path, body, true, minTimeoutMs);}
       throw error;
     }
     const timedOut = (error as Error).name === 'AbortError';
@@ -101,8 +101,9 @@ const request = async <T>(method: Method, path: string, body?: unknown, noRefres
 };
 
 export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  /** `minTimeoutMs` is for calls that are known to be slow. */
+  get: <T>(path: string, minTimeoutMs?: number) => request<T>('GET', path, undefined, false, minTimeoutMs),
+  post: <T>(path: string, body?: unknown, minTimeoutMs?: number) => request<T>('POST', path, body ?? {}, false, minTimeoutMs),
   upload: <T>(path: string, form: FormData) => request<T>('POST', path, form),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}),
   del: <T>(path: string) => request<T>('DELETE', path),

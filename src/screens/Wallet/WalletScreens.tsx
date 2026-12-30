@@ -18,6 +18,7 @@ import {addMoneyError, messages, moneyRecipientError, sendMoneyError} from '../.
 
 const KIND_ICON: Record<string, IconName> = {
   topup: 'plus', payment: 'shop', sent: 'send', received: 'money', refund: 'receipt', convert: 'auto', coins: 'star', card_load: 'card',
+  gold_buy: 'star', gold_sell: 'star', coin_order: 'box',
 };
 
 /** Entries on the first page fade in one after the other. Later ones are there at once, so scrolling costs nothing extra. */

@@ -13,6 +13,10 @@ import * as Cm from '../screens/Card/CardManageScreens';
 import * as Cd from '../screens/Card/CardScreen';
 import * as C from '../screens/Coins/CoinScreens';
 import * as T from '../screens/Coins/TransferScreens';
+import * as Ga from '../screens/DigitalGold/AddressScreens';
+import * as Gd from '../screens/DigitalGold/DeliveryScreens';
+import * as G from '../screens/DigitalGold/GoldScreens';
+import * as Gt from '../screens/DigitalGold/TradeScreens';
 import {FincadoScreen} from '../screens/Fincado/FincadoScreen';
 import {HomeScreen} from '../screens/Home/HomeScreen';
 import {KycScreen} from '../screens/Kyc/KycScreen';
@@ -68,6 +72,8 @@ const screens = {
   Orders: Or.OrdersScreen, Transactions: Or.TransactionsScreen, OrderDetails: Or.OrderDetailsScreen, RefundStatus: Or.RefundStatusScreen,
   Help: Su.HelpScreen, Chat: Su.ChatScreen, TicketForm: Su.TicketFormScreen, Tickets: Su.TicketsScreen,
   Kyc: KycScreen, Wallet: W.WalletScreen, Card: Cd.CardScreen, CardRegister: Cd.CardRegisterScreen, CardLoads: Cd.CardLoadsScreen, CardTransactions: Cm.CardTransactionsScreen, Money: M.MoneyScreen, Loan: L.LoanScreen, LoanOffer: Lo.LoanOfferScreen, MyLoans: L.MyLoansScreen, LoanDetails: L.LoanDetailsScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
+  DigitalGold: G.DigitalGoldScreen, GoldRegister: G.GoldRegisterScreen, GoldInfo: G.GoldInfoScreen, GoldTrade: Gt.GoldTradeScreen, GoldReceipt: Gt.GoldReceiptScreen, GoldHistory: Gt.GoldHistoryScreen,
+  GoldCoins: Gd.GoldCoinsScreen, CoinCheckout: Gd.CoinCheckoutScreen, CoinOrder: Gd.CoinOrderScreen, CoinOrders: Gd.CoinOrdersScreen, GoldAddresses: Ga.GoldAddressesScreen, GoldAddressForm: Ga.GoldAddressFormScreen,
   Bills: B.BillsScreen, BillPay: B.BillPayScreen, AutoApprove: Auto.AutoApproveScreen, MandateDetails: Auto.MandateDetailsScreen,
   Scanner: S.ScannerScreen, ManualUpi: S.ManualUpiScreen, UpiPay: S.UpiPayScreen, QrResult: S.QrResultScreen,
 };

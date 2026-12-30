@@ -9,6 +9,9 @@ export const isAccountNumber = (v: string): boolean => /^\d{9,18}$/.test(v);
 export const isDob = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v) && Date.parse(v) < Date.now();
 export const isEmail = (v: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 export const isPinCode = (v: string): boolean => /^[1-9]\d{5}$/.test(v);
+/** Augmont's rules for a delivery: letters, spaces and an apostrophe, and 10 to 100 characters of address. */
+export const isDeliveryName = (v: string): boolean => /^[A-Za-z][A-Za-z' ]*$/.test(v);
+export const isDeliveryAddress = (v: string): boolean => v.length >= 10 && v.length <= 100;
 export const hasFullName = (v: string): boolean => v.trim().split(/\s+/).length > 1;
 export const isUpiId = (v: string): boolean => /^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(v);
 
@@ -59,6 +62,17 @@ export const messages = {
   ownNumberMoney: 'You cannot send money to your own number',
   sendUnknown: 'We could not confirm this payment. Tap Send again: the money will not be sent twice.',
   transferUnknown: 'We could not confirm this transfer. Tap Send again: the Coins will not be sent twice.',
+  tradeOpen: 'Your last trade is still being confirmed',
+  tradeUnknown: 'We could not confirm this trade yet. It will not be made twice.',
+  tradeDone: 'Your earlier Digital Gold or Silver trade went through.',
+  tradeNotDone: 'Your earlier Digital Gold or Silver trade was not made.',
+  deliveryName: 'Use only letters, spaces and an apostrophe',
+  deliveryAddress: 'Enter the full address, 10 to 100 characters',
+  pickAddress: 'Choose a delivery address',
+  coinOrderOpen: 'Your last coin order is still being confirmed',
+  coinOrderUnknown: 'We could not confirm this order yet. It will not be placed twice.',
+  coinOrderDone: 'Your earlier coin order was placed.',
+  coinOrderNotDone: 'Your earlier coin order was not placed.',
   ticket: 'Add a few more details (at least 10 characters)',
   shopUpi: 'UPI ID looks like name@bank',
 } as const;
