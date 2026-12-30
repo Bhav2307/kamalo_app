@@ -134,7 +134,7 @@ it('goes to My loans when an application for this loan type is already open', as
   expect(route()).toBe('MyLoans');
   expect(store.getState().notifications.toast).toContain('You already have an open application');
   const text = textOf(tree);
-  ['₹2,50,000', 'Pending', 'Your loan is approved', 'Rejected', 'Disbursed'].forEach(x => expect(text).toContain(x));
+  ['₹2,50,000', 'Pending', 'Your loan is approved', 'Not approved', 'Disbursed'].forEach(x => expect(text).toContain(x));
   expect(text).not.toContain('Pay ₹');
   act(() => {tree.unmount();});
 });

@@ -22,6 +22,9 @@ export const paidTotal = (o: {amount: number; platformFee?: number; feeGst?: num
 export const digits = (v: string): string => v.replace(/\D/g, '');
 export const coinValue = (coins: number): number => coins / RULES.coinsPerRupee;
 
+/** A loan tenure: 1 month, 12 months. */
+export const months = (n: number): string => `${n} month${n > 1 ? 's' : ''}`;
+
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmtDate = (ts: number): string => {
   const d = new Date(ts);

@@ -9,6 +9,7 @@ import {submitFunding} from '../../features/loans/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {size, space} from '../../theme';
+import {LoanOffers} from './LoanOfferScreens';
 import {digits, inr} from '../../utils/format';
 import {messages} from '../../utils/validators';
 
@@ -24,6 +25,7 @@ export const MoneyScreen = ({navigation}: ScreenProps<'Money'>) => {
         <ListItem icon="receipt" tone="sky" title="My loan applications" sub="Check the status" onPress={() => navigation.navigate('MyLoans')} />
         <ListItem icon="star" tone="amber" title="Raise Funds" sub="For your idea or venture" onPress={() => navigation.navigate('RaiseFunds')} />
       </Card>
+      <LoanOffers onOpen={id => navigation.navigate('LoanOffer', {id})} />
       <Text variant="small" color="muted">Loans are offered by RBI-regulated partner lenders. KAMALO is a lending service provider and shares your application with them only if you agree.</Text>
     </ScreenLayout>
   );

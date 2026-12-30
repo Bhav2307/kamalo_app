@@ -74,6 +74,10 @@ export const endpoints = {
   /** POST applies for a loan, GET lists the user's applications. */
   loanApplications: '/v1/lending/loan-applications',
   loanApplication: (id: string) => `/v1/lending/loan-applications/${encodeURIComponent(id)}`,
+  /** Offers of single lenders. The answer holds at most 100, newest first. */
+  loanOffers: '/v1/lending/loan-offers',
+  loanOffer: (id: string) => `/v1/lending/loan-offers/${encodeURIComponent(id)}`,
+  loanOfferTap: (id: string) => `/v1/lending/loan-offers/${encodeURIComponent(id)}/tap`,
   fundingRequest: '/v1/lending/funding-requests',
   myShop: '/v1/merchants/me',
   shopOffer: (id: string) => `/v1/merchants/offers/${encodeURIComponent(id)}`,

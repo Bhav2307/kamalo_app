@@ -16,6 +16,7 @@ import * as T from '../screens/Coins/TransferScreens';
 import {FincadoScreen} from '../screens/Fincado/FincadoScreen';
 import {HomeScreen} from '../screens/Home/HomeScreen';
 import {KycScreen} from '../screens/Kyc/KycScreen';
+import * as Lo from '../screens/Money/LoanOfferScreens';
 import * as L from '../screens/Money/LoanScreens';
 import * as M from '../screens/Money/MoneyScreens';
 import * as N from '../screens/Notifications/NotificationScreens';
@@ -66,7 +67,7 @@ const screens = {
   Ledger: C.LedgerScreen, HowCoins: C.HowCoinsScreen, Vouchers: C.VouchersScreen, CoinTransfers: T.CoinTransfersScreen,
   Orders: Or.OrdersScreen, Transactions: Or.TransactionsScreen, OrderDetails: Or.OrderDetailsScreen, RefundStatus: Or.RefundStatusScreen,
   Help: Su.HelpScreen, Chat: Su.ChatScreen, TicketForm: Su.TicketFormScreen, Tickets: Su.TicketsScreen,
-  Kyc: KycScreen, Wallet: W.WalletScreen, Card: Cd.CardScreen, CardRegister: Cd.CardRegisterScreen, CardLoads: Cd.CardLoadsScreen, CardTransactions: Cm.CardTransactionsScreen, Money: M.MoneyScreen, Loan: L.LoanScreen, MyLoans: L.MyLoansScreen, LoanDetails: L.LoanDetailsScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
+  Kyc: KycScreen, Wallet: W.WalletScreen, Card: Cd.CardScreen, CardRegister: Cd.CardRegisterScreen, CardLoads: Cd.CardLoadsScreen, CardTransactions: Cm.CardTransactionsScreen, Money: M.MoneyScreen, Loan: L.LoanScreen, LoanOffer: Lo.LoanOfferScreen, MyLoans: L.MyLoansScreen, LoanDetails: L.LoanDetailsScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
   Bills: B.BillsScreen, BillPay: B.BillPayScreen, AutoApprove: Auto.AutoApproveScreen, MandateDetails: Auto.MandateDetailsScreen,
   Scanner: S.ScannerScreen, ManualUpi: S.ManualUpiScreen, UpiPay: S.UpiPayScreen, QrResult: S.QrResultScreen,
 };

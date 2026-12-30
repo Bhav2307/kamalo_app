@@ -67,6 +67,7 @@ export const createBackend = ({onboarded = true} = {}) => {
     'GET /v1/lending/application-form': () => [200, {enabled: true, loan_types: ['Personal loan', 'Home loan'], occupations: ['Salaried', 'Student'], states: ['Goa', 'Gujarat', 'Kerala'],
       products: [{loan_type: 'Personal loan', min_amount: 10000, max_amount: 500000, tenures: [3, 6], rate: 11.5}, {loan_type: 'Home loan', min_amount: 200000, max_amount: 900000, tenures: [60, 120], rate: 9}],
       consent: 'I agree to share my application.', fee: 10, coins_back: 1000, note: 'Final terms come later.'}],
+    'GET /v1/lending/loan-offers': () => [200, []],
     'GET /v1/lending/loan-applications': () => [200, []],
     'POST /v1/merchants': b => {shop = {name: b.name, category: b.category, city: b.city, upi: b.upi, views: 0, orders: 0, earnings: 0, offers: [{id: 'so1', title: b.offer.title, list_price: b.offer.price, discount_pct: b.offer.discount_pct}]}; return [201, shop];},
     'POST /v1/merchants/offers': b => {shop.offers.push({id: 'so2', title: b.title, list_price: b.price, discount_pct: 10}); return [201, {offer_id: 'so2', shop}];},
