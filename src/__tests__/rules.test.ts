@@ -1,5 +1,5 @@
-import {balance, coinDiscount, emiOf, hasSilver, loanQuote, parseUpiQr, planBurn, upiCoins, DAY} from '../utils/rules';
-import {addMoneyError, isPan, upiAmountError} from '../utils/validators';
+import {balance, coinDiscount, hasSilver, parseUpiQr, planBurn, upiCoins, DAY} from '../utils/rules';
+import {addMoneyError, isAccountNumber, isIfsc, isPan, upiAmountError} from '../utils/validators';
 import {inr} from '../utils/format';
 
 const now = Date.now();
@@ -19,11 +19,6 @@ describe('money rules', () => {
     expect(coinDiscount(975, 24500)).toBe(97);
     expect(coinDiscount(975, 500)).toBe(5);
   });
-  it('matches the documented loan example', () => {
-    const q = loanQuote({key: 'personal', name: 'Personal Loan', hint: '', min: 10000, max: 1000000, rate: [13.5], fee: [1.5], tenures: [12], kyc: 'full'}, 0, 270000, 12);
-    expect([q.emi, q.fee, q.interest, q.total]).toEqual([24179, 4050, 20148, 294198]);
-    expect(emiOf(1200, 0, 12)).toBe(100);
-  });
   it('gives 0.5 and 0.2 coins per rupee for UPI', () => {
     expect([upiCoins(100, true), upiCoins(100, false)]).toEqual([50, 20]);
   });
@@ -36,6 +31,8 @@ describe('money rules', () => {
   });
   it('validates input like the original', () => {
     expect(isPan('abcde1234f')).toBe(true);
+    expect(['HDFC0001234', 'HDFC1001234', 'HDF0001234'].map(isIfsc)).toEqual([true, false, false]);
+    expect(['123456789', '12345678', '1'.repeat(19)].map(isAccountNumber)).toEqual([true, false, false]);
     expect(addMoneyError(9, 'full')).toBe('Minimum ₹10');
     expect(addMoneyError(10001, 'min')).toContain('Minimum KYC');
     expect(upiAmountError(100001)).toContain('1,00,000');

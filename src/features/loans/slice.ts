@@ -1,16 +1,18 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {Loan} from '../../types/models';
-import {acceptLoan} from './thunks';
-import {LoanState} from './types';
+import {LoanApplication, LoanState} from './types';
 
 const slice = createSlice({
   name: 'loans',
-  initialState: {items: [], status: 'idle', error: null} as LoanState,
-  reducers: {applyServer: (s, a: PayloadAction<Loan[]>) => {s.items = a.payload;}},
-  extraReducers: b => {
-    b.addCase(acceptLoan.pending, s => {s.status = 'loading'; s.error = null;});
-    b.addCase(acceptLoan.fulfilled, (s, a) => {s.status = 'idle'; s.items.unshift(a.payload);});
-    b.addCase(acceptLoan.rejected, (s, a) => {s.status = 'error'; s.error = a.error.message ?? 'Could not complete the application';});
+  initialState: {items: [], applications: []} as LoanState,
+  reducers: {
+    applyServer: (s, a: PayloadAction<Loan[]>) => {s.items = a.payload;},
+    applyApplications: (s, a: PayloadAction<LoanApplication[]>) => {s.applications = a.payload;},
+    upsertApplication: (s, a: PayloadAction<LoanApplication>) => {
+      // State saved by an older version of the app has no applications.
+      const list = s.applications ?? [];
+      s.applications = list.some(x => x.id === a.payload.id) ? list.map(x => (x.id === a.payload.id ? a.payload : x)) : [a.payload, ...list];
+    },
   },
 });
 export const loanActions = slice.actions;

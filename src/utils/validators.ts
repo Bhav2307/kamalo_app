@@ -1,6 +1,9 @@
 export const isMobile = (v: string): boolean => /^[6-9]\d{9}$/.test(v);
 export const isPan = (v: string): boolean => /^[A-Z]{5}\d{4}[A-Z]$/.test(v.toUpperCase());
 export const isAadhaar = (v: string): boolean => /^\d{12}$/.test(v);
+/** The 5th character of an IFSC is always zero. */
+export const isIfsc = (v: string): boolean => /^[A-Z]{4}0[A-Z0-9]{6}$/.test(v.toUpperCase());
+export const isAccountNumber = (v: string): boolean => /^\d{9,18}$/.test(v);
 export const isDob = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v) && Date.parse(v) < Date.now();
 export const isEmail = (v: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 export const isPinCode = (v: string): boolean => /^[1-9]\d{5}$/.test(v);
@@ -28,6 +31,14 @@ export const messages = {
   get walletMin() {return `Minimum ${inr(PAY_LIMITS.walletMinTopup)}`;},
   dob: 'Choose your date of birth',
   income: 'Enter your monthly income',
+  loanType: 'Choose a loan type',
+  occupation: 'Choose your occupation',
+  tenure: 'Choose a tenure',
+  purpose: 'Tell us what the loan is for',
+  state: 'Choose a state from the list',
+  account: 'Enter an account number of 9 to 18 digits',
+  ifsc: 'IFSC looks like HDFC0001234',
+  pitch: 'Tell us about your idea',
   walletBalance: 'Not enough wallet balance',
   walletLow: 'Wallet balance is low. Add money or pick another method.',
   payUnknown: 'We could not confirm this payment. Check My Orders before you pay again.',
@@ -44,7 +55,6 @@ export const messages = {
   sendUnknown: 'We could not confirm this payment. Tap Send again: the money will not be sent twice.',
   transferUnknown: 'We could not confirm this transfer. Tap Send again: the Coins will not be sent twice.',
   ticket: 'Add a few more details (at least 10 characters)',
-  kfs: 'Please accept the Key Fact Statement',
   shopUpi: 'UPI ID looks like name@bank',
 } as const;
 

@@ -73,21 +73,6 @@ export const upiCoins = (amount: number, merchant: boolean): number => Math.roun
 export const autoCoins = (monthly: number): number => Math.round((monthly * RULES.autoPct) / 100);
 export const mandateMax = (amount: number): number => Math.max(amount, Math.round((amount * RULES.mandateMaxMult) / 100) * 100);
 
-export interface LoanProduct {key: string; name: string; hint: string; min: number; max: number; /** One rate and one fee for each lender. */ rate: number[]; fee: number[]; tenures: number[]; flat?: boolean; kyc: 'min' | 'full'}
-export const emiOf = (p: number, yearlyRate: number, months: number): number => {
-  const m = yearlyRate / 1200;
-  return m === 0 ? Math.round(p / months) : Math.round((p * m * Math.pow(1 + m, months)) / (Math.pow(1 + m, months) - 1));
-};
-const nearest1000 = (n: number): number => Math.round(n / 1000) * 1000;
-export const loanMax = (p: LoanProduct, income: number): number => nearest1000(Math.min(p.max, income * (p.flat ? 0.5 : 10)));
-export const loanStart = (p: LoanProduct, income: number): number => nearest1000(Math.min(p.max, income * (p.flat ? 0.5 : 6)));
-export const loanQuote = (p: LoanProduct, lender: number, amount: number, months: number) => {
-  const fee = p.flat ? p.fee[lender] : Math.round((amount * p.fee[lender]) / 100);
-  const emi = p.flat ? amount + fee : emiOf(amount, p.rate[lender], months);
-  const interest = p.flat ? 0 : emi * months - amount;
-  return {emi, fee, interest, total: p.flat ? amount + fee : emi * months + fee};
-};
-
 export const parseUpiQr = (data: string): {pa: string; pn: string; am: number | null; tn: string; mc?: string} | null => {
   if (!/^upi:\/\/pay\?/i.test(data)) {return null;}
   const q: Record<string, string> = {};

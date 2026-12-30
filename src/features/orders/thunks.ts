@@ -5,7 +5,7 @@ import {endpoints} from '../../services/endpoints';
 import type {CheckoutProof} from '../../services/razorpay';
 import {openCheckout} from '../../services/razorpay';
 import {colors} from '../../theme';
-import {paidTotal, uid} from '../../utils/format';
+import {paidTotal, uuid} from '../../utils/format';
 import {balance, coinDiscount} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 import {noticeActions} from '../notifications/slice';
@@ -54,7 +54,7 @@ export const pay = createAsyncThunk<PayResult | PayReview, PayInput, {state: Roo
     if (inFlight) {throw new Error('A payment is already in progress');}
     inFlight = true;
     try {
-      const intent = await createIntent(request.server, method, withCoins, requestId ?? uid('RQ'));
+      const intent = await createIntent(request.server, method, withCoins, requestId ?? uuid());
       const total = intent.total ?? intent.payable ?? due;
       if (approvedTotal !== undefined && (approvedTotal === null || Math.abs(total - approvedTotal) > 0.005)) {
         return {review: {amount: intent.amount ?? request.amount, payable: intent.payable ?? due, platformFee: intent.platform_fee ?? 0, feeGst: intent.fee_gst ?? 0, total}};

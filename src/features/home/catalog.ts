@@ -2,10 +2,10 @@
  * Puts the server's catalogue into the lists the screens already read (data/catalog.ts).
  * A part the server did not send is left as it is. An empty content list means there is nothing to show.
  */
-import {APP_SETTINGS, HeroSlide, PAY_LIMITS, VOUCHERS_BY_BRAND, AUTO_CATEGORIES, HOME_CONTENT, LIMITS, PAY_METHODS, PayMethodId, BANKS, BILLERS, BOOSTERS, BRANDS, FAQ, HERO, INTERESTS, LANGUAGES, LENDERS, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PLANS, PRODUCTS, SHOP_CATEGORIES, SYNONYMS, TICKET_TOPICS, VOUCHER_BRANDS} from '../../data/catalog';
+import {APP_SETTINGS, HeroSlide, PAY_LIMITS, VOUCHERS_BY_BRAND, AUTO_CATEGORIES, HOME_CONTENT, LIMITS, PAY_METHODS, PayMethodId, BANKS, BILLERS, BOOSTERS, BRANDS, FAQ, HERO, INTERESTS, LANGUAGES, MART_CATEGORIES, MERCHANTS, OFFERS, PLANS, PRODUCTS, SHOP_CATEGORIES, SYNONYMS, TICKET_TOPICS, VOUCHER_BRANDS} from '../../data/catalog';
 import {gradients} from '../../theme';
 import type {GradientName} from '../../theme';
-import {applyRules, LoanProduct, RULES, RulesPayload} from '../../utils/rules';
+import {applyRules, RULES, RulesPayload} from '../../utils/rules';
 
 export interface ServerOffer {id: string; brand: string; category: string; spend: number; save: number; coins: number; giftcard: boolean; sponsored: boolean; letter: string; cta: string; valid_till?: string | null}
 interface ServerBooster {id: string; title: string; multiplier: string; spend: number; save: number; coins: number; ends_in_days: number; cta: string; offer: ServerOffer}
@@ -24,11 +24,11 @@ export interface CatalogPayload {
   faqs?: {topics: string[]; items: ServerFaq[]};
   /** GET /v1/config: business rules and the lists that do not belong to one feature. */
   config?: {
-    rules?: RulesPayload; city?: string; interests?: string[]; banks?: string[]; lenders?: string[];
-    languages?: {code: string; name: string; sub?: string}[]; loans?: LoanProduct[];
+    rules?: RulesPayload; city?: string; interests?: string[]; banks?: string[];
+    languages?: {code: string; name: string; sub?: string}[];
     limits?: {min_kyc?: {wallet_monthly?: number}; full_kyc?: {wallet_balance?: number}; upi_per_payment?: number; wallet_min_topup?: number};
     auto_limits?: {min?: number; max?: number; start_after_days?: number; valid_days?: number; max_debit_multiplier?: number};
-    loan_form?: {employment_types?: string[]; salary_dates?: (number | string)[]; funding_stages?: string[]}; chat_suggestions?: string[];
+    loan_form?: {funding_stages?: string[]}; chat_suggestions?: string[];
     quick_amounts?: {scan?: number[]; wallet?: number[]}; business_categories?: string[];
     support?: {grievance_email?: string; grievance_hours?: string; grievance_officer?: string};
     links?: {referral_base_url?: string; shop_base_url?: string; share_text?: string};
@@ -48,8 +48,6 @@ export interface HomeContentPayload {
 export interface ServerPayMethod {id: string; label?: string; enabled?: boolean; note?: string}
 
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
-const isLoan = (l: LoanProduct): boolean =>
-  !!l && !!l.key && !!l.name && l.max > l.min && l.rate?.length > 0 && l.fee?.length === l.rate.length && Array.isArray(l.tenures) && l.tenures.length > 0 && (l.kyc === 'min' || l.kyc === 'full');
 /** For settings the app cannot work without: an empty answer keeps what is there. */
 const swap = <T>(list: T[], next: T[] | undefined) => {if (next?.length) {list.splice(0, list.length, ...next);}};
 /** For content: an empty answer means there is nothing to show. */
@@ -104,8 +102,6 @@ const applySettings = (cfg: Config): void => {
   if (positive(auto?.max_debit_multiplier)) {RULES.mandateMaxMult = auto.max_debit_multiplier;}
   if (positive(cfg.limits?.upi_per_payment)) {PAY_LIMITS.upiPerPayment = cfg.limits.upi_per_payment;}
   if (positive(cfg.limits?.wallet_min_topup)) {PAY_LIMITS.walletMinTopup = cfg.limits.wallet_min_topup;}
-  swap(s.loanForm.employment, cfg.loan_form?.employment_types?.filter(text));
-  swap(s.loanForm.salaryDates, cfg.loan_form?.salary_dates?.map(String));
   swap(s.loanForm.stages, cfg.loan_form?.funding_stages?.filter(text));
   swap(s.chatSuggestions, cfg.chat_suggestions?.filter(text));
   swap(s.businessCategories, cfg.business_categories?.filter(text));
@@ -153,9 +149,7 @@ export const applyCatalog = (c: CatalogPayload): void => {
     applyRules(cfg.rules);
     swap(INTERESTS, cfg.interests);
     swap(BANKS, cfg.banks);
-    swap(LENDERS, cfg.lenders);
     swap(LANGUAGES, cfg.languages?.map(l => [l.code, l.name, l.sub ?? l.name] as string[]));
-    swap(LOANS, cfg.loans?.filter(isLoan));
     applySettings(cfg);
     if (positive(cfg.limits?.min_kyc?.wallet_monthly)) {LIMITS.walletMonthly = cfg.limits.min_kyc.wallet_monthly;}
     if (positive(cfg.limits?.full_kyc?.wallet_balance)) {LIMITS.walletBalance = cfg.limits.full_kyc.wallet_balance;}

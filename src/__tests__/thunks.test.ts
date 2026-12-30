@@ -1,12 +1,11 @@
 import {createBackend} from '../../jest/backend';
 import {makeStore} from '../app/store';
-import {BANKS, HERO, LOANS, OFFERS, PLANS} from '../data/catalog';
+import {BANKS, HERO, OFFERS, PLANS} from '../data/catalog';
 import {confirmOtp, requestOtp, submitPan} from '../features/auth/thunks';
 import {createMandate} from '../features/auto/thunks';
 import {addOffer, openShop} from '../features/business/thunks';
 import {getPrepaidCard} from '../features/card/thunks';
 import {loadHome} from '../features/home/thunks';
-import {acceptLoan} from '../features/loans/thunks';
 import {pay, resumePayments} from '../features/orders/thunks';
 import {redeem} from '../features/rewards/thunks';
 import {raiseTicket} from '../features/support/thunks';
@@ -135,12 +134,12 @@ describe('payment', () => {
 describe('recharge plans', () => {
   it('reads the plans from {items} and still loads the rest of the catalogue', async () => {
     const store = await signedIn();
-    [PLANS, BANKS, LOANS, HERO].forEach(l => l.splice(0, l.length));
+    [PLANS, BANKS, HERO].forEach(l => l.splice(0, l.length));
     await store.dispatch(loadHome());
     expect(store.getState().home.status).toBe('ready');
     expect(PLANS).toEqual([{price: 299, text: '28 days · 1.5 GB/day', popular: true, coins: 150}, {price: 719, text: '84 days · 2 GB/day', coins: 360}]);
     // These are filled after the plans, so a crash there left them empty.
-    expect([BANKS.length, LOANS.length, HERO.length]).toEqual([1, 1, 1]);
+    expect([BANKS.length, HERO.length]).toEqual([1, 1]);
   });
   it("sends the server's own code of the chosen plan", async () => {
     const store = await signedIn();
@@ -150,14 +149,13 @@ describe('recharge plans', () => {
 });
 
 describe('other actions', () => {
-  it('covers home, voucher, PAN, mandate, card, loan, shop and ticket', async () => {
+  it('covers home, voucher, PAN, mandate, card, shop and ticket', async () => {
     const store = await signedIn();
     await store.dispatch(loadHome());
     const voucher = await store.dispatch(redeem({brand: 'amz', value: 100}));
     await store.dispatch(submitPan({pan: 'abcde1234f', dob: '1990-01-15'}));
     await store.dispatch(createMandate({purpose: 'Rent', amount: 15000}));
     await store.dispatch(getPrepaidCard());
-    const loan = await store.dispatch(acceptLoan({key: 'personal', loan: {name: 'Personal Loan', amt: 270000, lender: 'L', emi: 24179, tenure: 12, ts: 1}, app: {income: 50000, employment: 'Salaried', lender: 'A', otp: '123456'}}));
     await store.dispatch(openShop({name: 'N', cat: 'Grocery', city: '', prod: 'P', price: 499, disc: 10, upi: 'a@upi'}));
     await store.dispatch(addOffer({prod: 'Q', price: 299}));
     await store.dispatch(raiseTicket({cat: 'Gift cards', order: '', desc: 'something is wrong'}));
@@ -169,7 +167,6 @@ describe('other actions', () => {
     expect(s.auth.kyc).toBe('min');
     expect(s.auto.mandates[0].id).toBe('UM2');
     expect(s.card).toEqual({home: {registered: true, card: {status: 'ACTIVE', last4: '0001'}}});
-    expect(acceptLoan.fulfilled.match(loan) && loan.payload.id).toBe('LN1');
     expect(s.business.shop!.offers).toHaveLength(2);
     expect(s.support.tickets[0].id).toBe('TKT1');
   });

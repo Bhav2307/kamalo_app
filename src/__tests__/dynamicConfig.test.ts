@@ -1,14 +1,13 @@
 import {applyCatalog} from '../features/home/catalog';
-import {BANKS, HERO, INTERESTS, LANGUAGES, LOANS, SHOP_CATEGORIES, SYNONYMS} from '../data/catalog';
+import {BANKS, HERO, INTERESTS, LANGUAGES, SHOP_CATEGORIES, SYNONYMS} from '../data/catalog';
 import {gradients} from '../theme';
 import {applyRules, coinDiscount, RULES, SILVER, silverPct} from '../utils/rules';
 
 describe('server-driven config', () => {
   BANKS.push('Bank One'); SHOP_CATEGORIES.push('Hot'); SYNONYMS.gas = 'fuel';
-  LOANS.push({key: 'p', name: 'P', hint: '', min: 1, max: 2, rate: [1], fee: [1], tenures: [1], kyc: 'min'});
-  const keep = {banks: [...BANKS], shop: [...SHOP_CATEGORIES], loans: [...LOANS], interests: [...INTERESTS], langs: [...LANGUAGES], syn: {...SYNONYMS}, hero: HERO.map(h => ({...h}))};
+  const keep = {banks: [...BANKS], shop: [...SHOP_CATEGORIES], interests: [...INTERESTS], langs: [...LANGUAGES], syn: {...SYNONYMS}, hero: HERO.map(h => ({...h}))};
   afterEach(() => {
-    BANKS.splice(0, BANKS.length, ...keep.banks); SHOP_CATEGORIES.splice(0, SHOP_CATEGORIES.length, ...keep.shop); LOANS.splice(0, LOANS.length, ...keep.loans);
+    BANKS.splice(0, BANKS.length, ...keep.banks); SHOP_CATEGORIES.splice(0, SHOP_CATEGORIES.length, ...keep.shop);
     INTERESTS.splice(0, INTERESTS.length, ...keep.interests); LANGUAGES.splice(0, LANGUAGES.length, ...keep.langs);
     Object.keys(SYNONYMS).forEach(k => delete SYNONYMS[k]); Object.assign(SYNONYMS, keep.syn);
     HERO.splice(0, HERO.length, ...keep.hero);
@@ -30,11 +29,10 @@ describe('server-driven config', () => {
   });
 
   it('keeps what it has when the server sends nothing or junk', () => {
-    applyCatalog({config: {banks: [], rules: {silver: -5, life_days: NaN as unknown as number}, loans: [{key: 'x'} as never]}, categories: {shop: [], synonyms: {}}});
+    applyCatalog({config: {banks: [], rules: {silver: -5, life_days: NaN as unknown as number}}, categories: {shop: [], synonyms: {}}});
     expect(BANKS).toEqual(keep.banks);
     expect(SHOP_CATEGORIES).toEqual(keep.shop);
     expect(SYNONYMS).toEqual(keep.syn);
-    expect(LOANS).toEqual(keep.loans);
     expect(SILVER).toBe(30000);
     expect(RULES.coinCapPct).toBe(10);
   });

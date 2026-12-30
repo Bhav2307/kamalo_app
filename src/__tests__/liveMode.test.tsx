@@ -5,7 +5,7 @@ import {NavigationContainer} from '@react-navigation/native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {Provider} from 'react-redux';
 import {makeStore} from '../app/store';
-import {BOOSTERS, FAQ, HERO, LENDERS, LOANS, MERCHANTS, OFFERS, PLANS, PRODUCTS, voucherValues} from '../data/catalog';
+import {BOOSTERS, FAQ, HERO, MERCHANTS, OFFERS, PLANS, PRODUCTS, voucherValues} from '../data/catalog';
 import {applyCatalog} from '../features/home/catalog';
 import {redeem} from '../features/rewards/thunks';
 import {syncFromServer} from '../features/sync/thunks';
@@ -67,7 +67,7 @@ describe('only server data', () => {
     expect(balance(s.rewards.ledger)).toBe(0);
     expect([s.orders.items, s.wallet.txns, s.auto.mandates, s.notifications.items, s.rewards.recent]).toEqual([[], [], [], [], []]);
     expect(s.wallet.bal).toBe(0);
-    expect([OFFERS, BOOSTERS, PRODUCTS, MERCHANTS, HERO, LOANS, LENDERS, PLANS, FAQ].every(l => l.length === 0)).toBe(true);
+    expect([OFFERS, BOOSTERS, PRODUCTS, MERCHANTS, HERO, PLANS, FAQ].every(l => l.length === 0)).toBe(true);
   });
 
   it('opens every screen with no data at all', async () => {
@@ -76,7 +76,7 @@ describe('only server data', () => {
     const routes: [string, object?][] = [
       ['Tabs', {screen: 'Home'}], ['Tabs', {screen: 'Shop'}], ['Tabs', {screen: 'Auto'}], ['Tabs', {screen: 'Fincado'}], ['Profile'], ['PersonalDetails'], ['Language'], ['NotificationSettings'],
       ['Notifications'], ['Ledger'], ['CoinTransfers'], ['HowCoins'], ['Vouchers'], ['Orders'], ['Transactions'], ['OrderDetails', {id: 'x'}], ['RefundStatus', {id: 'x'}], ['Help'], ['Chat'], ['TicketForm'], ['Tickets'],
-      ['Kyc'], ['Wallet'], ['Card'], ['CardRegister'], ['CardLoads'], ['CardTransactions'], ['Money'], ['Loan', {key: 'personal'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}], ['AutoApprove', {purpose: 'Rent', amount: 100}],
+      ['Kyc'], ['Wallet'], ['Card'], ['CardRegister'], ['CardLoads'], ['CardTransactions'], ['Money'], ['Loan'], ['MyLoans'], ['LoanDetails', {id: 'x'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}], ['AutoApprove', {purpose: 'Rent', amount: 100}],
       ['MandateDetails', {id: 'x'}], ['Scanner'], ['ManualUpi'], ['UpiPay', {pa: 'a@upi', pn: 'A'}], ['OfferSheet', {id: 'amz'}], ['ProductSheet', {name: 'x'}],
       ['MerchantSheet', {name: 'x'}], ['RedeemSheet'], ['VoucherSheet', {brand: 'amz'}], ['AddMoney'], ['SendMoney'], ['CardLoad'], ['CardPin'], ['CardBlock'], ['SendCoins'], ['AutoAdd'], ['ReferSheet'],
     ];

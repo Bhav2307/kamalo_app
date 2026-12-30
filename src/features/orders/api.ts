@@ -27,6 +27,7 @@ const resolve = async (p: Purchase): Promise<Record<string, unknown>> => {
 export interface Quote {
   title?: string; amount: number; platform_fee?: number; fee_gst?: number; total: number; coins_to_earn?: number;
   coin_offer?: {coins: number; discount: number} | null; methods?: {id: string; label: string}[];
+  wallet?: {active: boolean; balance: number};
 }
 export interface Intent {
   intent_id: string; amount?: number; payable?: number; platform_fee?: number; fee_gst?: number; total?: number; coins_used?: number; coins_to_earn?: number;

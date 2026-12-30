@@ -116,7 +116,7 @@ describe('flows', () => {
       ['Tabs', {screen: 'Home'}], ['Tabs', {screen: 'Shop'}], ['Tabs', {screen: 'Auto'}], ['Tabs', {screen: 'Fincado'}],
       ['Profile'], ['PersonalDetails'], ['Language'], ['NotificationSettings'], ['Notifications'], ['Ledger'], ['CoinTransfers'], ['HowCoins'], ['Vouchers'],
       ['Orders'], ['Transactions'], ['OrderDetails', {id: order}], ['RefundStatus', {id: order}], ['Help'], ['Chat'], ['TicketForm'], ['Tickets'],
-      ['Kyc'], ['Wallet'], ['Card'], ['CardRegister'], ['CardLoads'], ['CardTransactions'], ['Money'], ['Loan', {key: 'personal'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}],
+      ['Kyc'], ['Wallet'], ['Card'], ['CardRegister'], ['CardLoads'], ['CardTransactions'], ['Money'], ['Loan'], ['MyLoans'], ['LoanDetails', {id: 'x'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}],
       ['AutoApprove', {purpose: 'Rent', amount: 15000}], ['MandateDetails', {id: mandate}], ['Scanner'], ['ManualUpi'],
       ['UpiPay', {pa: 'a@upi', pn: 'Test Store'}], ['QrResult', {text: 'hello'}],
       ['OfferSheet', {id: 'blk', booster: true}], ['ProductSheet', {name: 'x'}], ['MerchantSheet', {name: 'x'}], ['RedeemSheet'], ['VoucherSheet', {brand: 'amz'}],

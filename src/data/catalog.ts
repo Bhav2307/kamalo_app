@@ -3,7 +3,6 @@
  * features/home/catalog.ts. Only settings that a form cannot work without have a default, used when GET /v1/config fails.
  */
 import {Booster, Merchant, Offer, Product} from '../types/models';
-import {LoanProduct} from '../utils/rules';
 import type {GradientName} from '../theme';
 
 /** Home and Fincado texts (GET /v1/home/content). */
@@ -33,7 +32,7 @@ export const APP_SETTINGS = {
   quickAmounts: {scan: [100, 200, 500, 1000], wallet: [500, 1000, 2000, 5000]},
   businessCategories: ['Grocery', 'Food', 'Fashion', 'Electronics', 'Services', 'Beauty', 'Home'],
   autoLimits: {min: 200, max: 20000, startAfterDays: 5, validDays: 365},
-  loanForm: {employment: ['Salaried', 'Self-employed', 'Business'], salaryDates: ['1', '5', '7', '10'], stages: ['Idea', 'Early revenue', 'Growing', 'Established']},
+  loanForm: {stages: [] as string[]},
   chatSuggestions: [] as string[],
   welcomeOffer: null as WelcomeOffer | null,
 };
@@ -59,8 +58,6 @@ export const AUTO_CATEGORIES: {g: string; items: [string, number][]}[] = [];
 export const BILLERS: Record<string, string[]> = {};
 export const PLANS: {price: number; text: string; popular?: boolean; coins?: number}[] = [];
 export const BANKS: string[] = [];
-export const LENDERS: string[] = [];
-export const LOANS: LoanProduct[] = [];
 export const FAQ: [string, string, string][] = [];
 
 export interface HeroSlide {k: string; eb: string; h: string; p: string; cta: string; tag: string; g: GradientName; /** Button target: offer:<id>, booster:<id>, tab:<Shop|Auto|Fincado> or screen:<name>. */ a?: string}

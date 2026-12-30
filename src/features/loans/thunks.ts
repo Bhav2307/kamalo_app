@@ -1,15 +1,27 @@
 import {createAsyncThunk} from '@reduxjs/toolkit';
-import type {AppDispatch} from '../../app/store';
-import {Loan} from '../../types/models';
-import {syncFromServer} from '../sync/thunks';
-import {applyForLoan, requestFunds} from './api';
+import type {AppDispatch, RootState} from '../../app/store';
+import {isNewest, outdate, startRead} from '../sync/order';
+import {getLoanApplication, getMyLoans, requestFunds} from './api';
+import {loanActions} from './slice';
+import {LoanApplication} from './types';
 
-export interface LoanApplication {income: number; employment: string; lender: string; otp: string}
-/** The server books the loan and its payout. Both are read back from it. */
-export const acceptLoan = createAsyncThunk<Loan, {key: string; loan: Loan; app: LoanApplication}, {dispatch: AppDispatch}>('loans/accept', async ({key, loan, app}, {dispatch}) => {
-  const sent = await applyForLoan({type: key, amount: loan.amt, tenure: loan.tenure, ...app});
-  dispatch(syncFromServer());
-  return {...loan, id: sent?.id};
-});
+/** Reads the list again. It rejects when the server cannot be reached, so the screen can say so. */
+export const loadApplications = () => async (dispatch: AppDispatch, getState: () => RootState): Promise<void> => {
+  const read = startRead();
+  const list = await getMyLoans();
+  // The user may have logged out in the meantime.
+  if (getState().auth.token && isNewest('applications', read)) {dispatch(loanActions.applyApplications(list));}
+};
+
+export const loadApplication = (id: string) => async (dispatch: AppDispatch, getState: () => RootState): Promise<void> => {
+  const one = await getLoanApplication(id);
+  if (getState().auth.token) {dispatch(loanActions.upsertApplication(one));}
+};
+
+/** A new application. A list that was asked for before it does not contain it, so that answer is dropped. */
+export const addApplication = (application: LoanApplication) => (dispatch: AppDispatch): void => {
+  outdate(['applications'], startRead());
+  dispatch(loanActions.upsertApplication(application));
+};
 
 export const submitFunding = createAsyncThunk('loans/funding', async (b: {name: string; stage: string; amount: number; pitch: string}) => {await requestFunds(b);});

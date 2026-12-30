@@ -68,10 +68,12 @@ export const endpoints = {
   wallet: '/v1/wallet',
   passbook: '/v1/wallet/passbook?limit=100',
   walletSend: '/v1/wallet/send',
+  /** Read only for the loans a user already has. */
   lendingProducts: '/v1/lending/products',
-  lendingOffers: '/v1/lending/offers',
-  lendingKfs: '/v1/lending/kfs',
-  lendingApply: '/v1/lending/applications',
+  loanForm: '/v1/lending/application-form',
+  /** POST applies for a loan, GET lists the user's applications. */
+  loanApplications: '/v1/lending/loan-applications',
+  loanApplication: (id: string) => `/v1/lending/loan-applications/${encodeURIComponent(id)}`,
   fundingRequest: '/v1/lending/funding-requests',
   myShop: '/v1/merchants/me',
   shopOffer: (id: string) => `/v1/merchants/offers/${encodeURIComponent(id)}`,

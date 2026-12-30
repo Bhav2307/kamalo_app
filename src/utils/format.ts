@@ -18,6 +18,8 @@ export const money = (n: number): string => {
 /** What the customer paid for an order: the bill, the platform fee and its GST. */
 export const paidTotal = (o: {amount: number; platformFee?: number; feeGst?: number}): number =>
   Math.round((o.amount + (o.platformFee ?? 0) + (o.feeGst ?? 0)) * 100) / 100;
+/** Only the digits of what was typed. */
+export const digits = (v: string): string => v.replace(/\D/g, '');
 export const coinValue = (coins: number): number => coins / RULES.coinsPerRupee;
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

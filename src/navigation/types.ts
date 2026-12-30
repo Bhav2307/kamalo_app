@@ -9,7 +9,7 @@ export type RootParams = {
   Ledger: undefined; HowCoins: undefined; CoinTransfers: undefined; Vouchers: undefined; Orders: undefined; Transactions: undefined;
   OrderDetails: {id: string}; RefundStatus: {id: string};
   Help: undefined; Chat: undefined; TicketForm: undefined; Tickets: undefined;
-  Kyc: undefined; Wallet: undefined; Card: undefined; CardRegister: undefined; CardLoads: undefined; CardTransactions: undefined; Money: undefined; Loan: {key: string}; RaiseFunds: undefined; Business: undefined;
+  Kyc: undefined; Wallet: undefined; Card: undefined; CardRegister: undefined; CardLoads: undefined; CardTransactions: undefined; Money: undefined; Loan: undefined; MyLoans: undefined; LoanDetails: {id: string}; RaiseFunds: undefined; Business: undefined;
   Bills: undefined; BillPay: {category: string}; AutoApprove: {purpose: string; amount: number}; MandateDetails: {id: string};
   Scanner: undefined; ManualUpi: undefined; UpiPay: {pa: string; pn: string; am?: number | null; tn?: string; mc?: string; verified?: boolean; merchant?: boolean}; QrResult: {text: string};
   OfferSheet: {id: string; booster?: boolean; first?: boolean}; ProductSheet: {name: string}; MerchantSheet: {name: string};

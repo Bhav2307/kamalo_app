@@ -5,7 +5,7 @@ import {BrandTile, Button, CoinFlip, CountUp, Gradient, IconBox, IconName, Pop, 
 import {Card, ChipRow, EmptyState, ErrorState, ListItem, SearchBar, Section, Skeleton, Ticker} from '../../components/molecules';
 import {HeroCarousel} from '../../components/organisms/HeroCarousel';
 import {BoosterCarousel, OfferList, ProductList} from '../../components/organisms/OfferList';
-import {APP_SETTINGS, BOOSTERS, BRANDS, HERO, HeroSlide, HOME_CONTENT, LOANS, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
+import {APP_SETTINGS, BOOSTERS, BRANDS, HERO, HeroSlide, HOME_CONTENT, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
 import {homeActions} from '../../features/home/slice';
 import {loadHome} from '../../features/home/thunks';
 import {syncFromServer} from '../../features/sync/thunks';
@@ -245,12 +245,12 @@ const CloseToSilver = memo(() => {
 const Money = memo(() => {
   const go = useGo();
   const t = useT();
-  useCatalog();
   return (
     <Reveal>
       <Card>
         <Text variant="h3">{t('Want Money?')}</Text>
-        {LOANS.slice(0, 3).map(l => <ListItem key={l.key} icon="money" tone="good" title={l.name} sub={l.hint} onPress={() => go.to('Loan', {key: l.key})} />)}
+        <ListItem icon="money" tone="good" title="Apply for a loan" onPress={() => go.to('Loan')} />
+        <ListItem icon="receipt" tone="sky" title="My loan applications" onPress={() => go.to('MyLoans')} />
         <ListItem icon="star" tone="amber" title="Raise Funds" onPress={() => go.to('RaiseFunds')} />
         <Button variant="ghost" label="Explore Money Options" onPress={() => go.to('Money')} />
       </Card>

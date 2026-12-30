@@ -12,7 +12,7 @@ import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, size, space} from '../../theme';
 import {PayMethod} from '../../types/models';
-import {fmt, money, uid} from '../../utils/format';
+import {fmt, money, uuid} from '../../utils/format';
 import {silverPct} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 
@@ -53,19 +53,23 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
     ? quote.methods.flatMap(q => {const m = PAY_METHODS.find(x => x.id === q.id); return m ? [{...m, label: q.label}] : [];})
     : PAY_METHODS;
   const methods = offered.filter(m => !(topUp && m.id === 'wallet'));
-  const usable = methods.filter(m => m.enabled && !(m.id === 'wallet' && kyc === 'none')).map(m => METHOD_VALUE[m.id]);
-  const method = picked && usable.includes(picked) ? picked : usable[0];
   const coinOffer = !request.noCoins && !topUp && quote?.coin_offer && quote.coin_offer.discount > 0 ? quote.coin_offer : null;
   const withCoins = useCoins && !!coinOffer;
   // With Coins the fee is only known once the server has started the payment.
   const total = review ? review.total : quote && !withCoins ? quote.total : null;
 
+  const estimate = total ?? (quote ? quote.amount - (withCoins ? coinOffer!.discount : 0) : 0);
+  /** Why the wallet cannot pay this, or null when it can. */
+  const walletBlock = kyc === 'none' ? 'Activate with PAN first' : quote?.wallet?.active === false ? 'Not active'
+    : quote?.wallet && quote.wallet.balance < estimate ? messages.walletBalance : null;
+  const usable = methods.filter(m => m.enabled && !(m.id === 'wallet' && walletBlock)).map(m => METHOD_VALUE[m.id]);
+  const method = picked && usable.includes(picked) ? picked : usable[0];
+
   const start = async () => {
     if (!quote || !method) {return;}
-    const estimate = total ?? quote.amount - (coinOffer?.discount ?? 0);
     if (method === 'KAMALO Wallet' && wallet < estimate) {toast(messages.walletLow); return;}
     const key = `${method}|${withCoins}`;
-    requestIds.current[key] ??= uid('RQ');
+    requestIds.current[key] ??= uuid();
     setStep('processing');
     const res = await dispatch(pay({request, method, useCoins: withCoins, requestId: requestIds.current[key], approvedTotal: total}));
     if (pay.fulfilled.match(res)) {
@@ -112,9 +116,9 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
               <Text variant="small" color="muted">Pay with</Text>
               {methods.map(m => {
                 const value = METHOD_VALUE[m.id];
-                const locked = m.id === 'wallet' && kyc === 'none';
-                const off = locked || !m.enabled;
-                const sub = !m.enabled ? m.note ?? 'Not available right now' : locked ? 'Activate with PAN first' : m.id === 'wallet' ? `Balance ${money(wallet)}` : m.note;
+                const blocked = m.id === 'wallet' ? walletBlock : null;
+                const off = !!blocked || !m.enabled;
+                const sub = !m.enabled ? m.note ?? 'Not available right now' : blocked ? blocked : m.id === 'wallet' ? `Balance ${money(wallet)}` : m.note;
                 return <ListItem key={m.id} icon={METHOD_ICON[m.id]} title={m.label} sub={sub}
                   right={method === value ? <Icon name="check" color="good" /> : <View />} onPress={off ? undefined : () => {setPicked(value); setReview(null);}} />;
               })}
