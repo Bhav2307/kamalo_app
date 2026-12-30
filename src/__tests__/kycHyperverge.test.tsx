@@ -11,6 +11,7 @@ import {authActions} from '../features/auth/slice';
 import {hyperkycTxn} from '../features/auth/kycTxn';
 import {confirmOtp, requestOtp, submitPan} from '../features/auth/thunks';
 import {Button, Toggle} from '../components/atoms';
+import {FormField} from '../components/molecules';
 import {KycScreen} from '../screens/Kyc/KycScreen';
 
 jest.mock('react-native-camera-kit', () => ({CameraType: {Front: 'front'}, Camera: 'Camera'}));
@@ -21,13 +22,15 @@ const launch = require('react-native-hyperkyc-sdk').default.launch as jest.Mock;
 type Tree = ReactTestRenderer.ReactTestRenderer;
 let backend: ReturnType<typeof createBackend>;
 let onAppState: (s: string) => void = () => {};
+let onFocus: () => void = () => {};
+const navigate = jest.fn();
 
 const flush = async () => {for (let i = 0; i < 20; i++) {await act(async () => {await new Promise<void>(r => setImmediate(() => r()));});}};
 const metrics = {frame: {x: 0, y: 0, width: 390, height: 844}, insets: {top: 0, left: 0, right: 0, bottom: 0}};
 const mount = async () => {
   let tree!: Tree;
   await act(async () => {
-    const props: any = {navigation: {goBack: jest.fn(), replace: jest.fn()}};
+    const props: any = {navigation: {goBack: jest.fn(), replace: jest.fn(), navigate, addListener: (_: string, cb: () => void) => {onFocus = cb; return () => {};}}};
     tree = ReactTestRenderer.create(<SafeAreaProvider initialMetrics={metrics}><Provider store={store}><KycScreen {...props} /></Provider></SafeAreaProvider>);
   });
   await flush();
@@ -87,7 +90,7 @@ it('does not believe the SDK: an approval on the phone unlocks nothing', async (
   const tree = await verify();
   expect(text(tree)).toContain('We could not verify you');
   expect(store.getState().auth.kyc).toBe('min');
-  expect(await saved()).toBeNull();
+  expect(await saved()).toBe('HV1');
   expect(button(tree, 'Start verification')).toBeDefined();
   act(() => tree.unmount());
 });
@@ -231,5 +234,79 @@ it('uses the older steps only when the server has no HyperVerge check', async ()
   delete backend.answers[START];
   tree = await verify();
   expect(button(tree, 'Verify with DigiLocker')).toBeDefined();
+  act(() => tree.unmount());
+});
+
+it('finds a later approval of a rejected check, and still allows a new one while the server is down', async () => {
+  answer('rejected');
+  let tree = await verify();
+  backend.answers[VERIFY] = () => [503, {}, 'Try later'];
+  await act(async () => {onAppState('active');});
+  await flush();
+  expect(button(tree, 'Start verification')).toBeDefined();
+  act(() => tree.unmount());
+  answer('approved');
+  tree = await mount();
+  expect(text(tree)).toContain('Full KYC complete');
+  expect(await saved()).toBeNull();
+  act(() => tree.unmount());
+});
+
+it('sends an unregistered user to the card form, and goes on after it', async () => {
+  backend.answers[START] = () => [409, {}, 'Not registered'];
+  const tree = await verify();
+  expect(text(tree)).toContain('Register for the card first');
+  await press(tree, 'Register for the card');
+  expect(navigate).toHaveBeenCalledWith('CardRegister');
+  await act(async () => {onFocus();});
+  await flush();
+  expect(text(tree)).toContain('Register for the card first');
+  backend.answers['GET /v1/wallet/prepaid'] = () => [200, {registered: true, card: null}];
+  backend.answers[START] = () => [200, {access_token: 'HT1', workflow_id: 'WF1', transaction_id: 'HV1'}];
+  await act(async () => {onFocus();});
+  await flush();
+  await press(tree, 'Start verification');
+  expect(text(tree)).toContain('Full KYC complete');
+  act(() => tree.unmount());
+});
+
+it('shows the reason when a registered user is refused', async () => {
+  backend.answers['GET /v1/wallet/prepaid'] = () => [200, {registered: true, card: null}];
+  backend.answers[START] = () => [409, {}, 'Not now'];
+  const tree = await verify();
+  expect(text(tree)).toContain('Not now');
+  expect(button(tree, 'Start verification')).toBeDefined();
+  act(() => tree.unmount());
+});
+
+it('asks for the email only when the profile has none', async () => {
+  store.dispatch(authActions.applyUser({...store.getState().auth, id: store.getState().auth.userId!, email: ''} as any));
+  backend.answers['GET /v1/wallet/prepaid'] = () => [200, {registered: true, card: null}];
+  backend.answers[START] = b => (b.email ? [200, {access_token: 'HT1', workflow_id: 'WF1', transaction_id: 'HV1'}] : [422, {field: 'email'}, 'Email needed']);
+  let tree = await verify();
+  const field = () => tree.root.findByType(FormField);
+  expect(field().props.error).toBe('Email needed');
+  act(() => field().props.onChangeText('wrong'));
+  await press(tree, 'Start verification');
+  expect(field().props.error).toBe('Enter a valid email address');
+  expect(calls('/v1/kyc/hyperverge/start')).toHaveLength(1);
+  act(() => field().props.onChangeText(' a@b.in '));
+  await press(tree, 'Start verification');
+  expect(calls('/v1/kyc/hyperverge/start')[1].body).toEqual({consent: true, email: 'a@b.in'});
+  act(() => tree.unmount());
+  store.dispatch(authActions.applyUser({...store.getState().auth, id: store.getState().auth.userId!, email: 'a@b.in', kyc: 'min'} as any));
+  tree = await mount();
+  await press(tree, 'Upgrade to full KYC');
+  expect(tree.root.findAllByType(FormField)).toHaveLength(0);
+  act(() => tree.unmount());
+});
+
+it('finishes by itself when the profile becomes full while the screen is open', async () => {
+  answer('review');
+  const tree = await verify();
+  expect(text(tree)).toContain('We are checking your details');
+  await act(async () => {store.dispatch(authActions.applyUser({...store.getState().auth, id: store.getState().auth.userId!, kyc: 'full'} as any));});
+  await flush();
+  expect(text(tree)).toContain('Full KYC complete');
   act(() => tree.unmount());
 });

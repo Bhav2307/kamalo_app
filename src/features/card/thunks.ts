@@ -6,12 +6,13 @@ import {messages} from '../../utils/validators';
 import {loadWallet} from '../wallet/thunks';
 import {createPrepaidCard, getPrepaid, postCardAction, postLoad, registerPrepaid} from './api';
 import {cardActions} from './slice';
-import type {CardAction, Registration} from './types';
+import type {CardAction, PrepaidHome, Registration} from './types';
 
-export const loadPrepaid = createAsyncThunk<void, void, {state: RootState}>('card/home', async (_, {dispatch, getState}) => {
+export const loadPrepaid = createAsyncThunk<PrepaidHome, void, {state: RootState}>('card/home', async (_, {dispatch, getState}) => {
   const home = await getPrepaid();
   // The user may have logged out in the meantime.
   if (getState().auth.token) {dispatch(cardActions.setHome(home));}
+  return home;
 });
 
 export const getPrepaidCard = createAsyncThunk<void, void, {state: RootState}>('card/get', async (_, {dispatch}) => {

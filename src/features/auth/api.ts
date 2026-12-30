@@ -43,10 +43,10 @@ export const verifyDigilocker = async (txnId: string) => {
   kycSession.livenessToken = res?.liveness_token ?? null;
   return res;
 };
-/** Null when this server has no HyperVerge check yet. The older Aadhaar steps are used then. */
-export const startHyperkyc = async (): Promise<HyperKycSession | null> => {
+/** Null when this server has no HyperVerge check yet. The older Aadhaar steps are used then. `email` is for a profile without one. */
+export const startHyperkyc = async (email?: string): Promise<HyperKycSession | null> => {
   let res: {access_token?: string; workflow_id?: string; transaction_id?: string} | null;
-  try {res = await api.post(endpoints.hyperkycStart, {consent: true});} catch (e) {
+  try {res = await api.post(endpoints.hyperkycStart, {consent: true, ...(email ? {email} : {})});} catch (e) {
     if (e instanceof ApiError && e.status === 404) {return null;}
     throw e;
   }

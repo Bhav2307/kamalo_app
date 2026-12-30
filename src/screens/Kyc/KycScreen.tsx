@@ -15,13 +15,14 @@ import {loadPrepaid} from '../../features/card/thunks';
 import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
+import {ApiError} from '../../services/apiClient';
 import {openHyperKyc} from '../../services/hyperkyc';
 import {size, space} from '../../theme';
 import {inr, isoDate} from '../../utils/format';
-import {isAadhaar, isDob, isPan, messages} from '../../utils/validators';
+import {isAadhaar, isDob, isEmail, isPan, messages} from '../../utils/validators';
 
-/** `verify` and `checking` are the HyperVerge check. `aadhaar` to `selfie` are the older steps, for a server without it. */
-type Step = 'intro' | 'pan' | 'min' | 'verify' | 'checking' | 'aadhaar' | 'number' | 'code' | 'waiting' | 'selfie' | 'done';
+/** `verify`, `register` (the card registration it needs first) and `checking` are the HyperVerge check. `aadhaar` to `selfie` are the older steps, for a server without it. */
+type Step = 'intro' | 'pan' | 'min' | 'verify' | 'register' | 'checking' | 'aadhaar' | 'number' | 'code' | 'waiting' | 'selfie' | 'done';
 
 const RESEND_SECONDS = 30;
 /** Where the date of birth calendar opens, so that most people do not have to scroll far. */
@@ -30,13 +31,16 @@ const DOB_START = new Date(2000, 0, 1);
 export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   const t = useT();
   const dispatch = useAppDispatch();
-  const {kyc, status, userId, testMode, lang} = useAppSelector(s => s.auth);
+  const {kyc, status, userId, testMode, lang, email: savedEmail} = useAppSelector(s => s.auth);
   const [step, setStep] = useState<Step>(kyc === 'full' ? 'done' : kyc === 'min' ? 'min' : 'intro');
   const [pan, setPan] = useState('');
   const [dob, setDob] = useState<Date | null>(null);
   const [panConsent, setPanConsent] = useState(false);
   const [consent, setConsent] = useState(false);
   const [working, setWorking] = useState(false);
+  /** Asked for only when the profile has none. */
+  const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
   /** Kept on this screen only, and cleared as soon as the code is accepted. */
   const [aadhaar, setAadhaar] = useState('');
   const [otp, setOtp] = useState('');
@@ -44,13 +48,18 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   const [left, setLeft] = useState(0);
   /** Stops a second DigiLocker or HyperVerge call while one is running. A ref, because two events can arrive before a re-render. */
   const inFlight = useRef(false);
+  /** The last check that was rejected. It is still asked about, but it must not stop the user from starting a new one. */
+  const rejectedTxn = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The selfie cannot go on until the Aadhaar is verified again. */
   const [selfieBlocked, setSelfieBlocked] = useState(false);
   const busy = status === 'loading';
   const hasCard = useAppSelector(selectHasCard);
+  const registered = useAppSelector(s => !!s.card.home?.registered);
   useEffect(() => {if (step === 'done') {dispatch(loadPrepaid());}}, [dispatch, step]);
-  const progress = {intro: 0, pan: 25, min: 50, verify: 60, checking: 90, aadhaar: 60, number: 65, code: 75, waiting: 75, selfie: 90, done: 100}[step];
+  // The profile can become full while this screen is open, for example when HyperVerge tells the server later.
+  useEffect(() => {if (kyc === 'full' && step !== 'done') {setError(null); setStep('done');}}, [kyc, step]);
+  const progress = {intro: 0, pan: 25, min: 50, verify: 60, register: 60, checking: 90, aadhaar: 60, number: 65, code: 75, waiting: 75, selfie: 90, done: 100}[step];
 
   const verifyPan = async () => {
     if (!isPan(pan)) {setError(messages.pan); return;}
@@ -77,26 +86,38 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
       const waiting = result === 'pending' && (await hyperkycFinished.load(userId)) === txnId;
       if (result === 'review' || waiting) {setError(null); setStep('checking'); return;}
       setStep('verify');
-      if (result === 'rejected') {setError('We could not verify you. Try again.');} else if (!quiet) {setError(problem ?? 'Your verification is not finished. Start again when you are ready.');}
+      if (result === 'rejected') {rejectedTxn.current = txnId; setError('We could not verify you. Try again.');} else if (!quiet) {setError(problem ?? 'Your verification is not finished. Start again when you are ready.');}
     } catch (e) {
       // The check may well have passed, so the user can ask again instead of repeating it.
-      setStep('checking');
+      setStep(rejectedTxn.current === txnId ? 'verify' : 'checking');
       if (!quiet) {setError((e as Error).message);}
     }
   }, [dispatch, fullKycDone, userId]);
+  /** The server refused to start. The card registration may be missing, which the card's own answer shows. */
+  const startRefused = async (e: unknown) => {
+    if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) {
+      const card = await dispatch(loadPrepaid());
+      if (loadPrepaid.fulfilled.match(card) && !card.payload.registered) {setStep('register'); return;}
+      if ((e.data as {field?: unknown} | null | undefined)?.field === 'email' && !savedEmail) {setEmailError(e.message); return;}
+    }
+    setError((e as Error).message);
+  };
   const openVerification = async () => {
     if (!consent) {setError(messages.consent); return;}
+    // An empty one is left to the server, because the older steps do not need it.
+    const typed = savedEmail ? '' : email.trim();
+    if (typed && !isEmail(typed)) {setEmailError(messages.email); return;}
     if (inFlight.current) {return;}
-    inFlight.current = true; setWorking(true); setError(null);
+    inFlight.current = true; setWorking(true); setError(null); setEmailError(null);
     try {
-      const session = await startHyperkyc();
+      const session = await startHyperkyc(typed || undefined);
       if (session) {
         await hyperkycTxn.save(userId, session.transactionId);
         const closed = await openHyperKyc(session, lang);
         if (closed.finished) {await hyperkycFinished.save(userId, session.transactionId);}
         await askHyperkyc(session.transactionId, false, closed.problem);
       } else {setStep('aadhaar');}
-    } catch (e) {setError((e as Error).message);}
+    } catch (e) {await startRefused(e);}
     inFlight.current = false; setWorking(false);
   };
   const recheckHyperkyc = useCallback(async (quiet: boolean) => {
@@ -119,6 +140,13 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
     const sub = AppState.addEventListener('change', state => {if (state === 'active') {recheckHyperkyc(true);}});
     return () => sub.remove();
   }, [step, recheckHyperkyc]);
+
+  // Back from the registration form. The server is asked too, because the form may not have heard its answer.
+  useEffect(() => {
+    if (step !== 'register') {return;}
+    if (registered) {setError(null); setStep('verify'); return;}
+    return navigation.addListener('focus', () => {dispatch(loadPrepaid());});
+  }, [dispatch, navigation, registered, step]);
 
   const openDigilocker = async () => {
     if (!consent) {setError(messages.consent); return;}
@@ -228,7 +256,14 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
         <>
           <Card><Text variant="h3">Verify your Aadhaar and take a selfie</Text><Text color="muted">Our partner HyperVerge does this check. Keep your Aadhaar and the mobile number linked to it ready.</Text></Card>
           <ListItem title="I give consent to verify my Aadhaar" right={<Toggle label="Consent" on={consent} onPress={() => {setConsent(!consent); setError(null);}} />} />
+          {savedEmail ? null : <FormField label="Email" keyboardType="email-address" autoCapitalize="none" editable={!working} value={email} error={emailError} onChangeText={v => {setEmail(v); setEmailError(null);}} />}
           <Button label="Start verification" loading={working} onPress={openVerification} />
+        </>
+      ) : step === 'register' ? (
+        <>
+          <Card><Text variant="h3">Register for the card first</Text><Text color="muted">Full KYC needs your card registration. Fill in the form, then come back here to continue.</Text></Card>
+          <Button label="Register for the card" onPress={() => navigation.navigate('CardRegister')} />
+          <Button variant="link" label="Maybe later" onPress={() => navigation.goBack()} />
         </>
       ) : step === 'checking' ? (
         <>

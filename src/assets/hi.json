@@ -572,6 +572,8 @@
  "Start verification": "सत्यापन शुरू करें",
  "We are checking your details": "हम आपकी जानकारी जांच रहे हैं",
  "This can take some time. You can leave this screen and come back later.": "इसमें कुछ समय लग सकता है। आप यह स्क्रीन छोड़कर बाद में वापस आ सकते हैं।",
+ "Register for the card first": "पहले कार्ड के लिए रजिस्टर करें",
+ "Full KYC needs your card registration. Fill in the form, then come back here to continue.": "पूरी KYC के लिए कार्ड का रजिस्ट्रेशन जरूरी है। फॉर्म भरें, फिर आगे बढ़ने के लिए यहां वापस आएं।",
  "We could not verify you. Try again.": "हम आपको सत्यापित नहीं कर सके। फिर से कोशिश करें।",
  "Your verification is not finished. Start again when you are ready.": "आपका सत्यापन पूरा नहीं हुआ। तैयार होने पर फिर से शुरू करें।",
  "Verification is not available right now. Try again.": "सत्यापन अभी उपलब्ध नहीं है। फिर से कोशिश करें।",

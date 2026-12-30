@@ -33,7 +33,7 @@ export const confirmDigilocker = createAsyncThunk<RootState['auth']['kyc'], stri
 export const confirmHyperkyc = createAsyncThunk<HyperKycStatus, string, {state: RootState; dispatch: AppDispatch}>(
   'auth/confirmHyperkyc', async (transactionId, {dispatch, getState}) => {
     const status = await authApi.verifyHyperkyc(transactionId);
-    if (status === 'rejected') {await hyperkycTxn.clear();}
+    // A rejected check is kept too: a person may still approve it later.
     if (status !== 'approved') {return status;}
     await dispatch(syncFromServer());
     if (getState().auth.kyc !== 'full') {return 'review';}
