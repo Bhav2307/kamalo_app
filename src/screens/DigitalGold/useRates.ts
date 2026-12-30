@@ -7,12 +7,15 @@ import {messages} from '../../utils/validators';
 
 /**
  * The live price while the screen is open. It is asked for again when it expires. An expired price is never given out.
- * After a failure it waits for `reload` or for the user to come back to the screen. It draws its component once a second.
+ * After a failure it waits for `reload` or for the user to come back to the screen. It looks at the clock once a second,
+ * but draws its component only when the price arrives or expires. `Countdown` shows the seconds.
  */
 export const useRates = () => {
   const dispatch = useAppDispatch();
   const saved = useAppSelector(s => s.digitalGold.rates);
-  const [now, setNow] = useState(Date.now);
+  const validTill = saved?.validTill ?? 0;
+  /** The price that has expired, by its end. */
+  const [expired, setExpired] = useState(() => (Date.now() >= validTill ? validTill : -1));
   const [error, setError] = useState<string | null>(null);
   const loading = useRef(false);
   const failed = useRef(false);
@@ -25,18 +28,17 @@ export const useRates = () => {
     loading.current = false;
     if (loadRates.rejected.match(res)) {failed.current = true; setError(res.error.message ?? messages.unknown);}
   }, [dispatch]);
-  const validTill = saved?.validTill ?? 0;
   useFocusEffect(useCallback(() => {
     failed.current = false;
     const tick = () => {
-      const time = Date.now();
-      setNow(time);
-      if (time >= validTill && !failed.current && AppState.currentState !== 'background') {reload();}
+      if (Date.now() < validTill) {return;}
+      setExpired(validTill);
+      if (!failed.current && AppState.currentState !== 'background') {reload();}
     };
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
   }, [reload, validTill]));
-  const rates = saved && now < validTill ? saved : null;
-  return {rates, /** Seconds. */ left: rates ? Math.ceil((validTill - now) / 1000) : 0, error: rates ? null : error, reload};
+  const rates = saved && expired !== validTill ? saved : null;
+  return {rates, error: rates ? null : error, reload};
 };

@@ -1,19 +1,19 @@
-import React, {useCallback, useState} from 'react';
+import React, {memo, useCallback, useState} from 'react';
+import {StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import {Button, Text, Toggle} from '../../components/atoms';
-import {Band, Card, EmptyState, ErrorState, FormField, ListItem, Skeleton, Stat, StatRow} from '../../components/molecules';
+import {Button, Enter, Flip, glassStyles, Shine, Text, Toggle} from '../../components/atoms';
+import {Band, Card, ErrorState, FormField, ListItem, Skeleton} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {AUGMONT_PAGES} from '../../data/augmont';
 import {sendGoldKyc} from '../../features/digitalGold/api';
 import {grams} from '../../features/digitalGold/math';
-import {selectDigitalGold} from '../../features/digitalGold/selectors';
 import {loadGoldHome, loadRates, openGoldAccount} from '../../features/digitalGold/thunks';
+import type {Metal} from '../../features/digitalGold/types';
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
-import {size} from '../../theme';
+import {radius, size, space} from '../../theme';
 import {digits} from '../../utils/format';
 import {isEmail, isPinCode, messages} from '../../utils/validators';
-import {PoweredBy, Prices} from './parts';
+import {METAL_NAME, MetalCoin, PoweredBy, Prices} from './parts';
 
 /** Augmont's own check of the user. The PAN reaches them with the account, or later through `sendGoldKyc`. */
 const KycNote = ({hasPan, onVerify}: {hasPan: boolean; onVerify: () => void}) => {
@@ -37,11 +37,53 @@ const KycNote = ({hasPan, onVerify}: {hasPan: boolean; onVerify: () => void}) =>
   );
 };
 
-/** A holding is shown whatever the KYC of the app says. Only opening an account waits for the PAN. */
+/** What the user holds of one metal. The coin turns and light crosses the card when it appears and when the grams change. */
+const Holding = memo(({metal, held}: {metal: Metal; held: number}) => {
+  const delay = metal === 'gold' ? 200 : 340;
+  return (
+    <View style={[styles.holding, metal === 'gold' ? glassStyles.goldTint : glassStyles.silverTint]}>
+      <Shine turn={held} delay={delay + 300} />
+      <View style={styles.holdingTop}>
+        <Flip turn={held} delay={delay}><MetalCoin metal={metal} s={size.iconBox} /></Flip>
+        <Text variant="small" color="soft" style={styles.grow}>{METAL_NAME[metal]}</Text>
+      </View>
+      <Text variant="stat" color={metal === 'gold' ? 'copperHi' : 'text'} numberOfLines={1} adjustsFontSizeToFit>{grams(held)}</Text>
+    </View>
+  );
+});
+
+type Nav = ScreenProps<'DigitalGold'>['navigation'];
+/** Buy and sell. While a trade is not confirmed only that one can be opened. */
+const Actions = memo(({navigation, sells}: {navigation: Nav; /** What "Sell" opens first. */ sells: Metal | null}) => {
+  const openTrade = useAppSelector(s => s.digitalGold.openTrade);
+  if (openTrade) {
+    return <Enter delay={90}><Card><ListItem icon="clock" tone="amber" title="Confirming your last trade" sub="Tap to check it" onPress={() => navigation.navigate('GoldTrade', {side: openTrade.side, metal: openTrade.metal})} /></Card></Enter>;
+  }
+  return (
+    <>
+      <Enter delay={90}><Button label="Buy" icon="plus" onPress={() => navigation.navigate('GoldTrade', {side: 'buy'})} /></Enter>
+      {sells ? <Enter delay={150}><Button variant="ghost" label="Sell" icon="money" onPress={() => navigation.navigate('GoldTrade', {side: 'sell', metal: sells})} /></Enter> : null}
+    </>
+  );
+});
+const Links = memo(({navigation}: {navigation: Nav}) => (
+  <Enter delay={210}>
+    <Card>
+      <ListItem icon="box" tone="amber" title="Gold coin delivery" sub="Get your gold or silver at home as coins" onPress={() => navigation.navigate('GoldCoins')} />
+      <ListItem icon="receipt" tone="teal" title="History" sub="Your buys and sales" onPress={() => navigation.navigate('GoldHistory')} />
+    </Card>
+  </Enter>
+));
+
+/**
+ * A holding is shown whatever the KYC of the app says. Only opening an account waits for the PAN.
+ * The parts are memo components with plain values, so a new price, or a visit that finds the same account, draws only what
+ * changed. All movement runs on the UI thread and ends by itself.
+ */
 export const DigitalGoldScreen = ({navigation}: ScreenProps<'DigitalGold'>) => {
   const dispatch = useAppDispatch();
   const hasPan = useAppSelector(s => s.auth.kyc !== 'none');
-  const {home, openTrade} = useAppSelector(selectDigitalGold);
+  const home = useAppSelector(s => s.digitalGold.home);
   const [error, setError] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
   const refresh = useCallback(async () => {
@@ -63,30 +105,20 @@ export const DigitalGoldScreen = ({navigation}: ScreenProps<'DigitalGold'>) => {
       ) : home.registered ? (
         <>
           {error ? <Text color="bad">{error}</Text> : null}
-          <StatRow><Stat label="Digital Gold" value={grams(home.gold)} tone="copperHi" /><Stat label="Digital Silver" value={grams(home.silver)} /></StatRow>
-          {home.kycStatus && home.kycStatus.toLowerCase() !== 'approved' ? <KycNote hasPan={hasPan} onVerify={verify} /> : null}
-          {openTrade ? (
-            <Card><ListItem icon="clock" tone="amber" title="Confirming your last trade" sub="Tap to check it" onPress={() => navigation.navigate('GoldTrade', {side: openTrade.side, metal: openTrade.metal})} /></Card>
-          ) : (
-            <>
-              <Button label="Buy" icon="plus" onPress={() => navigation.navigate('GoldTrade', {side: 'buy'})} />
-              {home.gold > 0 || home.silver > 0 ? <Button variant="ghost" label="Sell" icon="money" onPress={() => navigation.navigate('GoldTrade', {side: 'sell', metal: home.gold > 0 ? 'gold' : 'silver'})} /> : null}
-            </>
-          )}
-          <Card>
-            <ListItem icon="box" tone="amber" title="Gold coin delivery" sub="Get your gold or silver at home as coins" onPress={() => navigation.navigate('GoldCoins')} />
-            <ListItem icon="receipt" tone="teal" title="History" sub="Your buys and sales" onPress={() => navigation.navigate('GoldHistory')} />
-          </Card>
+          <Enter delay={0} style={styles.holdings}><Holding metal="gold" held={home.gold} /><Holding metal="silver" held={home.silver} /></Enter>
+          {home.kycStatus && home.kycStatus.toLowerCase() !== 'approved' ? <Enter delay={60}><KycNote hasPan={hasPan} onVerify={verify} /></Enter> : null}
+          <Actions navigation={navigation} sells={home.gold > 0 ? 'gold' : home.silver > 0 ? 'silver' : null} />
+          <Links navigation={navigation} />
         </>
       ) : (
         <>
-          <Band g="copper" eyebrow="24K 999 Purity" title="Own gold and silver by weight" text="Pay from your KAMALO Wallet." />
-          {hasPan ? <Button label="Open gold account" onPress={() => navigation.navigate('GoldRegister')} /> : (
+          <Enter delay={0}><Band g="copper" eyebrow="24K 999 Purity" title="Own gold and silver by weight" text="Pay from your KAMALO Wallet." /></Enter>
+          {hasPan ? <Enter delay={90}><Button label="Open gold account" onPress={() => navigation.navigate('GoldRegister')} /></Enter> : (
             <><Text color="muted">Verify your PAN first. You need it to open the account and to add wallet money.</Text><Button label="Verify PAN" onPress={verify} /></>
           )}
         </>
       )}
-      <Prices home={home?.registered ? home : undefined} />
+      <Enter delay={270}><Prices gold={home?.registered ? home.gold : 0} silver={home?.registered ? home.silver : 0} /></Enter>
       <Text variant="small" color="muted" center>Digital Gold · 24K 999 Purity</Text>
       <PoweredBy />
     </ScreenLayout>
@@ -142,12 +174,9 @@ export const GoldRegisterScreen = ({navigation}: ScreenProps<'GoldRegister'>) =>
     </ScreenLayout>
   );
 };
-
-export const GoldInfoScreen = ({navigation, route}: ScreenProps<'GoldInfo'>) => {
-  const {title, text} = AUGMONT_PAGES[route.params.page];
-  return (
-    <ScreenLayout title={title} onBack={() => navigation.goBack()}>
-      {text ? <Text>{text}</Text> : <EmptyState text="This page is not ready yet." />}
-    </ScreenLayout>
-  );
-};
+const styles = StyleSheet.create({
+  holdings: {flexDirection: 'row', gap: space.md},
+  holding: {flex: 1, borderRadius: radius.lg, padding: space.md, gap: space.sm, overflow: 'hidden'},
+  holdingTop: {flexDirection: 'row', alignItems: 'center', gap: space.sm},
+  grow: {flex: 1},
+});

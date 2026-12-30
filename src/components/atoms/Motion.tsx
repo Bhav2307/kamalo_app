@@ -1,6 +1,7 @@
 import React, {createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, Easing, LayoutChangeEvent, Pressable, PressableProps, StyleProp, useWindowDimensions, ViewStyle} from 'react-native';
 import {size} from '../../theme';
+import {glassStyles} from './Glass';
 import {useStill} from '../../hooks/useStill';
 import {Coin} from './Misc';
 import {Text, AppTextProps} from './Text';
@@ -77,6 +78,36 @@ export const Pop = ({index, children, style}: {index: number; children: ReactNod
   return <Animated.View style={[style, !still && {transform: [{scale: v.interpolate({inputRange: [0, 1], outputRange: [0.5, 1]})}]}]}>{children}</Animated.View>;
 };
 
+/** Plays once each time `turn` changes, but not when the screen opens. */
+const useReplay = (turn: number | string, play: (v: Animated.Value) => Animated.CompositeAnimation) => {
+  const still = useStill();
+  const v = useRef(new Animated.Value(1)).current;
+  const before = useRef(turn);
+  const how = useRef(play);
+  useEffect(() => {
+    if (before.current === turn) {return;}
+    before.current = turn;
+    if (still) {return;}
+    v.setValue(0);
+    const a = how.current(v);
+    a.start();
+    return () => {a.stop(); v.setValue(1);};
+  }, [v, turn, still]);
+  return v;
+};
+/** Shakes its content sideways each time `turn` changes, for something that was not accepted. */
+export const Shake = ({turn, children}: {turn: number; children: ReactNode}) => {
+  const v = useReplay(turn, x => Animated.timing(x, {toValue: 1, duration: 380, easing: Easing.linear, useNativeDriver: true, isInteraction: false}));
+  const move = useMemo(() => ({transform: [{translateX: v.interpolate({inputRange: [0, 0.2, 0.4, 0.6, 0.8, 1], outputRange: [0, -8, 7, -5, 3, 0]})}]}), [v]);
+  return <Animated.View style={move}>{children}</Animated.View>;
+};
+/** Swells for a moment each time `turn` changes, for a number that the user changes. */
+export const Bump = ({turn, children}: {turn: number | string; children: ReactNode}) => {
+  const v = useReplay(turn, x => Animated.spring(x, {toValue: 1, damping: 10, stiffness: 260, mass: 0.6, useNativeDriver: true, isInteraction: false}));
+  const move = useMemo(() => ({transform: [{scale: v.interpolate({inputRange: [0, 1], outputRange: [1.45, 1]})}]}), [v]);
+  return <Animated.View style={move}>{children}</Animated.View>;
+};
+
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export interface TouchProps extends Omit<PressableProps, 'style' | 'children'> {children: ReactNode; style?: StyleProp<ViewStyle>; /** Size while pressed. */ to?: number}
 /** A Pressable that gives way under the finger and springs back. */
@@ -112,23 +143,42 @@ export const CountUp = ({value, format, ...text}: {value: number; format: (n: nu
   return <Text {...text} accessibilityLabel={format(value)}>{format(shown)}</Text>;
 };
 
-/** The coin turns once when it appears and each time `turn` changes. */
-export const CoinFlip = ({s, turn}: {s: number; turn: number}) => {
+/** Turns its content once around when it appears and each time `turn` changes. */
+export const Flip = ({turn, delay = 200, children}: {turn: number; delay?: number; children: ReactNode}) => {
   const still = useStill();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (still) {return;}
     v.setValue(0);
-    const a = Animated.timing(v, {toValue: 1, duration: 1300, delay: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false});
+    const a = Animated.timing(v, {toValue: 1, duration: 1300, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false});
     a.start();
     return () => a.stop();
-  }, [v, turn, still]);
-  return (
-    <Animated.View style={!still && {transform: [{perspective: 600}, {rotateY: v.interpolate({inputRange: [0, 1], outputRange: ['0deg', '360deg']})}]}}>
-      <Coin s={s} />
-    </Animated.View>
-  );
+  }, [v, turn, still, delay]);
+  const move = useMemo(() => ({transform: [{perspective: 600}, {rotateY: v.interpolate({inputRange: [0, 1], outputRange: ['0deg', '360deg']})}]}), [v]);
+  return <Animated.View style={!still && move}>{children}</Animated.View>;
 };
+/** The coin turns once when it appears and each time `turn` changes. */
+export const CoinFlip = ({s, turn}: {s: number; turn: number}) => <Flip turn={turn}><Coin s={s} /></Flip>;
+
+/**
+ * A band of light that crosses a card once when it appears and each time `turn` changes. Put it first inside a card that
+ * has `overflow: 'hidden'`. It ends by itself, so a card that is not being looked at costs nothing.
+ */
+export const Shine = ({turn, delay = 500}: {turn: number; delay?: number}) => {
+  const still = useStill();
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (still) {return;}
+    v.setValue(0);
+    const a = Animated.timing(v, {toValue: 1, duration: 1100, delay, easing: Easing.inOut(Easing.quad), useNativeDriver: true, isInteraction: false});
+    a.start();
+    return () => a.stop();
+  }, [v, turn, still, delay]);
+  const move = useMemo(() => ({transform: [{translateX: v.interpolate({inputRange: [0, 1], outputRange: [-SHINE, size.maxWidth + SHINE]})}, {skewX: '-20deg'}]}), [v]);
+  return still ? null : <Animated.View pointerEvents="none" style={[shine, glassStyles.shine, move]} />;
+};
+const SHINE = size.hero / 2;
+const shine: ViewStyle = {position: 'absolute', left: 0, top: 0, bottom: 0, width: SHINE};
 
 /** Half a turn forward when `on` becomes true, and back when it becomes false. For icons that look the same upside down. */
 export const HalfTurn = ({on, children}: {on: boolean; children: ReactNode}) => {

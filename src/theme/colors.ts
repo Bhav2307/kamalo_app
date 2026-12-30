@@ -63,6 +63,11 @@ export const glass = {
   track: 'rgba(255,255,255,0.09)',
   trackShadow: 'inset 0 1px 2px rgba(0,0,0,0.40)',
   bar: 'linear-gradient(90deg, #EDCC8D, #C2A164)',
+  /** The band of light that crosses a card (`Shine`). */
+  shine: 'linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.16) 50%, rgba(255,255,255,0))',
+  /** Cards that stand for gold and for silver. */
+  goldTint: 'linear-gradient(180deg, rgba(255,255,255,0.30), rgba(255,255,255,0) 2.5px), linear-gradient(135deg, rgba(243,214,144,0.30), rgba(205,151,52,0.07))',
+  silverTint: 'linear-gradient(180deg, rgba(255,255,255,0.30), rgba(255,255,255,0) 2.5px), linear-gradient(135deg, rgba(226,232,240,0.26), rgba(100,116,139,0.08))',
   mark: 'linear-gradient(90deg, #F3D690, #CD9734)',
   dock: 'linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04))',
   /** Nearly solid, so that content scrolling below the dock does not show through its labels. */

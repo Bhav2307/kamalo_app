@@ -1,35 +1,49 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {Fragment, memo, useCallback, useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import {Button, Icon, Text} from '../../components/atoms';
+import {Button, Enter, Flip, glassStyles, Icon, Pop, Shake, Shine, Text} from '../../components/atoms';
 import {Card, EmptyState, ErrorState, FormField, ListItem, Row, Segmented, Skeleton} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {fetchTrade, getTradeInvoice, getTrades, toTrade} from '../../features/digitalGold/api';
 import {amountForGrams, buyError, cutGrams, grams, gramsForAmount, gramsInput, sellError} from '../../features/digitalGold/math';
-import {selectDigitalGold} from '../../features/digitalGold/selectors';
 import {checkTrade, loadGoldHome, startTrade} from '../../features/digitalGold/thunks';
 import type {Metal, OpenTrade, Outcome, Trade} from '../../features/digitalGold/types';
 import {loadWallet} from '../../features/wallet/thunks';
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
-import {size, space} from '../../theme';
+import {radius, size, space} from '../../theme';
 import {digits, fmtDateTime, money} from '../../utils/format';
 import {messages} from '../../utils/validators';
-import {clock, Invoice, METAL_NAME, perGram, PoweredBy} from './parts';
+import {Countdown, Invoice, METAL_NAME, MetalCoin, perGram, PoweredBy} from './parts';
 import {usePages} from './usePages';
 import {useRates} from './useRates';
 
 const METALS: Metal[] = ['gold', 'silver'];
 
 const Confirming = ({trade, message, busy, onCheck}: {trade: OpenTrade; message: string | null; busy: boolean; onCheck: () => void}) => (
-  <Card>
+  <Enter delay={0}><Card>
     <Text variant="h2">Confirming</Text>
     <Row label={trade.side === 'buy' ? 'You are buying' : 'You are selling'} value={METAL_NAME[trade.metal]} />
     <Row label={trade.side === 'buy' ? 'Amount' : 'Weight'} value={trade.side === 'buy' ? money(trade.amount) : grams(trade.grams)} />
     <Text color="muted">{message ?? messages.tradeUnknown}</Text>
     <Button label="Check again" loading={busy} onPress={onCheck} />
-  </Card>
+  </Card></Enter>
 );
+
+/** The metal and its price. The coin turns and light crosses the card when the metal is changed or a new price arrives. */
+const MetalCard = memo(({metal, buying, rate, till}: {metal: Metal; buying: boolean; rate: number; till: number}) => {
+  const turn = till + (metal === 'gold' ? 0 : 1);
+  return (
+    <View style={[styles.metal, metal === 'gold' ? glassStyles.goldTint : glassStyles.silverTint]}>
+      <Shine turn={turn} delay={350} />
+      <Flip turn={turn} delay={120}><MetalCoin metal={metal} s={size.coinLg} /></Flip>
+      <View style={styles.grow}>
+        <Row label={buying ? 'Price, with GST' : 'Price'} value={perGram(rate)} />
+        <Countdown till={till} />
+      </View>
+    </View>
+  );
+});
 
 /**
  * Buy or sell: the amount, then a last look, then the receipt. The user always agrees to the price that is sent: when a new
@@ -41,14 +55,17 @@ export const GoldTradeScreen = ({navigation, route}: ScreenProps<'GoldTrade'>) =
   const dispatch = useAppDispatch();
   const toast = useToast();
   const balance = useAppSelector(s => s.wallet.bal);
-  const {home, openTrade} = useAppSelector(selectDigitalGold);
-  const {rates, left, error: rateError, reload} = useRates();
+  const home = useAppSelector(s => s.digitalGold.home);
+  const openTrade = useAppSelector(s => s.digitalGold.openTrade);
+  const {rates, error: rateError, reload} = useRates();
   const [metal, setMetal] = useState<Metal>(route.params.metal ?? 'gold');
   const [typed, setTyped] = useState('');
   const [step, setStep] = useState<'form' | 'confirm'>('form');
   /** The price per gram that the user has seen on the last look. */
   const [agreed, setAgreed] = useState<number | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
+  /** How often an amount was not accepted. */
+  const [refused, setRefused] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -88,7 +105,7 @@ export const GoldTradeScreen = ({navigation, route}: ScreenProps<'GoldTrade'>) =
     const e = buying ? buyError(value, balance) ?? (gramsForAmount(value, price) > 0 ? null : 'This amount is too small') : sellError(value, held);
     setFieldError(e);
     setMessage(null);
-    if (e) {return;}
+    if (e) {setRefused(n => n + 1); return;}
     setAgreed(rate);
     setStep('confirm');
   };
@@ -101,7 +118,7 @@ export const GoldTradeScreen = ({navigation, route}: ScreenProps<'GoldTrade'>) =
   const priceLine = rateError ? <ErrorState title="Could not load the price" text={rateError} onRetry={reload} /> : rate === null ? <Skeleton /> : (
     <View>
       <Row label={buying ? 'Price, with GST' : 'Price'} value={perGram(rate)} />
-      <Text variant="small" color="muted">New price in {clock(left)}</Text>
+      <Countdown till={rates!.validTill} />
     </View>
   );
   return (
@@ -111,38 +128,45 @@ export const GoldTradeScreen = ({navigation, route}: ScreenProps<'GoldTrade'>) =
       ) : home && !home.registered ? (
         <EmptyState text="Open your gold account first" action="Open gold account" onAction={() => navigation.navigate('GoldRegister')} />
       ) : step === 'form' ? (
-        <>
-          <Segmented options={METALS.map(m => METAL_NAME[m])} value={METAL_NAME[metal]} onChange={v => {setMetal(METALS.find(m => METAL_NAME[m] === v)!); setTyped(''); clear();}} />
-          {metal === 'gold' ? <Text variant="small" color="muted">24K 999 Purity</Text> : null}
-          {priceLine}
-          <Text color="muted">You have {buying ? money(balance) : grams(held)}</Text>
-          {buying
-            ? <FormField label="Amount in rupees" keyboardType="number-pad" value={typed} error={fieldError} onChangeText={v => {setTyped(digits(v)); clear();}} />
-            : <FormField label="Weight in grams" keyboardType="decimal-pad" value={typed} error={fieldError} onChangeText={v => {setTyped(gramsInput(v)); clear();}} />}
-          {!buying && held > 0 ? <Button variant="link" label="Sell all" onPress={() => {setTyped(String(cutGrams(held))); clear();}} /> : null}
-          {price && value > 0 ? <Row label={buying ? 'You get about' : 'You receive about'} value={buying ? grams(gramsForAmount(value, price)) : money(amountForGrams(value, price))} /> : null}
-          {message ? <Text color="bad">{message}</Text> : null}
-          {short ? <Button variant="ghost" label="Add money" icon="plus" onPress={() => navigation.navigate('AddMoney')} /> : null}
-          <Button label="Continue" disabled={!price} onPress={next} />
-        </>
+        <Fragment key="form">
+          <Enter delay={0}><Segmented slide options={METALS.map(m => METAL_NAME[m])} value={METAL_NAME[metal]} onChange={v => {setMetal(METALS.find(m => METAL_NAME[m] === v)!); setTyped(''); clear();}} /></Enter>
+          {metal === 'gold' ? <Enter delay={60}><Text variant="small" color="muted">24K 999 Purity</Text></Enter> : null}
+          {rates && rate !== null && !rateError ? <Enter delay={60}><MetalCard metal={metal} buying={buying} rate={rate} till={rates.validTill} /></Enter> : priceLine}
+          <Enter delay={130} style={styles.block}>
+            <Text color="muted">You have {buying ? money(balance) : grams(held)}</Text>
+            <Shake turn={refused}>
+              {buying
+                ? <FormField label="Amount in rupees" keyboardType="number-pad" value={typed} error={fieldError} onChangeText={v => {setTyped(digits(v)); clear();}} />
+                : <FormField label="Weight in grams" keyboardType="decimal-pad" value={typed} error={fieldError} onChangeText={v => {setTyped(gramsInput(v)); clear();}} />}
+            </Shake>
+            {!buying && held > 0 ? <Button variant="link" label="Sell all" onPress={() => {setTyped(String(cutGrams(held))); clear();}} /> : null}
+            {price && value > 0 ? <Enter delay={0} rise={12}><Row label={buying ? 'You get about' : 'You receive about'} value={buying ? grams(gramsForAmount(value, price)) : money(amountForGrams(value, price))} /></Enter> : null}
+          </Enter>
+          {message ? <Enter delay={0} rise={8}><Text color="bad">{message}</Text></Enter> : null}
+          {short ? <Enter delay={0} rise={12}><Button variant="ghost" label="Add money" icon="plus" onPress={() => navigation.navigate('AddMoney')} /></Enter> : null}
+          <Enter delay={200}><Button label="Continue" disabled={!price} onPress={next} /></Enter>
+        </Fragment>
       ) : (
-        <>
-          <Card>
-            <Text variant="h3">{buying ? 'Check your purchase' : 'Check your sale'}</Text>
-            <Row label="Metal" value={METAL_NAME[metal]} />
-            {buying ? <Row label="You pay" value={money(value)} /> : <Row label="You sell" value={grams(value)} />}
-            {priceLine}
-            {price ? (buying ? (
-              <><Row label="GST in this amount" value={money((value * price.buyGst) / price.buyWithGst)} /><Row label="You get about" value={grams(gramsForAmount(value, price))} /></>
-            ) : <Row label="You receive about" value={money(amountForGrams(value, price))} />) : null}
-            <Text variant="small" color="muted">{buying ? 'The money is taken from your KAMALO Wallet.' : 'The money goes to your KAMALO Wallet.'}</Text>
-          </Card>
-          {message ? <Text color="bad">{message}</Text> : null}
+        <Fragment key="confirm">
+          <Enter delay={0}>
+            <Card style={[styles.clip, metal === 'gold' ? glassStyles.goldTint : glassStyles.silverTint]}>
+              <Shine turn={0} />
+              <View style={styles.title}><Flip turn={0} delay={120}><MetalCoin metal={metal} /></Flip><Text variant="h3" style={styles.grow}>{buying ? 'Check your purchase' : 'Check your sale'}</Text></View>
+              <Row label="Metal" value={METAL_NAME[metal]} />
+              {buying ? <Row label="You pay" value={money(value)} /> : <Row label="You sell" value={grams(value)} />}
+              {priceLine}
+              {price ? (buying ? (
+                <><Row label="GST in this amount" value={money((value * price.buyGst) / price.buyWithGst)} /><Row label="You get about" value={grams(gramsForAmount(value, price))} /></>
+              ) : <Row label="You receive about" value={money(amountForGrams(value, price))} />) : null}
+              <Text variant="small" color="muted">{buying ? 'The money is taken from your KAMALO Wallet.' : 'The money goes to your KAMALO Wallet.'}</Text>
+            </Card>
+          </Enter>
+          {message ? <Enter delay={0} rise={8}><Text color="bad">{message}</Text></Enter> : null}
           {rate !== null && rate !== agreed && !busy ? (
-            <><Text color="warn">The price is now {perGram(rate)}. Nothing has been {buying ? 'bought' : 'sold'} yet.</Text><Button label="Accept new price" onPress={() => {setAgreed(rate); setMessage(null);}} /></>
-          ) : <Button label={buying ? `Buy for ${money(value)}` : `Sell ${grams(value)}`} disabled={rate === null} loading={busy} onPress={send} />}
-          {busy ? null : <Button variant="link" label="Change details" onPress={() => {setStep('form'); setMessage(null);}} />}
-        </>
+            <Enter key="new" delay={0} rise={12} style={styles.block}><Text color="warn">The price is now {perGram(rate)}. Nothing has been {buying ? 'bought' : 'sold'} yet.</Text><Button label="Accept new price" onPress={() => {setAgreed(rate); setMessage(null);}} /></Enter>
+          ) : <Enter key="send" delay={90}><Button label={buying ? `Buy for ${money(value)}` : `Sell ${grams(value)}`} disabled={rate === null} loading={busy} onPress={send} /></Enter>}
+          {busy ? null : <Enter delay={150}><Button variant="link" label="Change details" onPress={() => {setStep('form'); setMessage(null);}} /></Enter>}
+        </Fragment>
       )}
       <PoweredBy />
     </ScreenLayout>
@@ -178,12 +202,14 @@ export const GoldReceiptScreen = ({navigation, route}: ScreenProps<'GoldReceipt'
     <ScreenLayout title="Receipt" onBack={() => navigation.goBack()}>
       {!trade ? (error ? <ErrorState title="Could not load the receipt" text={error} onRetry={load} /> : <Skeleton height={size.hero} />) : (
         <>
-          <View style={styles.centre}>
-            <Icon name={good ? 'check' : waiting ? 'clock' : 'close'} color={good ? 'good' : waiting ? 'amber' : 'bad'} size={size.coinXl} />
+          {/* Another status comes in anew. */}
+          <View key={trade.status} style={styles.centre}>
+            <Pop index={0}><Icon name={good ? 'check' : waiting ? 'clock' : 'close'} color={good ? 'good' : waiting ? 'amber' : 'bad'} size={size.coinXl} /></Pop>
             <Text variant="h2" center>{good ? `${done(trade)} ${grams(trade.grams)}` : STATUS[trade.status] ?? 'Confirming'}</Text>
             {good ? null : <Text color="muted" center>{waiting ? messages.tradeUnknown : message ?? NOT_DONE[trade.status]}</Text>}
           </View>
-          <Card>
+          <Enter delay={120}><Card style={styles.clip}>
+            {good ? <Shine turn={0} /> : null}
             <Row label="Metal" value={METAL_NAME[trade.metal]} />
             {trade.metal === 'gold' ? <Row label="Purity" value="24K 999 Purity" /> : null}
             <Row label="Weight" value={grams(trade.grams)} />
@@ -191,10 +217,10 @@ export const GoldReceiptScreen = ({navigation, route}: ScreenProps<'GoldReceipt'
             <Row label={trade.side === 'buy' ? 'Amount, with GST' : 'Amount'} value={money(trade.amount)} />
             {trade.ts === null ? null : <Row label="Date" value={fmtDateTime(trade.ts)} />}
             {trade.id ? <Row label="Trade ID" value={trade.id} /> : null}
-          </Card>
+          </Card></Enter>
           {error ? <Text color="bad">{error}</Text> : null}
           {waiting && id ? <Button label="Check again" loading={busy} onPress={load} /> : null}
-          {good && trade.id ? <Invoice fetch={() => getTradeInvoice(trade.id)} /> : null}
+          {good && trade.id ? <Enter delay={220}><Invoice fetch={() => getTradeInvoice(trade.id)} /></Enter> : null}
         </>
       )}
       <PoweredBy />
@@ -217,4 +243,12 @@ export const GoldHistoryScreen = ({navigation}: ScreenProps<'GoldHistory'>) => {
     </ScreenLayout>
   );
 };
-const styles = StyleSheet.create({centre: {alignItems: 'center', gap: space.md}});
+const styles = StyleSheet.create({
+  centre: {alignItems: 'center', gap: space.md},
+  metal: {flexDirection: 'row', alignItems: 'center', gap: space.lg, borderRadius: radius.xl, padding: space.lg, overflow: 'hidden'},
+  grow: {flex: 1},
+  /** The same room between its parts as the page has. */
+  block: {gap: space.lg},
+  title: {flexDirection: 'row', alignItems: 'center', gap: space.md},
+  clip: {overflow: 'hidden'},
+});

@@ -29,7 +29,7 @@ const flush = async (ms = 100) => {await act(async () => {await jest.advanceTime
 const later = async (ms: number) => {jest.setSystemTime(Date.now() + ms); await flush(2100);};
 const text = () => tree.root.findAll(n => (n.type as unknown) === 'Text').map(n => [n.props.children].flat().join('')).join(' | ');
 /** The screens below stay in the tree, so the home screen always counts as one. */
-const poweredBy = () => text().split('Powered by: Augmont Gold For All').length - 1;
+const poweredBy = () => text().split('Powered by:').length - 1;
 const find = (label: string, prop: string) => tree.root.findAll(n => n.props.accessibilityLabel === label && typeof n.props[prop] === 'function').pop();
 const press = async (label: string) => {await act(async () => {find(label, 'onPress')!.props.onPress({});}); await flush();};
 const type = async (label: string, v: string) => {await act(async () => {find(label, 'onChangeText')!.props.onChangeText(v);}); await flush();};

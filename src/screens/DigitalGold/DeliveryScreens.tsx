@@ -1,12 +1,11 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {Fragment, memo, useCallback, useEffect, useRef, useState} from 'react';
 import {Image, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import {Button, Icon, IconBox, Text, Touch} from '../../components/atoms';
+import {Bump, Button, Enter, Flip, glassStyles, Icon, Pop, Shine, Text, Touch} from '../../components/atoms';
 import {Card, EmptyState, ErrorState, ListItem, Row, Segmented, Skeleton} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {fetchCoinOrder, getCoinOrderInvoice, getCoinOrders, getCoins, toCoinOrder} from '../../features/digitalGold/api';
 import {grams, MAX_COIN_KINDS, MAX_PER_COIN, orderTotals} from '../../features/digitalGold/math';
-import {selectDigitalGold} from '../../features/digitalGold/selectors';
 import {digitalGoldActions} from '../../features/digitalGold/slice';
 import {checkCoinOrder, loadGoldHome, placeCoinOrder} from '../../features/digitalGold/thunks';
 import type {CoinOrder, GoldCoin, Metal, OrderItem, Outcome} from '../../features/digitalGold/types';
@@ -17,7 +16,7 @@ import {radius, size, space} from '../../theme';
 import {fmtDateTime, money} from '../../utils/format';
 import {messages} from '../../utils/validators';
 import {addressLine, MAX_ADDRESSES, useAddresses} from './AddressScreens';
-import {Invoice, METAL_NAME, PoweredBy} from './parts';
+import {Invoice, METAL_NAME, MetalCoin, PoweredBy} from './parts';
 import {usePages} from './usePages';
 
 const METALS: Metal[] = ['gold', 'silver'];
@@ -33,28 +32,34 @@ const Totals = ({items}: {items: OrderItem[]}) => {
   );
 };
 
-const CoinCard = ({coin, quantity, full, onChange}: {coin: GoldCoin; quantity: number; /** No other kind of coin fits in the order. */ full: boolean; onChange: (n: number) => void}) => {
+/** The number swells when it is changed. With a steady `onChange` only the card that was tapped is drawn again. */
+const CoinCard = memo(({coin, quantity, full, onChange, delay}: {coin: GoldCoin; quantity: number; /** No other kind of coin fits in the order. */ full: boolean; onChange: (sku: string, n: number) => void; delay: number}) => {
   const t = useT();
   const canAdd = quantity < MAX_PER_COIN && !(full && quantity === 0);
   return (
-    <Card>
-      <ListItem title={coin.name} sub={[grams(coin.grams), coin.purity ? `Purity ${coin.purity}` : ''].filter(Boolean).join(' · ')}
-        left={coin.image && /^https:/.test(coin.image) ? <Image source={{uri: coin.image}} style={styles.image} /> : <IconBox name="star" tone={coin.metal === 'gold' ? 'amber' : 'sky'} />}
-        right={<View />} />
-      <Row label="Making and delivery" value={money(coin.price)} />
-      <View style={styles.stepper}>
-        <Touch accessibilityLabel={t(`Remove one ${coin.name}`)} disabled={!quantity} onPress={() => onChange(quantity - 1)} style={[styles.step, !quantity && styles.dim]}><Text variant="h2">−</Text></Touch>
-        <Text variant="h3">{quantity}</Text>
-        <Touch accessibilityLabel={t(`Add one ${coin.name}`)} disabled={!canAdd} onPress={() => onChange(quantity + 1)} style={[styles.step, !canAdd && styles.dim]}><Text variant="h2">+</Text></Touch>
-      </View>
-    </Card>
+    <Enter delay={delay}>
+      <Card style={quantity ? (coin.metal === 'gold' ? glassStyles.goldTint : glassStyles.silverTint) : undefined}>
+        <ListItem title={coin.name} sub={[grams(coin.grams), coin.purity ? `Purity ${coin.purity}` : ''].filter(Boolean).join(' · ')}
+          left={<Flip turn={0} delay={delay + 120}>{coin.image && /^https:/.test(coin.image) ? <Image source={{uri: coin.image}} style={styles.image} /> : <MetalCoin metal={coin.metal} />}</Flip>}
+          right={<View />} />
+        <Row label="Making and delivery" value={money(coin.price)} />
+        <View style={styles.stepper}>
+          <Touch to={0.8} accessibilityLabel={t(`Remove one ${coin.name}`)} disabled={!quantity} onPress={() => onChange(coin.sku, quantity - 1)} style={[styles.step, !quantity && styles.dim]}><Text variant="h2">−</Text></Touch>
+          <Bump turn={quantity}><Text variant="h3">{quantity}</Text></Bump>
+          <Touch to={0.8} accessibilityLabel={t(`Add one ${coin.name}`)} disabled={!canAdd} onPress={() => onChange(coin.sku, quantity + 1)} style={[styles.step, !canAdd && styles.dim]}><Text variant="h2">+</Text></Touch>
+        </View>
+      </Card>
+    </Enter>
   );
-};
+});
+/** Coins further down come in together with the last of these, because they are below the screen. */
+const LEAD = 4;
 
 /** The coins on sale. While an order is not confirmed only that one can be checked, and no other can start. */
 export const GoldCoinsScreen = ({navigation}: ScreenProps<'GoldCoins'>) => {
   const dispatch = useAppDispatch();
-  const {openOrder, cart = {}} = useAppSelector(selectDigitalGold);
+  const openOrder = useAppSelector(s => s.digitalGold.openOrder);
+  const cart = useAppSelector(s => s.digitalGold.cart) ?? {};
   const [coins, setCoins] = useState<GoldCoin[] | null>(null);
   const [metal, setMetal] = useState<Metal>('gold');
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +79,7 @@ export const GoldCoinsScreen = ({navigation}: ScreenProps<'GoldCoins'>) => {
     if (out.item?.id && navigation.isFocused()) {navigation.navigate('CoinOrder', {id: out.item.id, order: out.item, message: out.status === 'FAILED' ? out.message : undefined}); return;}
     setMessage(out.message ?? messages.coinOrderUnknown);
   };
+  const change = useCallback((sku: string, quantity: number) => {dispatch(digitalGoldActions.setCart({sku, quantity}));}, [dispatch]);
   const items: OrderItem[] = (coins ?? []).filter(c => cart[c.sku] > 0).map(c => ({...c, quantity: cart[c.sku]}));
   const shown = coins?.filter(c => c.metal === metal);
   return (
@@ -81,25 +87,26 @@ export const GoldCoinsScreen = ({navigation}: ScreenProps<'GoldCoins'>) => {
       <Text color="muted">Get your Digital Gold or Digital Silver at home as coins. The weight leaves your holding.</Text>
       {message ? <Text color={openOrder ? 'muted' : 'bad'}>{message}</Text> : null}
       {openOrder ? (
-        <Card>
+        <Enter delay={0}><Card>
           <Text variant="h3">Confirming your last coin order</Text>
           {openOrder.items.map(i => <Row key={i.sku} label={coins?.find(c => c.sku === i.sku)?.name ?? i.sku} value={`× ${i.quantity}`} />)}
           <Text color="muted">Please do not order again. Check again sends this same order, and it will not be placed twice.</Text>
           <Button label="Check again" loading={busy} onPress={check} />
-        </Card>
+        </Card></Enter>
       ) : error ? <ErrorState title="Could not load the coins" text={error} onRetry={load} /> : !shown ? <Skeleton height={size.hero} /> : (
         <>
-          <Segmented options={METALS.map(m => METAL_NAME[m])} value={METAL_NAME[metal]} onChange={v => setMetal(METALS.find(m => METAL_NAME[m] === v)!)} />
-          {shown.length ? shown.map(c => (
-            <CoinCard key={c.sku} coin={c} quantity={cart[c.sku] ?? 0} full={items.length >= MAX_COIN_KINDS} onChange={quantity => dispatch(digitalGoldActions.setCart({sku: c.sku, quantity}))} />
+          <Enter delay={0}><Segmented slide options={METALS.map(m => METAL_NAME[m])} value={METAL_NAME[metal]} onChange={v => setMetal(METALS.find(m => METAL_NAME[m] === v)!)} /></Enter>
+          {shown.length ? shown.map((c, i) => (
+            <CoinCard key={c.sku} coin={c} quantity={cart[c.sku] ?? 0} full={items.length >= MAX_COIN_KINDS} onChange={change} delay={60 + Math.min(i, LEAD) * 70} />
           )) : <EmptyState text="No coins on sale right now." />}
           {items.length ? (
-            <Card>
+            <Enter delay={0}><Card style={[styles.clip, glassStyles.goldTint]}>
+              <Shine turn={0} />
               <Text variant="h3">Your order</Text>
               {items.map(i => <Row key={i.sku} label={i.name} value={`× ${i.quantity}`} />)}
               <Totals items={items} />
               <Button label="Continue" onPress={() => navigation.navigate('CoinCheckout', {items})} />
-            </Card>
+            </Card></Enter>
           ) : null}
         </>
       )}
@@ -118,7 +125,7 @@ export const CoinCheckoutScreen = ({navigation, route}: ScreenProps<'CoinCheckou
   const toast = useToast();
   const balance = useAppSelector(s => s.wallet.bal);
   const hasPan = useAppSelector(s => s.auth.kyc !== 'none');
-  const {home} = useAppSelector(selectDigitalGold);
+  const home = useAppSelector(s => s.digitalGold.home);
   const {items: addresses, error: addressError, load: loadAddresses} = useAddresses();
   const [items, setItems] = useState(route.params.items);
   const [picked, setPicked] = useState<string | null>(null);
@@ -184,39 +191,41 @@ export const CoinCheckoutScreen = ({navigation, route}: ScreenProps<'CoinCheckou
 
   return (
     <ScreenLayout title={step === 'address' ? 'Delivery' : 'Confirm your order'} onBack={() => (step === 'confirm' && !busy ? setStep('address') : navigation.goBack())}>
-      <Card>
+      <Enter delay={0}><Card style={[styles.clip, glassStyles.goldTint]}>
+        <Shine turn={0} />
+        <View style={styles.coins}>{METALS.map((m, i) => (total[m] > 0 ? <Flip key={m} turn={0} delay={120 + i * 120}><MetalCoin metal={m} /></Flip> : null))}</View>
         {items.map(i => <Row key={i.sku} label={i.name} value={`× ${i.quantity}`} />)}
         <Totals items={items} />
-      </Card>
+      </Card></Enter>
       {step === 'address' ? (
-        <>
+        <Fragment key="address">
           {hasPan ? null : <><Text color="bad">Verify your PAN to order coins.</Text><Button variant="ghost" label="Verify PAN" onPress={() => navigation.navigate('Kyc')} /></>}
           {lacking ? (
             <><Text color="bad">You have {grams(home![lacking])} of {METAL_NAME[lacking]}</Text><Button variant="ghost" label={`Buy ${METAL_NAME[lacking]}`} onPress={() => navigation.navigate('GoldTrade', {side: 'buy', metal: lacking})} /></>
           ) : null}
           {short ? <><Text color="bad">{messages.walletBalance}</Text><Button variant="ghost" label="Add money" icon="plus" onPress={() => navigation.navigate('AddMoney')} /></> : null}
-          <Text variant="h3">Deliver to</Text>
+          <Enter delay={90}><Text variant="h3">Deliver to</Text></Enter>
           {addressError ? <ErrorState title="Could not load the addresses" text={addressError} onRetry={loadAddresses} /> : !addresses ? <Skeleton /> : null}
-          {addresses?.length ? <Card>{addresses.map(a => (
-            <ListItem key={a.id} icon="home" tone="sky" title={a.name} sub={addressLine(a)} right={picked === a.id ? <Icon name="check" color="good" /> : <View />} onPress={() => {setPicked(a.id); setMessage(null);}} />
-          ))}</Card> : null}
+          {addresses?.length ? <Enter delay={130}><Card>{addresses.map(a => (
+            <ListItem key={a.id} icon="home" tone="sky" title={a.name} sub={addressLine(a)} right={picked === a.id ? <Enter key="on" delay={0} rise={10}><Icon name="check" color="good" /></Enter> : <View />} onPress={() => {setPicked(a.id); setMessage(null);}} />
+          ))}</Card></Enter> : null}
           {addresses && addresses.length < MAX_ADDRESSES ? <Button variant="link" label="Add address" icon="plus" onPress={() => navigation.navigate('GoldAddressForm')} /> : null}
-          {message ? <Text color="bad">{message}</Text> : null}
-          {closed ? null : <Button label="Continue" loading={busy} disabled={!hasPan || !home || !!lacking || short} onPress={next} />}
-        </>
+          {message ? <Enter delay={0} rise={8}><Text color="bad">{message}</Text></Enter> : null}
+          {closed ? null : <Enter delay={200}><Button label="Continue" loading={busy} disabled={!hasPan || !home || !!lacking || short} onPress={next} /></Enter>}
+        </Fragment>
       ) : address ? (
-        <>
-          <Card>
+        <Fragment key="confirm">
+          <Enter delay={0}><Card>
             <Text variant="h3">Deliver to</Text>
             <Text raw variant="bodyBold">{address.name}</Text>
             <Text raw color="muted">{addressLine(address)}</Text>
             <Text raw color="muted">{address.phone}</Text>
-          </Card>
-          <Text color="muted">The charges are taken from your KAMALO Wallet.</Text>
-          <Text color="warn">Check the address. You cannot cancel this order from the app.</Text>
-          <Button label="Place order" loading={busy} onPress={place} />
+          </Card></Enter>
+          <Enter delay={70} style={styles.block}><Text color="muted">The charges are taken from your KAMALO Wallet.</Text>
+          <Text color="warn">Check the address. You cannot cancel this order from the app.</Text></Enter>
+          <Enter delay={140}><Button label="Place order" loading={busy} onPress={place} /></Enter>
           {busy ? null : <Button variant="link" label="Change details" onPress={() => setStep('address')} />}
-        </>
+        </Fragment>
       ) : <EmptyState text={messages.pickAddress} action="Change details" onAction={() => setStep('address')} />}
       <PoweredBy />
     </ScreenLayout>
@@ -260,16 +269,18 @@ export const CoinOrderScreen = ({navigation, route}: ScreenProps<'CoinOrder'>) =
     <ScreenLayout title="Coin order" onBack={() => navigation.goBack()}>
       {!order ? (error ? <ErrorState title="Could not load the order" text={error} onRetry={load} /> : <Skeleton height={size.hero} />) : (
         <>
-          <View style={styles.centre}>
-            <Icon name={ENDED.includes(order.status) ? 'close' : order.status === 'PENDING' ? 'clock' : order.status === 'DELIVERED' ? 'check' : 'box'}
-              color={ENDED.includes(order.status) ? 'bad' : order.status === 'PENDING' ? 'amber' : 'good'} size={size.coinXl} />
+          {/* Another status comes in anew. */}
+          <View key={order.status} style={styles.centre}>
+            <Pop index={0}><Icon name={ENDED.includes(order.status) ? 'close' : order.status === 'PENDING' ? 'clock' : order.status === 'DELIVERED' ? 'check' : 'box'}
+              color={ENDED.includes(order.status) ? 'bad' : order.status === 'PENDING' ? 'amber' : 'good'} size={size.coinXl} /></Pop>
             <Text variant="h2" center>{statusText(order.status)}</Text>
             {message && order.status === 'FAILED' ? <Text color="muted" center>{message}</Text> : null}
             {NOTE[order.status] ? <Text color="muted" center>{NOTE[order.status]}</Text> : null}
           </View>
           {order.status === 'RTO' ? <Button label="Contact support" onPress={() => navigation.navigate('Help')} /> : null}
           {at >= 0 ? <Card>{STEPS.map((s, i) => (
-            <View key={s} style={styles.track}><Icon name={i <= at ? 'check' : 'clock'} color={i <= at ? 'good' : 'faint'} size={size.iconSm} /><Text color={i <= at ? 'text' : 'faint'}>{STATUS[s]}</Text></View>
+            // A step that is reached while the page is open comes in anew.
+            <Enter key={`${s}${i <= at}`} delay={120 + i * 90} rise={14} style={styles.track}><Icon name={i <= at ? 'check' : 'clock'} color={i <= at ? 'good' : 'faint'} size={size.iconSm} /><Text color={i <= at ? 'text' : 'faint'}>{STATUS[s]}</Text></Enter>
           ))}</Card> : null}
           {order.courier || order.tracking ? (
             <Card>
@@ -277,14 +288,14 @@ export const CoinOrderScreen = ({navigation, route}: ScreenProps<'CoinOrder'>) =
               {order.tracking ? <Row label="Tracking number" value={order.tracking} /> : null}
             </Card>
           ) : null}
-          <Card>
+          <Enter delay={200}><Card>
             {order.items.map((i, n) => <Row key={`${i.sku}-${n}`} label={i.name} value={`× ${i.quantity}`} />)}
             {order.gold > 0 ? <Row label={METAL_NAME.gold} value={grams(order.gold)} /> : null}
             {order.silver > 0 ? <Row label={METAL_NAME.silver} value={grams(order.silver)} /> : null}
             <Row label="Making and delivery charges" value={money(order.charges)} />
             {order.ts === null ? null : <Row label="Date" value={fmtDateTime(order.ts)} />}
             <Row label="Order ID" value={order.id} />
-          </Card>
+          </Card></Enter>
           {order.address ? <Card><Text variant="h3">Deliver to</Text><Text raw variant="bodyBold">{order.address.name}</Text><Text raw color="muted">{addressLine(order.address)}</Text></Card> : null}
           {error ? <Text color="bad">{error}</Text> : null}
           {ENDED.includes(order.status) || order.status === 'DELIVERED' ? null : <Button variant="ghost" label="Check again" loading={busy} onPress={load} />}
@@ -315,5 +326,8 @@ const styles = StyleSheet.create({
   step: {width: size.back, height: size.back, alignItems: 'center', justifyContent: 'center'},
   dim: {opacity: 0.4},
   centre: {alignItems: 'center', gap: space.md},
+  clip: {overflow: 'hidden'},
+  coins: {flexDirection: 'row', justifyContent: 'center', gap: space.sm},
+  block: {gap: space.lg},
   track: {flexDirection: 'row', alignItems: 'center', gap: space.md},
 });

@@ -7,8 +7,11 @@ import {Provider} from 'react-redux';
 import {createBackend} from '../../jest/backend';
 import {makeStore} from '../app/store';
 import {syncFromServer} from '../features/sync/thunks';
+import {AUGMONT_PAGES} from '../data/augmont';
+import {loadGoldHome} from '../features/digitalGold/thunks';
 import {navigationRef} from '../navigation/ref';
 import {RootNavigator} from '../navigation/RootNavigator';
+import {toBlocks} from '../screens/DigitalGold/InfoScreen';
 import {setFetch, setTokenProvider} from '../services/apiClient';
 import {messages} from '../utils/validators';
 
@@ -25,6 +28,10 @@ const flush = async (ms = 100) => {await act(async () => {await jest.advanceTime
 /** Moves the clock forward at once, and then lets the countdown tick. Running every frame of minutes would take too long. */
 const later = async (ms: number) => {jest.setSystemTime(Date.now() + ms); await flush(2100);};
 const text = () => tree.root.findAll(n => (n.type as unknown) === 'Text').map(n => [n.props.children].flat().join('')).join(' | ');
+const texts = () => tree.root.findAll(n => (n.type as unknown) === 'Text').map(n => n.props as {children?: unknown});
+const drawn = () => new Set(texts());
+/** The texts that were drawn since then. */
+const redrawn = (before: Set<object>) => texts().filter(p => !before.has(p)).map(p => [p.children].flat().join(''));
 const find = (label: string, prop: string) => tree.root.findAll(n => n.props.accessibilityLabel === label && typeof n.props[prop] === 'function').pop();
 const press = async (label: string) => {await act(async () => {find(label, 'onPress')!.props.onPress({});}); await flush();};
 const type = async (label: string, v: string) => {await act(async () => {find(label, 'onChangeText')!.props.onChangeText(v);}); await flush();};
@@ -71,8 +78,77 @@ describe('Digital Gold home', () => {
     account();
     await openGold();
     // 0.0493 × 6800 + 2.1574 × 86 = 335.24 + 185.54
-    for (const part of ['0.0493 g', '2.1574 g', '₹7,210 / g', '₹92.70 / g', '₹520.78', '24K 999 Purity', 'Powered by: Augmont Gold For All', 'About Us', 'FAQs', 'Terms & Conditions']) {expect(text()).toContain(part);}
+    for (const part of ['0.0493 g', '2.1574 g', '₹7,210 / g', '₹92.70 / g', '₹520.78', '24K 999 Purity', 'Powered by:', 'About Us', 'FAQs', 'Terms & Conditions']) {expect(text()).toContain(part);}
+    expect(tree.root.findAll(n => n.props.accessibilityLabel === 'Augmont Gold For All').length).toBeGreaterThan(0);
     expect(text()).not.toContain('KYC is not complete');
+  });
+  it('opens the texts of Augmont', async () => {
+    account();
+    await openGold();
+    for (const [link, first] of [
+      ['About Us', 'Augmont was incorporated in 2013'],
+      ['FAQs', 'What is the DigiGold product sold by Augmont?'],
+      ['Terms & Conditions', 'By using this facility on the KAMALO Platform'],
+    ]) {
+      await press(link);
+      expect(route()).toBe('GoldInfo');
+      expect(text()).toContain(first);
+      await act(async () => {navigationRef.goBack();});
+      await flush();
+    }
+  });
+  it('keeps every line of the texts, with the partner named and the clauses numbered', () => {
+    for (const page of Object.values(AUGMONT_PAGES)) {
+      const blocks = toBlocks(page.texts);
+      expect(blocks.flatMap(b => [...(b.title ? [b.title] : []), ...b.lines.map(([, words]) => words)])).toEqual(page.texts.map(([, words]) => words));
+      expect(JSON.stringify(blocks)).not.toMatch(/__|\{partner\}/);
+      expect(new Set(blocks.map(b => b.key)).size).toBe(blocks.length);
+    }
+    const clauses = toBlocks(AUGMONT_PAGES.terms.texts).filter(b => b.no);
+    expect(clauses.map(b => b.no)).toEqual(Array.from({length: 47}, (_, n) => n + 1));
+    expect(clauses[46].lines[0][1]).toMatch(/^Except where noted otherwise/);
+  });
+  it('opens and closes an answer, and draws only that question again', async () => {
+    account();
+    await openGold();
+    await press('FAQs');
+    await flush(2000);
+    const question = 'What is the DigiGold product sold by Augmont?';
+    expect(text()).not.toContain('DigiGold facilitates');
+    const before = drawn();
+    await press(question);
+    expect(text()).toContain('DigiGold facilitates');
+    expect(redrawn(before)).toEqual(['FAQs', question, expect.stringMatching(/^DigiGold facilitates/)]);
+    await press(question);
+    expect(text()).not.toContain('DigiGold facilitates');
+  });
+  it('starts the long terms with a few clauses only', async () => {
+    account();
+    await openGold();
+    await press('Terms & Conditions');
+    expect(text()).toContain('In these Terms, references');
+    expect(text()).not.toContain('Except where noted otherwise');
+  });
+  it.each([['DigitalGold', undefined], ['GoldTrade', {side: 'buy'}]])('draws only the countdown each second on %s', async (name, params) => {
+    account();
+    await openGold();
+    if (params) {await act(async () => {(navigationRef.navigate as (n: string, p?: object) => void)(name, params);});}
+    // The dashboard behind it counts its Coins up first.
+    await flush(2000);
+    const before = drawn();
+    await flush(3000);
+    const now = redrawn(before);
+    expect(now).toHaveLength(1);
+    expect(now[0]).toMatch(/^New price in \d:\d\d$/);
+  });
+  it('draws no card again when a visit finds the same account', async () => {
+    account();
+    await openGold();
+    await flush(2000);
+    const before = drawn();
+    await act(async () => {await store.dispatch(loadGoldHome());});
+    // The title and the line of text at the bottom.
+    expect(redrawn(before)).toEqual(['Digital Gold', 'Digital Gold · 24K 999 Purity']);
   });
   it('shows a holding even without a PAN in the app', async () => {
     account({kyc_status: 'pending'});

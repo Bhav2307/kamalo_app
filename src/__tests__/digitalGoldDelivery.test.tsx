@@ -230,3 +230,18 @@ describe('tracking', () => {
     expect(route()).toBe('CoinOrders');
   });
 });
+
+describe('drawing the coins', () => {
+  const texts = () => tree.root.findAll(n => (n.type as unknown) === 'Text').map(n => n.props as {children?: unknown});
+  it('draws only the card whose number was changed', async () => {
+    server.answers[COINS] = () => [200, [G, {...G, sku: 'G2', name: 'Gold one', grams: 1}, {...G, sku: 'G3', name: 'Gold two', grams: 2}]];
+    account();
+    await go('GoldCoins');
+    await press('Add one Gold half');
+    const before = new Set<object>(texts());
+    await press('Add one Gold two');
+    const drawn = texts().filter(p => !before.has(p)).map(p => [p.children].flat().join(''));
+    expect(drawn).toContain('Gold two');
+    expect(drawn).not.toContain('Gold one');
+  });
+});

@@ -7,12 +7,14 @@ import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {Provider} from 'react-redux';
 import {createBackend} from '../../jest/backend';
 import {makeStore} from '../app/store';
+import {AUGMONT_PAGES} from '../data/augmont';
 import {LanguageContext} from '../hooks/language';
 import {navigationRef} from '../navigation/ref';
 import type {RootParams} from '../navigation/types';
 import * as Ga from '../screens/DigitalGold/AddressScreens';
 import * as Gd from '../screens/DigitalGold/DeliveryScreens';
 import * as G from '../screens/DigitalGold/GoldScreens';
+import {GoldInfoScreen} from '../screens/DigitalGold/InfoScreen';
 import * as Gt from '../screens/DigitalGold/TradeScreens';
 import {setFetch, setTokenProvider} from '../services/apiClient';
 import {translate} from '../utils/i18n';
@@ -22,7 +24,7 @@ jest.mock('react-native-safe-area-context', () => require('react-native-safe-are
 
 const Stack = createNativeStackNavigator<RootParams>();
 const SCREENS = {
-  DigitalGold: G.DigitalGoldScreen, GoldRegister: G.GoldRegisterScreen, GoldInfo: G.GoldInfoScreen, GoldTrade: Gt.GoldTradeScreen, GoldReceipt: Gt.GoldReceiptScreen, GoldHistory: Gt.GoldHistoryScreen,
+  DigitalGold: G.DigitalGoldScreen, GoldRegister: G.GoldRegisterScreen, GoldInfo: GoldInfoScreen, GoldTrade: Gt.GoldTradeScreen, GoldReceipt: Gt.GoldReceiptScreen, GoldHistory: Gt.GoldHistoryScreen,
   GoldCoins: Gd.GoldCoinsScreen, CoinCheckout: Gd.CoinCheckoutScreen, CoinOrder: Gd.CoinOrderScreen, CoinOrders: Gd.CoinOrdersScreen, GoldAddresses: Ga.GoldAddressesScreen, GoldAddressForm: Ga.GoldAddressFormScreen,
 };
 const COIN = {sku: 'S', name: 'सिक्का', metal: 'gold', grams: 0.5, purity: '99.9', price: 300, image: null};
@@ -30,7 +32,7 @@ const HOME = {id: 'A1', name: 'आशा', phone: '9000000777', address: 'पु
 const trade = (o: object = {}) => ({trade_id: '11', side: 'buy', metal: 'gold', grams: 0.0693, amount: 500, rate: 7000, status: 'SUCCESS', ...o});
 const order = (status: string) => ({order_id: '21', status, items: [{...COIN, quantity: 1}], gold_grams: 0.5, silver_grams: 10, charges: 300, address: HOME, courier: 'क', tracking_number: '1'});
 /** Augmont asks for these words, and names and short forms stay as they are. */
-const KEPT = /Digital Gold|Digital Silver|24K 999 Purity|Powered by: Augmont Gold For All|Augmont|KAMALO|GST|PAN|KYC|\bID\b/gi;
+const KEPT = /Digital Gold|Digital Silver|24K 999 Purity|Powered by:|Augmont|KAMALO|GST|PAN|KYC|\bID\b/gi;
 
 let server: ReturnType<typeof createBackend>;
 let store: ReturnType<typeof makeStore>;
@@ -50,7 +52,9 @@ const type = async (english: string, v: string) => {
   await flush();
 };
 const flat = (c: unknown): string => (Array.isArray(c) ? c.map(flat).join('') : typeof c === 'string' || typeof c === 'number' ? String(c) : '');
-const leftovers = () => [...new Set(tree.root.findAll(n => (n.type as unknown) === 'Text').map(n => flat(n.props.children)))].filter(x => /[a-z]{2}/i.test(x.replace(KEPT, '')));
+/** Augmont's own texts exist only in English. */
+const ENGLISH_ONLY = new Set(Object.values(AUGMONT_PAGES).flatMap(p => p.texts.map(([, words]) => words)));
+const leftovers = () => [...new Set(tree.root.findAll(n => (n.type as unknown) === 'Text').map(n => flat(n.props.children)))].filter(x => !ENGLISH_ONLY.has(x) && /[a-z]{2}/i.test(x.replace(KEPT, '')));
 const clean = () => expect(leftovers()).toEqual([]);
 
 beforeAll(() => {jest.useFakeTimers();});
@@ -84,7 +88,7 @@ afterAll(() => {setFetch(null); setTokenProvider(() => null); jest.useRealTimers
 
 it('keeps the words that Augmont asks for', () => {
   const all = tree.root.findAll(n => (n.type as unknown) === 'Text').map(n => flat(n.props.children)).join(' | ');
-  for (const words of ['Digital Gold', '24K 999 Purity', 'Powered by: Augmont Gold For All']) {expect(all).toContain(words);}
+  for (const words of ['Digital Gold', '24K 999 Purity', 'Powered by:']) {expect(all).toContain(words);}
 });
 it('home and opening the account', async () => {
   clean();
