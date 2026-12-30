@@ -49,7 +49,7 @@ const busy = {trade: false, order: false};
 
 const refresh = (dispatch: AppDispatch) => {dispatch(loadWallet()); dispatch(loadGoldHome());};
 
-const sendTrade = async (trade: OpenTrade, again: boolean, dispatch: AppDispatch): Promise<Outcome<Trade>> => {
+const sendTrade = async (trade: OpenTrade, dispatch: AppDispatch): Promise<Outcome<Trade>> => {
   busy.trade = true;
   try {
     let out: Outcome<Trade>;
@@ -57,7 +57,7 @@ const sendTrade = async (trade: OpenTrade, again: boolean, dispatch: AppDispatch
       // The server has this trade, so an error while asking for it changes nothing.
       try {out = readAnswer<ServerTrade, Trade>(await fetchTrade(trade.tradeId), TRADE);} catch {out = {status: 'PENDING', message: messages.tradeUnknown};}
     } else {
-      try {out = readAnswer<ServerTrade, Trade>(await postTrade(trade), TRADE);} catch (e) {out = readError<ServerTrade, Trade>(e, again, TRADE);}
+      try {out = readAnswer<ServerTrade, Trade>(await postTrade(trade), TRADE);} catch (e) {out = readError<ServerTrade, Trade>(e, TRADE);}
     }
     if (out.code === 'PRICE_CHANGED') {dispatch(digitalGoldActions.dropRates(trade.blockId));}
     if (out.status !== 'PENDING') {dispatch(digitalGoldActions.closeTrade(trade.requestId));}
@@ -77,23 +77,23 @@ export const startTrade = createAsyncThunk<Outcome<Trade>, TradeInput, Config>('
   if (busy.trade || getState().digitalGold.openTrade) {return {status: 'REFUSED', code: 'TRADE_OPEN', message: messages.tradeOpen};}
   const trade: OpenTrade = {...input, ...(input.side === 'sell' ? {grams: cutGrams(input.grams)} : {}), requestId: uuid()} as OpenTrade;
   dispatch(digitalGoldActions.openTrade(trade));
-  return sendTrade(trade, false, dispatch as AppDispatch);
+  return sendTrade(trade, dispatch as AppDispatch);
 });
 
 /** Asks about the open trade. Null when there is none, or while its answer is still on the way. */
 export const checkTrade = createAsyncThunk<Outcome<Trade> | null, void, Config>('digitalGold/checkTrade', async (_, {dispatch, getState}) => {
   const trade = getState().digitalGold.openTrade;
-  return trade && !busy.trade && getState().auth.token ? sendTrade(trade, true, dispatch as AppDispatch) : null;
+  return trade && !busy.trade && getState().auth.token ? sendTrade(trade, dispatch as AppDispatch) : null;
 });
 
-const sendOrder = async (order: OpenCoinOrder, again: boolean, dispatch: AppDispatch): Promise<Outcome<CoinOrder>> => {
+const sendOrder = async (order: OpenCoinOrder, dispatch: AppDispatch): Promise<Outcome<CoinOrder>> => {
   busy.order = true;
   try {
     let out: Outcome<CoinOrder>;
     if (order.orderId) {
       try {out = readAnswer<ServerCoinOrder, CoinOrder>(await fetchCoinOrder(order.orderId), ORDER);} catch {out = {status: 'PENDING', message: messages.coinOrderUnknown};}
     } else {
-      try {out = readAnswer<ServerCoinOrder, CoinOrder>(await postCoinOrder(order), ORDER);} catch (e) {out = readError<ServerCoinOrder, CoinOrder>(e, again, ORDER);}
+      try {out = readAnswer<ServerCoinOrder, CoinOrder>(await postCoinOrder(order), ORDER);} catch (e) {out = readError<ServerCoinOrder, CoinOrder>(e, ORDER);}
     }
     if (out.status !== 'PENDING') {dispatch(digitalGoldActions.closeOrder(order.requestId));}
     else if (out.item?.id) {dispatch(digitalGoldActions.nameOrder({requestId: order.requestId, id: out.item.id}));}
@@ -109,13 +109,13 @@ export const placeCoinOrder = createAsyncThunk<Outcome<CoinOrder>, CoinOrderInpu
   if (busy.order || getState().digitalGold.openOrder) {return {status: 'REFUSED', code: 'ORDER_OPEN', message: messages.coinOrderOpen};}
   const order: OpenCoinOrder = {...input, requestId: uuid()};
   dispatch(digitalGoldActions.openOrder(order));
-  return sendOrder(order, false, dispatch as AppDispatch);
+  return sendOrder(order, dispatch as AppDispatch);
 });
 
 /** Only when the user asks: if the first try never arrived, this places the order. */
 export const checkCoinOrder = createAsyncThunk<Outcome<CoinOrder> | null, void, Config>('digitalGold/checkOrder', async (_, {dispatch, getState}) => {
   const order = getState().digitalGold.openOrder;
-  return order && !busy.order && getState().auth.token ? sendOrder(order, true, dispatch as AppDispatch) : null;
+  return order && !busy.order && getState().auth.token ? sendOrder(order, dispatch as AppDispatch) : null;
 });
 
 /**

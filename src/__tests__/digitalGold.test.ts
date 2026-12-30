@@ -142,9 +142,9 @@ describe('a trade', () => {
     const [a, b] = sent('/v1/gold/buy');
     expect(a.request_id).not.toBe(b.request_id);
   });
-  it('knows an expired price, now by its field and later by its code', async () => {
+  it('knows an expired price, by its field or its code', async () => {
     const store = signedIn();
-    for (const data of [{field: 'block_id'}, {code: 'PRICE_CHANGED'}]) {
+    for (const data of [{field: 'block_id'}, {code: 'PRICE_CHANGED'}, {field: 'block_id', code: 'ANY_NAME'}]) {
       backend.answers[BUY] = () => [409, data, 'The price has changed. Check it and try again.'];
       expect(await run(store)).toMatchObject({status: 'REFUSED', code: 'PRICE_CHANGED'});
       expect(open(store)).toBeUndefined();
@@ -159,7 +159,7 @@ describe('a trade', () => {
     expect(open(store)).toBeUndefined();
     expect(store.getState().notifications.toast).toBe(messages.tradeNotDone);
   });
-  it.each([[500, 'x'], [503, 'The gold partner is not answering'], [429, 'Too many tries']])('stays open after %i', async (status, message) => {
+  it.each([[500, 'x'], [503, 'The gold partner is not answering'], [429, 'Too many tries'], [503, 'Selling is not open yet']])('stays open after %i', async (status, message) => {
     const store = signedIn();
     backend.answers[BUY] = () => [status, {}, message];
     expect((await run(store)).status).toBe('PENDING');
@@ -167,14 +167,15 @@ describe('a trade', () => {
   });
   it('is refused, not left open, while selling is switched off', async () => {
     const store = signedIn();
-    backend.answers[SELL] = () => [503, {}, 'Selling is not open yet'];
-    expect(await run(store, sell)).toMatchObject({status: 'REFUSED', message: 'Selling is not open yet'});
+    backend.answers[SELL] = () => [503, {code: 'SELL_CLOSED'}, 'x'];
+    expect(await run(store, sell)).toMatchObject({status: 'REFUSED', code: 'SELL_CLOSED'});
     expect(open(store)).toBeUndefined();
-    // For a repeated sale that says nothing about the first try.
+    // A repeat would have returned the first sale, so there is none.
     backend.answers[SELL] = offline;
     await run(store, sell);
-    backend.answers[SELL] = () => [503, {}, 'Selling is not open yet'];
-    expect((await store.dispatch(checkTrade()).unwrap())?.status).toBe('PENDING');
+    backend.answers[SELL] = () => [503, {code: 'SELL_CLOSED'}, 'x'];
+    expect((await store.dispatch(checkTrade()).unwrap())?.status).toBe('REFUSED');
+    expect(open(store)).toBeUndefined();
   });
   it('opens KYC when the PAN is missing, but reading does not', async () => {
     const onKyc = jest.fn();
@@ -216,6 +217,22 @@ describe('a coin order', () => {
     expect((await store.dispatch(checkCoinOrder()).unwrap())?.status).toBe('DONE');
     const [a, b] = sent('/v1/gold/coins/orders');
     expect(b).toEqual(a);
+  });
+  it.each([422, 503])('that was not completed (%i) is over, and the next one has a new id', async status => {
+    backend.answers[ORDER] = () => [status, {code: 'NOT_COMPLETED'}, 'Not completed'];
+    const store = signedIn();
+    expect(await store.dispatch(placeCoinOrder(coins)).unwrap()).toMatchObject({status: 'REFUSED', code: 'NOT_COMPLETED', message: 'Not completed'});
+    backend.answers[ORDER] = () => [201, placed];
+    await store.dispatch(placeCoinOrder(coins));
+    const [a, b] = sent('/v1/gold/coins/orders');
+    expect(a.request_id).not.toBe(b.request_id);
+  });
+  it('that was cancelled in the meantime still answers 201', async () => {
+    backend.answers[ORDER] = offline;
+    const store = signedIn();
+    await store.dispatch(placeCoinOrder(coins));
+    backend.answers[ORDER] = () => [201, {...placed, status: 'CANCELLED'}];
+    expect(await store.dispatch(checkCoinOrder()).unwrap()).toMatchObject({status: 'FAILED', item: {status: 'CANCELLED'}});
   });
   it('that is PENDING is followed up by its order id', async () => {
     backend.answers[ORDER] = () => [202, {...placed, status: 'PENDING'}];

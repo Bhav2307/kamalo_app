@@ -11,7 +11,7 @@ import {digitalGoldActions} from '../../features/digitalGold/slice';
 import {checkCoinOrder, loadGoldHome, placeCoinOrder} from '../../features/digitalGold/thunks';
 import type {CoinOrder, GoldCoin, Metal, OrderItem, Outcome} from '../../features/digitalGold/types';
 import {loadWallet} from '../../features/wallet/thunks';
-import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
+import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {radius, size, space} from '../../theme';
 import {fmtDateTime, money} from '../../utils/format';
@@ -34,6 +34,7 @@ const Totals = ({items}: {items: OrderItem[]}) => {
 };
 
 const CoinCard = ({coin, quantity, full, onChange}: {coin: GoldCoin; quantity: number; /** No other kind of coin fits in the order. */ full: boolean; onChange: (n: number) => void}) => {
+  const t = useT();
   const canAdd = quantity < MAX_PER_COIN && !(full && quantity === 0);
   return (
     <Card>
@@ -42,9 +43,9 @@ const CoinCard = ({coin, quantity, full, onChange}: {coin: GoldCoin; quantity: n
         right={<View />} />
       <Row label="Making and delivery" value={money(coin.price)} />
       <View style={styles.stepper}>
-        <Touch accessibilityLabel={`Remove one ${coin.name}`} disabled={!quantity} onPress={() => onChange(quantity - 1)} style={[styles.step, !quantity && styles.dim]}><Text variant="h2">−</Text></Touch>
+        <Touch accessibilityLabel={t(`Remove one ${coin.name}`)} disabled={!quantity} onPress={() => onChange(quantity - 1)} style={[styles.step, !quantity && styles.dim]}><Text variant="h2">−</Text></Touch>
         <Text variant="h3">{quantity}</Text>
-        <Touch accessibilityLabel={`Add one ${coin.name}`} disabled={!canAdd} onPress={() => onChange(quantity + 1)} style={[styles.step, !canAdd && styles.dim]}><Text variant="h2">+</Text></Touch>
+        <Touch accessibilityLabel={t(`Add one ${coin.name}`)} disabled={!canAdd} onPress={() => onChange(quantity + 1)} style={[styles.step, !canAdd && styles.dim]}><Text variant="h2">+</Text></Touch>
       </View>
     </Card>
   );
@@ -116,6 +117,7 @@ export const CoinCheckoutScreen = ({navigation, route}: ScreenProps<'CoinCheckou
   const dispatch = useAppDispatch();
   const toast = useToast();
   const balance = useAppSelector(s => s.wallet.bal);
+  const hasPan = useAppSelector(s => s.auth.kyc !== 'none');
   const {home} = useAppSelector(selectDigitalGold);
   const {items: addresses, error: addressError, load: loadAddresses} = useAddresses();
   const [items, setItems] = useState(route.params.items);
@@ -166,7 +168,7 @@ export const CoinCheckoutScreen = ({navigation, route}: ScreenProps<'CoinCheckou
     running.current = false;
     setBusy(false);
     if (out.status === 'REFUSED') {
-      if (out.code === 'CLOSED' || out.code === 'DELIVERY_CLOSED') {setClosed(true);}
+      if (out.code === 'DELIVERY_CLOSED') {setClosed(true);}
       setStep('address');
       setMessage(out.message ?? messages.unknown);
       return;
@@ -188,6 +190,7 @@ export const CoinCheckoutScreen = ({navigation, route}: ScreenProps<'CoinCheckou
       </Card>
       {step === 'address' ? (
         <>
+          {hasPan ? null : <><Text color="bad">Verify your PAN to order coins.</Text><Button variant="ghost" label="Verify PAN" onPress={() => navigation.navigate('Kyc')} /></>}
           {lacking ? (
             <><Text color="bad">You have {grams(home![lacking])} of {METAL_NAME[lacking]}</Text><Button variant="ghost" label={`Buy ${METAL_NAME[lacking]}`} onPress={() => navigation.navigate('GoldTrade', {side: 'buy', metal: lacking})} /></>
           ) : null}
@@ -199,7 +202,7 @@ export const CoinCheckoutScreen = ({navigation, route}: ScreenProps<'CoinCheckou
           ))}</Card> : null}
           {addresses && addresses.length < MAX_ADDRESSES ? <Button variant="link" label="Add address" icon="plus" onPress={() => navigation.navigate('GoldAddressForm')} /> : null}
           {message ? <Text color="bad">{message}</Text> : null}
-          {closed ? null : <Button label="Continue" loading={busy} disabled={!home || !!lacking || short} onPress={next} />}
+          {closed ? null : <Button label="Continue" loading={busy} disabled={!hasPan || !home || !!lacking || short} onPress={next} />}
         </>
       ) : address ? (
         <>

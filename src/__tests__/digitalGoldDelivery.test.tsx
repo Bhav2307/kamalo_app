@@ -54,7 +54,7 @@ const G = {sku: 'G1', name: 'Gold half', metal: 'gold', grams: 0.5, purity: '99.
 const S = {sku: 'S1', name: 'Silver ten', metal: 'silver', grams: 10, purity: '99.9', price: 300, image: null};
 const HOME1 = {id: 'A1', name: 'Asha Verma', phone: '9000000777', address: '12 MG Road, Pune', pincode: '411038'};
 const placed = (o: object = {}) => ({order_id: 'GC1', status: 'PLACED', items: [{...G, quantity: 1}], gold_grams: 0.5, silver_grams: 0, charges: 300, address: HOME1, courier: null, tracking_number: null, at: '2026-12-30T10:00:00Z', balance: 950, ...o});
-const go = async (name: 'GoldCoins' | 'GoldAddresses' | 'CoinOrders') => {await open(); await act(async () => {navigationRef.navigate(name);}); await flush();};
+const go = async (name: 'GoldCoins' | 'GoldAddresses' | 'CoinOrders', kyc?: string) => {await open(kyc); await act(async () => {navigationRef.navigate(name);}); await flush();};
 const back = async () => {await act(async () => {navigationRef.goBack();}); await flush();};
 const checkout = async () => {await go('GoldCoins'); await press('Add one Gold half'); await press('Continue');};
 const offline = () => {throw new Error('offline');};
@@ -100,6 +100,14 @@ describe('ordering', () => {
     await press('Buy Digital Gold');
     expect(route()).toBe('GoldTrade');
   });
+  it('needs the PAN', async () => {
+    await go('GoldCoins', 'none');
+    await press('Add one Gold half');
+    await press('Continue');
+    expect(text()).toContain('Verify your PAN to order coins.');
+    await press('Verify PAN');
+    expect(route()).toBe('Kyc');
+  });
   it('needs an address, and picks the one that was just added', async () => {
     const list: object[] = [HOME1, {...HOME1, id: 'A2', name: 'Ravi'}];
     server.answers[ADDRESSES] = () => [200, [...list]];
@@ -133,7 +141,7 @@ describe('ordering', () => {
     expect(text()).toContain('no longer on sale');
   });
   it('hides the button while delivery is not open', async () => {
-    server.answers[ORDER] = () => [503, {}, 'Coin delivery is not open yet'];
+    server.answers[ORDER] = () => [503, {code: 'DELIVERY_CLOSED'}, 'Coin delivery is not open yet'];
     await checkout();
     await press('Continue');
     await press('Place order');

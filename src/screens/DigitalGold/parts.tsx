@@ -35,7 +35,7 @@ export const Prices = ({home}: {/** Adds what the holding is worth. */ home?: Go
   );
 };
 
-/** The fields of the invoice are not settled yet, so whatever plain values the server sends are listed. */
+/** Augmont's data comes unchanged and we have no real sample yet, so whatever plain values it holds are listed. */
 export const Invoice = ({fetch}: {fetch: () => Promise<Record<string, unknown> | null>}) => {
   const [lines, setLines] = useState<[string, string][] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +46,7 @@ export const Invoice = ({fetch}: {fetch: () => Promise<Record<string, unknown> |
     try {
       const data = await fetch();
       setLines(Object.entries(data ?? {}).filter(([, v]) => (typeof v === 'string' && v !== '') || typeof v === 'number')
-        .map(([k, v]) => {const words = k.replace(/_/g, ' '); return [words.charAt(0).toUpperCase() + words.slice(1), String(v)];}));
+        .map(([k, v]) => {const words = k.replace(/_/g, ' ').replace(/([a-z\d])([A-Z])/g, (_, x, y) => `${x} ${y.toLowerCase()}`); return [words.charAt(0).toUpperCase() + words.slice(1), String(v)];}));
     } catch (e) {setError((e as Error).message);}
     setBusy(false);
   };

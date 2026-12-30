@@ -115,6 +115,17 @@ describe('opening the account', () => {
     expect(route()).toBe('DigitalGold');
     expect(text()).toContain('0 g');
   });
+  it('works for a user without an email', async () => {
+    const profile = server.answers['GET /v1/profile'];
+    server.answers['GET /v1/profile'] = b => {const [st, d] = profile(b) as [number, {user: object}]; return [st, {...d, user: {...d.user, email: null}}];};
+    server.answers[REGISTER] = () => {account(); return [201, {}];};
+    await openGold();
+    await press('Open gold account');
+    await type('PIN code', '411038');
+    await press('Augmont consent');
+    await press('Open account');
+    expect(calls(REGISTER)).toEqual([{consent: true, pincode: '411038'}]);
+  });
   it('shows why the server refused', async () => {
     server.answers[REGISTER] = () => [422, {}, 'PIN code is not served'];
     await openGold();

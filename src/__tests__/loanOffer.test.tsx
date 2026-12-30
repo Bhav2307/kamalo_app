@@ -217,8 +217,8 @@ it('shows the approved terms in place of what was applied for, and never says De
   const tree = await mount();
   await open('MyLoans');
   const text = textOf(tree);
-  ['₹1,80,000', '14% a year', '24 months', '₹16,162', '16.9%', '₹3,000', 'Portal Finance', 'Disbursed', 'Your loan has been paid out.'].forEach(x => expect(text).toContain(x));
-  ['₹3,00,000', '₹6,227', 'indicative', 'Defaulted', 'overdue'].forEach(x => expect(text).not.toContain(x));
+  ['₹1,80,000', '14% a year', '24 months', '₹16,162', '16.9%', '₹3,000', 'Portal Finance', 'Disbursed'].forEach(x => expect(text).toContain(x));
+  ['₹3,00,000', '₹6,227', 'indicative', 'Defaulted', 'overdue', 'Your loan has been paid out.'].forEach(x => expect(text).not.toContain(x));
   act(() => {tree.unmount();});
 });
 

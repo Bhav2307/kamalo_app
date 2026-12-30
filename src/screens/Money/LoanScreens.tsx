@@ -11,8 +11,7 @@ import {LoanApplication, LoanForm, LoanFormProduct, LoanOffer, LoanTerms} from '
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {size, space, Tone} from '../../theme';
-import type {PayRequest} from '../../types/models';
-import {digits, fmt, fmtDate, inr, money, months} from '../../utils/format';
+import {digits, fmtDate, inr, money, months} from '../../utils/format';
 import {ApiError} from '../../services/apiClient';
 import {isAadhaar, isAccountNumber, isEmail, isIfsc, isPan, messages} from '../../utils/validators';
 
@@ -216,20 +215,9 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
   );
 };
 
-const STAGES = ['Applied', 'Under review', 'Approved'
-  // , 'Disbursed'
-];
+const STAGES = ['Applied', 'Under review', 'Approved'];
 /** What the user reads in place of the server's status. An overdue loan is between the user and the lender. */
 const SHOWN: Record<string, string> = {Rejected: 'Not approved', Defaulted: 'Disbursed'};
-/** The server's own note never changes, so each status has its line here. */
-const STATUS_LINE: Record<string, string> = {
-  Applied: 'We have received your application.',
-  'Under review': 'A partner lender is reviewing your application.',
-  Approved: 'Your loan is approved. The payout is the next step.',
-  Disbursed: 'Your loan has been paid out.',
-  'Not approved': 'Your application was not approved.',
-  Closed: 'This loan application is closed.',
-};
 const BADGE_TONE: Record<string, Tone> = {'Not approved': 'bad'};
 
 const Stepper = ({at}: {at: number}) => (
@@ -243,11 +231,6 @@ const Stepper = ({at}: {at: number}) => (
   </View>
 );
 
-const feeRequest = (a: LoanApplication, fee: {amount: number; coins_back: number}): PayRequest => ({
-  kind: 'loan', title: 'Loan application fee', brand: null, amount: fee.amount, coins: fee.coins_back, noCoins: true,
-  server: {purpose: 'loan_fee', application: a.id},
-});
-
 const ApprovedTerms = ({terms: x}: {terms: LoanTerms}) => (
   <>
     <Row label="Loan approved amount" value={inr(x.amount)} />
@@ -259,16 +242,14 @@ const ApprovedTerms = ({terms: x}: {terms: LoanTerms}) => (
   </>
 );
 
-const ApplicationCard = ({a, onPay, onOpen, children}: {a: LoanApplication; onPay: (r: PayRequest) => void; onOpen?: () => void; children?: React.ReactNode}) => {
+const ApplicationCard = ({a, onOpen, children}: {a: LoanApplication; onOpen?: () => void; children?: React.ReactNode}) => {
   const status = SHOWN[a.status] ?? a.status;
   const at = STAGES.indexOf(status);
   const lender = a.terms?.lender || a.lender;
-  const fee = a.fee && a.fee.amount > 0 ? a.fee : null;
   return (
     <Card>
       <ListItem icon="money" tone="violet" title={a.loan_type} sub={a.id} onPress={onOpen} />
       {at >= 0 ? <Stepper at={at} /> : <View style={styles.badge}><Badge label={status} tone={BADGE_TONE[status]} /></View>}
-      {STATUS_LINE[status] ? <Text color="muted">{STATUS_LINE[status]}</Text> : null}
       {lender ? <Row label="Lender" value={lender} /> : null}
       {a.terms ? <ApprovedTerms terms={a.terms} /> : (
         <>
@@ -280,17 +261,11 @@ const ApplicationCard = ({a, onPay, onOpen, children}: {a: LoanApplication; onPa
         </>
       )}
       {children}
-      {/* {fee ? (
-        <>
-          <Text variant="small" color="muted">{fee.coins_back > 0 ? `Paying the fee is optional. You get ${fmt(fee.coins_back)} Coins back.` : 'Paying the fee is optional.'}</Text>
-          <Button label={`Pay ${money(fee.amount)}`} onPress={() => onPay(feeRequest(a, fee))} />
-        </>
-      ) : null} */}
     </Card>
   );
 };
 
-/** Reads again each time the screen comes back into view, so it is up to date after a payment. */
+/** Reads again each time the screen comes back into view, so it is up to date. */
 const useReload = (read: () => Promise<void>) => {
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -311,7 +286,7 @@ export const MyLoansScreen = ({navigation}: ScreenProps<'MyLoans'>) => {
     <ScreenLayout title="My loan applications" onBack={() => navigation.goBack()} onRefresh={pull} refreshing={refreshing}>
       {error ? <ErrorState title="Could not load your applications" text={error} onRetry={reload} /> : null}
       {list.map(a => (
-        <ApplicationCard key={a.id} a={a} onPay={request => navigation.navigate('Payment', {request})} onOpen={() => navigation.navigate('LoanDetails', {id: a.id})} />
+        <ApplicationCard key={a.id} a={a} onOpen={() => navigation.navigate('LoanDetails', {id: a.id})} />
       ))}
       {list.length || error ? null : loaded
         ? <EmptyState text="You have not applied for a loan yet." action="Apply for a loan" onAction={() => navigation.navigate('Loan')} />
@@ -329,7 +304,7 @@ export const LoanDetailsScreen = ({navigation, route}: ScreenProps<'LoanDetails'
     <ScreenLayout title="Loan application" onBack={() => navigation.goBack()} onRefresh={pull} refreshing={refreshing}>
       {error ? <ErrorState title="Could not load this application" text={error} onRetry={reload} /> : null}
       {a ? (
-        <ApplicationCard a={a} onPay={request => navigation.navigate('Payment', {request})}>
+        <ApplicationCard a={a}>
           <Row label="Occupation" value={a.occupation} />
           <Row label="Applied on" value={fmtDate(Date.parse(a.applied_at))} />
         </ApplicationCard>

@@ -66,7 +66,7 @@ beforeAll(() => {jest.useFakeTimers(); setTokenProvider(() => store.getState().a
 beforeEach(() => {server.seen.length = 0; mine = []; submitReply = [201, {...base, fee: {amount: 10, coins_back: 1000}}];});
 afterAll(() => {setFetch(null); setTokenProvider(() => null); jest.useRealTimers();});
 
-it('checks the form, submits it and pays the fee', async () => {
+it('checks the form and submits it, without asking for the fee', async () => {
   const tree = await mount();
   await open('Loan');
   await pick(tree, 'Personal loan');
@@ -105,21 +105,24 @@ it('checks the form, submits it and pays the fee', async () => {
   }]);
   expect(route()).toBe('LoanDetails');
   expect(JSON.stringify(store.getState())).not.toContain('123456789012');
+  // The server still offers the fee, but the app does not show it.
+  expect(textOf(tree)).not.toContain('Pay ₹');
+  expect(textOf(tree)).not.toContain('Paying the fee');
+  act(() => {tree.unmount();});
+});
 
+it('picks a method that can pay when the wallet holds too little', async () => {
+  const tree = await mount();
   server.answers['POST /v1/payments/quote'] = () => [200, {amount: 10, total: 10, coins_to_earn: 1000, wallet: {active: true, balance: 5}, methods: [{id: 'wallet', label: 'KAMALO Wallet'}, {id: 'upi', label: 'UPI'}]}];
-  await press(tree, 'Pay ₹10');
+  await open('Payment', {request: {kind: 'loan', title: 'Loan application fee', brand: null, amount: 10, coins: 1000, noCoins: true, server: {purpose: 'loan_fee', application: 'LN-1'}}});
   expect(route()).toBe('Payment');
   expect(textOf(tree)).toContain('Not enough wallet balance');
-  mine = [{...base, verification: 'paid'}];
   await press(tree, 'PAY ₹10');
   await flush();
   const intent = server.seen.find(c => c.path === '/v1/payments/intents')!.body;
   // The wallet comes first in the list but holds too little.
   expect(intent).toMatchObject({purpose: 'loan_fee', application: 'LN-1', method: 'upi', use_coins: false});
   expect(intent.request_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4/);
-  await press(tree, 'Done');
-  expect(route()).toBe('LoanDetails');
-  expect(textOf(tree)).not.toContain('Pay ₹10');
   act(() => {tree.unmount();});
 });
 
@@ -134,8 +137,20 @@ it('goes to My loans when an application for this loan type is already open', as
   expect(route()).toBe('MyLoans');
   expect(store.getState().notifications.toast).toContain('You already have an open application');
   const text = textOf(tree);
-  ['₹2,50,000', 'Pending', 'Your loan is approved', 'Not approved', 'Disbursed'].forEach(x => expect(text).toContain(x));
+  ['₹2,50,000', 'Pending', 'Approved', 'Not approved'].forEach(x => expect(text).toContain(x));
+  // The progress ends at Approved, and the status has no line of explanation.
+  ['Disbursed', 'Your loan is approved', 'Your application was not approved'].forEach(x => expect(text).not.toContain(x));
   expect(text).not.toContain('Pay ₹');
+  act(() => {tree.unmount();});
+});
+
+it('shows a loan that was paid out with a label instead of the progress', async () => {
+  mine = [{...base, status: 'Disbursed', approved_amount: 250000}];
+  const tree = await mount();
+  await open('MyLoans');
+  const text = textOf(tree);
+  expect(text).toContain('Disbursed');
+  expect(text).not.toContain('Under review');
   act(() => {tree.unmount();});
 });
 

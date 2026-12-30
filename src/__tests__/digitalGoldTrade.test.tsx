@@ -240,11 +240,11 @@ describe('receipt and history', () => {
   });
   it('shows the invoice, or that there is none yet', async () => {
     server.answers['GET /v1/gold/transactions'] = () => [200, [trade()]];
-    server.answers[`${TRADE}/invoice`] = () => [200, {invoice_number: 'INV-9', nested: {a: 1}, empty: null}];
+    server.answers[`${TRADE}/invoice`] = () => [200, {invoiceNumber: 'SANDBOX', invoice_date: '30-12-2026', nested: {a: 1}, empty: null}];
     await history();
     await press('Buy · Digital Gold');
     await press('Show invoice');
-    expect(text()).toContain('Invoice number | INV-9');
+    expect(text()).toContain('Invoice number | SANDBOX | Invoice date | 30-12-2026');
     expect(text()).not.toContain('Nested');
     server.answers[`${TRADE}/invoice`] = () => [200, {}];
     await act(async () => {navigationRef.goBack();});
