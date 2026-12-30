@@ -23,7 +23,7 @@ export interface LoanOffer {
   example?: Maybe<{amount: number; tenure: number; rate: number; emi: number; fee?: Maybe<number>; apr?: Maybe<number>}>;
   amount_min: number; amount_max: number; tenures: number[];
   fee_type?: Maybe<string>; fee_value?: Maybe<number>; fee_min?: Maybe<number>; fee_max?: Maybe<number>; doc_charge?: Maybe<number>;
-  prepay_charge?: Maybe<number>; penal_type?: Maybe<string>; penal_value?: Maybe<number>; bounce_charge?: Maybe<number>;
+  /** EMIs to pay before prepayment is allowed. */ prepay_after?: Maybe<number>; /** Percent of the amount prepaid. */ prepay_charge?: Maybe<number>; penal_type?: Maybe<string>; penal_value?: Maybe<number>; bounce_charge?: Maybe<number>;
   age_min?: Maybe<number>; age_max?: Maybe<number>; min_income?: Maybe<number>; min_cibil?: Maybe<number>;
   occupations: string[]; states: string[]; collateral?: Maybe<string>; documents?: Maybe<string[]>; features?: Maybe<string[]>;
   cooling_days?: Maybe<number>; kfs_url?: Maybe<string>;

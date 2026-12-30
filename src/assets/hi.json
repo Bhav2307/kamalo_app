@@ -989,5 +989,9 @@
  "Your application goes to {} first. If they can't take it, KAMALO may send it to another partner lender.": "आपका आवेदन पहले {0} को जाता है। अगर वे इसे नहीं ले पाते, तो KAMALO इसे किसी दूसरे पार्टनर लेंडर को भेज सकता है।",
  "Interest rate (indicative)": "ब्याज दर (अनुमानित)",
  "EMI (indicative)": "EMI (अनुमानित)",
- "Not approved": "मंज़ूर नहीं हुआ"
+ "Not approved": "मंज़ूर नहीं हुआ",
+ "Prepayment allowed": "समय से पहले भुगतान की अनुमति",
+ "After {n} EMI": "{0} EMI के बाद",
+ "After {n} EMIs": "{0} EMI के बाद",
+ "{n}% of the amount prepaid": "समय से पहले चुकाई गई राशि का {0}%"
 }

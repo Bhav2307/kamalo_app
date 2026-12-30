@@ -140,7 +140,8 @@ export const LoanOfferScreen = ({navigation, route}: ScreenProps<'LoanOffer'>) =
       <Card>
         <Text variant="title">Charges</Text>
         <Rows items={[['Processing fee', processingFee(o)], ['Document charge', has(o.doc_charge) ? money(o.doc_charge) : null],
-          ['Prepayment charge', has(o.prepay_charge) ? pct(o.prepay_charge) : null], ['Penal charge', cost(o.penal_type, o.penal_value, ' of the overdue EMI')],
+          ['Prepayment allowed', o.prepay_after ? `After ${o.prepay_after} EMI${o.prepay_after === 1 ? '' : 's'}` : null],
+          ['Prepayment charge', has(o.prepay_charge) ? `${pct(o.prepay_charge)} of the amount prepaid` : null], ['Penal charge', cost(o.penal_type, o.penal_value, ' of the overdue EMI')],
           ['Bounce charge', has(o.bounce_charge) ? money(o.bounce_charge) : null]]} />
       </Card>
       <Card>

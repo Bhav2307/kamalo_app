@@ -65,7 +65,7 @@ const offer = {
   id: 'OF1', title: 'Salaried personal loan', tag: 'New', loan_type: 'Personal loan', lender: {name: 'Portal Finance', rbi_registration: 'N-14.0001'},
   interest_type: 'Fixed', benchmark: '', method: 'Reducing balance', rate_min: 11.5, rate_max: 18, apr_from: 12.4, apr_to: 24.1,
   example: {amount: 100000, tenure: 12, rate: 11.5, emi: 8862, fee: 1500, apr: 15.2}, amount_min: 25000, amount_max: 400000, tenures: [12, 24],
-  fee_type: 'percent', fee_value: 1.5, fee_min: 999, fee_max: 10000, doc_charge: null, prepay_charge: 2, penal_type: 'percent', penal_value: 2, bounce_charge: null,
+  fee_type: 'percent', fee_value: 1.5, fee_min: 999, fee_max: 10000, doc_charge: null, prepay_after: 6, prepay_charge: 2, penal_type: 'percent', penal_value: 2, bounce_charge: null,
   age_min: 21, age_max: 58, min_income: 25000, min_cibil: 700, occupations: ['Salaried'], states: ['Maharashtra', 'Goa'], collateral: '', documents: [],
   features: ['f1', 'f2', 'f3', 'f4', 'f5'], cooling_days: 3, kfs_url: 'https://example.com/kfs.pdf',
 };
@@ -121,7 +121,7 @@ it('shows the offer with its disclosures and counts one tap', async () => {
   // The tap answers 404 here, and that is ignored.
   expect(server.seen.filter(c => c.path === `${OFFERS}/OF1/tap`)).toHaveLength(1);
   const text = textOf(tree);
-  ['N-14.0001', 'Fixed', 'Reducing balance', '11.5% to 18% a year', '₹8,862', '15.2%', '1.5% · ₹999 to ₹10,000', '2% of the overdue EMI', '21 to 58 years', '700 or more', 'Maharashtra · Goa', '3 days'].forEach(x => expect(text).toContain(x));
+  ['N-14.0001', 'Fixed', 'Reducing balance', '11.5% to 18% a year', '₹8,862', '15.2%', '1.5% · ₹999 to ₹10,000', 'After 6 EMIs', '2% of the amount prepaid', '2% of the overdue EMI', '21 to 58 years', '700 or more', 'Maharashtra · Goa', '3 days'].forEach(x => expect(text).toContain(x));
   ['Bounce charge', 'Document charge', 'Benchmark', 'Collateral', 'Documents'].forEach(x => expect(text).not.toContain(x));
   await press(tree, 'Key Fact Statement');
   expect(link).toHaveBeenCalledWith(offer.kfs_url);
@@ -228,7 +228,18 @@ it('shows offers in Hindi', async () => {
   expect(textOf(tree)).toContain('11.5% सालाना से शुरू');
   await tapCard(tree);
   const text = textOf(tree);
-  ['11.5% से 18% सालाना', '21 से 58 साल', '12 महीने · 24 महीने', '₹999 से ₹10,000', 'बकाया EMI का 2%', 'मुख्य तथ्य विवरण'].forEach(x => expect(text).toContain(x));
+  ['11.5% से 18% सालाना', '21 से 58 साल', '12 महीने · 24 महीने', '₹999 से ₹10,000', 'बकाया EMI का 2%', '6 EMI के बाद', 'समय से पहले चुकाई गई राशि का 2%', 'मुख्य तथ्य विवरण'].forEach(x => expect(text).toContain(x));
   await press(tree, 'आवेदन करें');
+  act(() => {tree.unmount();});
+});
+
+it.each([[null, null], [0, null], [1, 'After 1 EMI']])('shows when prepayment is allowed: %p', async (prepay_after, line) => {
+  offerReply = [200, {...offer, prepay_after}];
+  const tree = await mount();
+  await open('LoanOffer', {id: 'OF1'});
+  const parts = textOf(tree).split(' | ');
+  expect(parts).toContain('2% of the amount prepaid');
+  expect(parts.includes('Prepayment allowed')).toBe(!!line);
+  if (line) {expect(parts).toContain(line);}
   act(() => {tree.unmount();});
 });
