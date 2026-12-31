@@ -20,6 +20,9 @@ import {GoldInfoScreen} from '../screens/DigitalGold/InfoScreen';
 import * as Gt from '../screens/DigitalGold/TradeScreens';
 import {FincadoScreen} from '../screens/Fincado/FincadoScreen';
 import {HomeScreen} from '../screens/Home/HomeScreen';
+import {HuntCardSheet} from '../screens/Hunt/HuntCardSheet';
+import {HuntLeadersScreen, HuntRewardsScreen} from '../screens/Hunt/HuntLists';
+import {HuntScreen} from '../screens/Hunt/HuntScreen';
 import {KycScreen} from '../screens/Kyc/KycScreen';
 import * as Lo from '../screens/Money/LoanOfferScreens';
 import * as L from '../screens/Money/LoanScreens';
@@ -71,6 +74,7 @@ const screens = {
   NotificationSettings: N.NotificationSettingsScreen, Notifications: N.NotificationsScreen,
   Ledger: C.LedgerScreen, HowCoins: C.HowCoinsScreen, Vouchers: C.VouchersScreen, CoinTransfers: T.CoinTransfersScreen,
   Orders: Or.OrdersScreen, Transactions: Or.TransactionsScreen, OrderDetails: Or.OrderDetailsScreen, RefundStatus: Or.RefundStatusScreen,
+  Hunt: HuntScreen, HuntRewards: HuntRewardsScreen, HuntLeaders: HuntLeadersScreen,
   Help: Su.HelpScreen, Chat: Su.ChatScreen, TicketForm: Su.TicketFormScreen, Tickets: Su.TicketsScreen,
   Kyc: KycScreen, Wallet: W.WalletScreen, Card: Cd.CardScreen, CardRegister: Cd.CardRegisterScreen, CardLoads: Cd.CardLoadsScreen, CardTransactions: Cm.CardTransactionsScreen, Money: M.MoneyScreen, Loan: L.LoanScreen, LoanOffer: Lo.LoanOfferScreen, MyLoans: L.MyLoansScreen, LoanDetails: L.LoanDetailsScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
   DigitalGold: G.DigitalGoldScreen, GoldRegister: G.GoldRegisterScreen, GoldInfo: GoldInfoScreen, GoldTrade: Gt.GoldTradeScreen, GoldReceipt: Gt.GoldReceiptScreen, GoldHistory: Gt.GoldHistoryScreen,
@@ -80,7 +84,7 @@ const screens = {
 };
 const sheets = {
   OfferSheet: O.OfferSheet, ProductSheet: O.ProductSheet, MerchantSheet: O.MerchantSheet, RedeemSheet: O.RedeemSheet, VoucherSheet: C.VoucherSheet,
-  Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, CardLoad: Cd.CardLoadSheet, CardPin: Cm.CardPinSheet, CardBlock: Cm.CardBlockSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet,
+  Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, CardLoad: Cd.CardLoadSheet, CardPin: Cm.CardPinSheet, CardBlock: Cm.CardBlockSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet, HuntCard: HuntCardSheet,
 };
 
 export const isSheet = (name: string): boolean => name in sheets;

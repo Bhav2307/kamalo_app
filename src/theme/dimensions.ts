@@ -7,7 +7,7 @@ export const size = {
   icon: 20, iconSm: 16, iconLg: 26, iconBox: 40, button: 56, orb: 42, buttonSm: 36, input: 50, chip: 38, header: 74, back: 46, tile: 50, dotLine: 34, spotW: 113, spotH: 78,
   tabBar: 76, tabItem: 60, scanButton: 62, avatar: 56, coin: 26, coinLg: 52, coinXl: 96, switchW: 44, switchH: 26, knob: 20,
   progress: 7, dot: 8, hero: 176, disc: 190, discCoin: 132, rings: 360, loadBar: 120, maxWidth: 440, pinKey: 56, otpBox: 46, productCard: 170, offerCard: 226,
-  qrFrame: 230, border: 1, scratch: 104, light: 460,
+  qrFrame: 230, border: 1, scratch: 104, scratchCard: 180, wheel: 280, light: 460,
 } as const;
 export const screenPadding = space.lg;
 export const layout = { designWidth: 360, sheetMaxRatio: 0.88 } as const;

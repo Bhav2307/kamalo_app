@@ -3,12 +3,9 @@ import {BRANDS, PAY_METHODS, HOME_CONTENT, LIMITS} from '../data/catalog';
 import {toCommunity} from '../features/sync/mappers';
 import autoReducer, {autoActions} from '../features/auto/slice';
 
-const step = (id: string, title: string) => ({id, title});
-const four = ['a', 'b', 'c', 'd'].map(x => step(x, `Step ${x}`));
-
 describe('server-driven home content', () => {
   BRANDS.amz = {n: 'Amazon', c: 'Shopping', i: 'A'};
-  Object.assign(HOME_CONTENT, {ticker: ['Old line'], hunt: {reward: 1, steps: ['1', '2', '3', '4']}, drive: {reward: 2, steps: ['1', '2', '3', '4']}, deal: {offerId: 'amz', title: 'Old', text: '', cta: 'GO'}, welcomeBonus: 5});
+  Object.assign(HOME_CONTENT, {ticker: ['Old line'], deal: {offerId: 'amz', title: 'Old', text: '', cta: 'GO'}, welcomeBonus: 5});
   const keep = JSON.parse(JSON.stringify({content: HOME_CONTENT, limits: LIMITS, methods: PAY_METHODS}));
   afterEach(() => {
     Object.assign(HOME_CONTENT, JSON.parse(JSON.stringify(keep.content)));
@@ -16,21 +13,19 @@ describe('server-driven home content', () => {
     PAY_METHODS.splice(0, PAY_METHODS.length, ...keep.methods);
   });
 
-  it('replaces the ticker, hunt, drive, deal and welcome bonus', () => {
+  it('replaces the ticker, deal and welcome bonus', () => {
     applyCatalog({content: {
-      ticker: [{id: 't1', text: 'Only one'}], hunt: {reward_coins: 1500, steps: four}, drive: {reward_coins: 2500, steps: four},
+      ticker: [{id: 't1', text: 'Only one'}],
       deal_of_the_day: {offer_id: 'amz', title: 'Deal', text: 'Amazon deal', cta: 'GO'}, welcome_bonus_coins: 1200,
     }});
     expect(HOME_CONTENT.ticker).toEqual(['Only one']);
-    expect(HOME_CONTENT.hunt).toEqual({reward: 1500, steps: ['Step a', 'Step b', 'Step c', 'Step d']});
-    expect(HOME_CONTENT.drive.reward).toBe(2500);
     expect(HOME_CONTENT.deal).toEqual({offerId: 'amz', title: 'Deal', text: 'Amazon deal', cta: 'GO'});
     expect(HOME_CONTENT.welcomeBonus).toBe(1200);
   });
 
   it('keeps what it has for empty, short or invalid data', () => {
     applyCatalog({content: {
-      ticker: [], hunt: {reward_coins: -1, steps: four.slice(0, 3)}, drive: {steps: [...four.slice(0, 3), step('x', '')]},
+      ticker: [],
       deal_of_the_day: {offer_id: 'unknown', title: 'Deal', text: '', cta: ''}, welcome_bonus_coins: 0,
     }});
     expect(HOME_CONTENT).toEqual(keep.content);

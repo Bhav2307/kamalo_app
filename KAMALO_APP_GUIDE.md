@@ -121,6 +121,7 @@ Rebuild after changing `.env`. Never put secrets there.
 ## 4. Where the data comes from
 - `loadHome` fetches the catalogue: banners, offers, boosters, gift cards, products, merchants, billers, plans, auto-pay items, FAQs, `/v1/config`, `/v1/catalog/categories` and `/v1/home/content`. `applyCatalog` in [src/features/home/catalog.ts](src/features/home/catalog.ts) puts them into the lists of `src/data/catalog.ts`.
 - `syncFromServer` fetches the user's data: profile, Coins, orders, wallet, mandates, card, loans, shop, notifications, tickets, community, payment methods, Coin split and journey. One failing call does not stop the others.
+- The treasure hunt (`GET /v1/hunt`, [src/features/hunt/](src/features/hunt/)) is read with the user's data, after every payment, spin and opened card, and each time its screen opens. The server picks every reward. The daily goal pays by itself, so there is no claim call for it. `clueLink` in [links.ts](src/features/hunt/links.ts) says which screen a clue opens; a name it does not know is shown without a button.
 - Content lists start empty. If the server sends nothing, the screen shows an empty state, never made-up content.
 - Only settings that forms need have a default (limits, quick amounts, interests, languages, ticket topics, Coin rules). `/v1/config` overwrites them.
 - A banner opens what its `action` says: `offer:<id>`, `booster:<id>`, `tab:<Shop|Auto|Fincado>` or `screen:<name>`. Without an action it opens the shop.

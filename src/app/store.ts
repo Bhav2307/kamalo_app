@@ -5,6 +5,7 @@ import business from '../features/business/slice';
 import card from '../features/card/slice';
 import digitalGold from '../features/digitalGold/slice';
 import home from '../features/home/slice';
+import hunt from '../features/hunt/slice';
 import loans from '../features/loans/slice';
 import notifications from '../features/notifications/slice';
 import orders from '../features/orders/slice';
@@ -12,7 +13,7 @@ import rewards from '../features/rewards/slice';
 import support from '../features/support/slice';
 import wallet from '../features/wallet/slice';
 
-const combined = combineReducers({auth, auto, business, card, digitalGold, home, loans, notifications, orders, rewards, support, wallet});
+const combined = combineReducers({auth, auto, business, card, digitalGold, home, hunt, loans, notifications, orders, rewards, support, wallet});
 export type RootState = ReturnType<typeof combined>;
 
 /** Slices that survive a restart. Only the last four digits of the card are ever known to the app. Temporary things (chat, banner, loading flags) start fresh. */

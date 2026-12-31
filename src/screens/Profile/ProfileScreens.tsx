@@ -1,8 +1,8 @@
 import React, {memo, useDeferredValue, useEffect, useState} from 'react';
 import {useNavigation} from '@react-navigation/native';
-import {StyleSheet, View} from 'react-native';
+import {Share, StyleSheet, View} from 'react-native';
 import {Avatar, Badge, Button, IconBox, Pop, Reveal, Text} from '../../components/atoms';
-import {Card, FormField, ListItem, Stat, StatRow} from '../../components/molecules';
+import {Card, FormField, ListItem, Row, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import type {RootState} from '../../app/store';
@@ -160,17 +160,24 @@ const REFER_STEPS = [['send', '1. Share your link'], ['user', '2. Your friend jo
 export const ReferSheet = ({navigation}: ScreenProps<'ReferSheet'>) => {
   const toast = useToast();
   const code = useAppSelector(s => s.auth.referralCode);
-  const [server, setServer] = useState<{url: string; joined: number} | null>(null);
+  const [server, setServer] = useState<{url: string; joined: number; text: string} | null>(null);
   useEffect(() => {
-    getReferral().then(r => setServer({url: r.links?.[0]?.url ?? '', joined: r.joined})).catch(() => {});
+    getReferral().then(r => setServer({url: r.url || r.links?.[0]?.url || '', joined: r.joined, text: r.share_text ?? ''})).catch(() => {});
   }, []);
   const base = APP_SETTINGS.links.referralBase;
   const link = server?.url || (base && code ? `${base}/${code}` : '');
+  const share = () => {
+    const text = server?.text || APP_SETTINGS.links.shareText;
+    // A friend who gets the text must also get the link.
+    Share.share({message: text.includes(link) ? text : `${text} ${link}`.trim()}).catch(() => {});
+  };
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       <Text variant="h3">Refer & Earn</Text>
       <Card><Text variant="title">{link || 'Your link is not ready yet'}</Text>{server ? <Text color="muted">{server.joined} joined with your link</Text> : null}</Card>
-      <Button label="Copy" disabled={!link} onPress={() => {copy(link); toast('Link copied');}} />
+      {code ? <Row label="Your referral code" value={code} /> : null}
+      <Button label="Share" icon="send" disabled={!link} onPress={share} />
+      <Button variant="ghost" label="Copy" disabled={!link} onPress={() => {copy(link); toast('Link copied');}} />
       {REFER_STEPS.map(([icon, title], i) => <ListItem key={title} title={title} left={<Pop index={i * 3}><IconBox name={icon} tone="copper" /></Pop>} />)}
     </SheetLayout>
   );

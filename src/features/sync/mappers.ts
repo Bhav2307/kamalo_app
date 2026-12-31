@@ -51,7 +51,7 @@ export const toBusiness = (s: ServerShop): Business => ({
 
 const CATS: NotifCat[] = ['offers', 'coins', 'payments', 'auto'];
 const SCREENS: Record<string, string> = {
-  business: 'Business', orders: 'Orders', ledger: 'Ledger', wallet: 'Wallet', card: 'Card', kyc: 'Kyc', auto: 'Tabs', support: 'Help', tickets: 'Tickets', notifications: 'Notifications',
+  business: 'Business', orders: 'Orders', ledger: 'Ledger', wallet: 'Wallet', card: 'Card', kyc: 'Kyc', auto: 'Tabs', support: 'Help', tickets: 'Tickets', notifications: 'Notifications', hunt: 'Hunt',
 };
 export const toNotice = (n: ServerNotice): Notice => {
   const t = n.target;

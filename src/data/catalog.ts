@@ -8,8 +8,8 @@ import type {GradientName} from '../theme';
 /** Home and Fincado texts (GET /v1/home/content). */
 export interface DealOfTheDay {offerId: string; title: string; text: string; cta: string}
 export const HOME_CONTENT: {
-  ticker: string[]; hunt: {reward: number; steps: string[]}; drive: {reward: number; steps: string[]}; deal: DealOfTheDay | null; welcomeBonus: number;
-} = {ticker: [], hunt: {reward: 0, steps: []}, drive: {reward: 0, steps: []}, deal: null, welcomeBonus: 0};
+  ticker: string[]; deal: DealOfTheDay | null; welcomeBonus: number;
+} = {ticker: [], deal: null, welcomeBonus: 0};
 
 /** Payment methods (GET /v1/payments/methods). The order is the display order. */
 export type PayMethodId = 'upi' | 'wallet' | 'card' | 'netbanking';

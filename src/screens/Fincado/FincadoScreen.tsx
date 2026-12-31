@@ -1,8 +1,7 @@
 import React, {memo, useCallback, useMemo} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
-import {shallowEqual} from 'react-redux';
-import {Button, CoinFlip, CountUp, IconBox, Pop, ProgressBar, Reveal, Text} from '../../components/atoms';
+import {Button, CoinFlip, CountUp, ProgressBar, Reveal, Text} from '../../components/atoms';
 import {Card, ListItem, Row, Section, Stat, StatRow} from '../../components/molecules';
 import {APP_SETTINGS, BOOSTERS, COMMUNITY_EMPTY, HOME_CONTENT} from '../../data/catalog';
 import {selectCommunity} from '../../features/auto/selectors';
@@ -11,7 +10,7 @@ import {noticeActions} from '../../features/notifications/slice';
 import {useAppDispatch, useAppSelector} from '../../hooks';
 import {size, space} from '../../theme';
 import {copy} from '../../utils/clipboard';
-import {coinValue, fmt, inr} from '../../utils/format';
+import {coinValue, days as inDays, fmt, inr} from '../../utils/format';
 import {GOLD, hasSilver, SILVER, silverPct, toSilver} from '../../utils/rules';
 import {TabShell} from '../shared/TabShell';
 
@@ -129,27 +128,9 @@ const Split = memo(() => {
   return breakdown?.length ? <Reveal><Card><Text variant="title">Coin split</Text>{breakdown.map(b => <Row key={b.key} label={b.label} value={`${b.percent}%`} />)}</Card></Reveal> : null;
 });
 
-/** The new key makes the check pop up when a step is done. */
-const Step = memo(({title, done}: {title: string; done: boolean}) => (
-  <ListItem title={title} left={<Pop key={done ? 'done' : 'open'} index={0}><IconBox name={done ? 'check' : 'target'} tone={done ? 'good' : 'muted'} s={size.iconBox - space.sm} round /></Pop>} />
-));
-const Drive = memo(() => {
-  const drive = useAppSelector(s => s.rewards.drive, shallowEqual);
-  useCatalogAt();
-  const {steps, reward} = HOME_CONTENT.drive;
-  return steps.length ? (
-    <Reveal><Section title="Today's Drive">
-      <Card>
-        <Text color="muted">{drive.filter(Boolean).length}/{steps.length} · finish all for {fmt(reward)} Coins</Text>
-        {steps.map((d, i) => <Step key={d} title={d} done={!!drive[i]} />)}
-      </Card>
-    </Section></Reveal>
-  ) : null;
-});
-
 const Streak = memo(() => {
   const streak = useAppSelector(s => s.rewards.streak);
-  return <Reveal><Card><Text variant="title">Your weekly streak</Text><Text variant="h2" color="copperDot">{streak} weeks</Text></Card></Reveal>;
+  return <Reveal><Card><Text variant="title">Your streak</Text><Text variant="h2" color="copperDot">{inDays(streak)}</Text></Card></Reveal>;
 });
 
 const Deal = memo(() => {
@@ -213,7 +194,6 @@ export const FincadoScreen = () => (
     <NextAction />
     <Totals />
     <Split />
-    <Drive />
     <Streak />
     <Deal />
     <Community />

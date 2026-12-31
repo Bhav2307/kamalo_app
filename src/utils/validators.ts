@@ -1,6 +1,12 @@
 export const isMobile = (v: string): boolean => /^[6-9]\d{9}$/.test(v);
 /** A DTH subscriber ID. */
 export const isSubscriberId = (v: string): boolean => /^\d{8,15}$/.test(v);
+/** The code itself, or the end of an invite link that was pasted. */
+export const referralCode = (v: string): string => {
+  const typed = v.trim();
+  const named = /[?&](?:ref|code|referral|referral_code)=([^&#]+)/i.exec(typed);
+  return (named?.[1] ?? typed.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop() ?? '').replace(/[^a-z0-9_-]/gi, '').toUpperCase();
+};
 export const isPan = (v: string): boolean => /^[A-Z]{5}\d{4}[A-Z]$/.test(v.toUpperCase());
 export const isAadhaar = (v: string): boolean => /^\d{12}$/.test(v);
 /** The 5th character of an IFSC is always zero. */
@@ -73,6 +79,8 @@ export const messages = {
   coinOrderUnknown: 'We could not confirm this order yet. It will not be placed twice.',
   coinOrderDone: 'Your earlier coin order was placed.',
   coinOrderNotDone: 'Your earlier coin order was not placed.',
+  spinUnknown: 'We could not confirm this spin. Check your past rewards before you spin again.',
+  cardUnknown: 'We could not confirm this. Try again: the card will not be paid twice.',
   ticket: 'Add a few more details (at least 10 characters)',
   shopUpi: 'UPI ID looks like name@bank',
 } as const;

@@ -97,7 +97,7 @@ export const pay = createAsyncThunk<PayResult | PayReview, PayInput, {state: Roo
       dispatch(ordersActions.upsert(order));
       // A refused recharge or bill still answers SUCCESS, because the money was taken. It has been refunded.
       const good = ok && provider !== 'failed';
-      return {txId: order.id, ok: good, amount: intent.total ?? paidTotal(order), coins: good ? res.coins_credited ?? res.order.coins : 0, ...(provider ? {provider} : {})};
+      return {txId: order.id, ok: good, amount: intent.total ?? paidTotal(order), coins: good ? res.coins_credited ?? res.order.coins : 0, ...(provider ? {provider} : {}), ...(good && res.hunt_card ? {huntCard: res.hunt_card} : {})};
     } finally {
       inFlight = false;
     }

@@ -40,9 +40,8 @@ export interface CatalogPayload {
   categories?: {shop?: string[]; mart?: string[]; synonyms?: Record<string, string>};
 }
 
-interface ServerStep {id: string; title: string}
 export interface HomeContentPayload {
-  ticker?: {id: string; text: string}[]; hunt?: {reward_coins?: number; steps?: ServerStep[]}; drive?: {reward_coins?: number; steps?: ServerStep[]};
+  ticker?: {id: string; text: string}[];
   deal_of_the_day?: {offer_id: string; title: string; text: string; cta: string} | null; welcome_bonus_coins?: number;
 }
 export interface ServerPayMethod {id: string; label?: string; enabled?: boolean; note?: string}
@@ -55,15 +54,10 @@ const swap = <T>(list: T[], next: T[] | undefined) => {if (next?.length) {list.s
 /** For content: an empty answer means there is nothing to show. */
 const replace = <T>(list: T[], next: T[] | undefined) => {if (next) {list.splice(0, list.length, ...next);}};
 
-/** The ticker takes 1 to 10 lines. The hunt and the drive need exactly 4 steps, because the server tracks 4 flags for each. */
+/** The ticker takes 1 to 10 lines. The treasure hunt is not read here: GET /hunt has its steps together with what is done. */
 const applyHomeContent = (h: HomeContentPayload | undefined): void => {
   if (!h) {return;}
   swap(HOME_CONTENT.ticker, h.ticker?.filter(t => !!t.text).slice(0, 10).map(t => t.text));
-  (['hunt', 'drive'] as const).forEach(k => {
-    const src = h[k];
-    if (src?.steps?.length === 4 && src.steps.every(x => !!x.title)) {HOME_CONTENT[k].steps.splice(0, HOME_CONTENT[k].steps.length, ...src.steps.map(x => x.title));}
-    if (positive(src?.reward_coins)) {HOME_CONTENT[k].reward = src.reward_coins;}
-  });
   const d = h.deal_of_the_day;
   if (d === null) {HOME_CONTENT.deal = null;} else if (d && d.offer_id in BRANDS && d.title) {HOME_CONTENT.deal = {offerId: d.offer_id, title: d.title, text: d.text ?? '', cta: d.cta || 'DO IT NOW'};}
   if (positive(h.welcome_bonus_coins)) {HOME_CONTENT.welcomeBonus = h.welcome_bonus_coins;}

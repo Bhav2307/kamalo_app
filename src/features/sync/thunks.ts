@@ -3,6 +3,8 @@ import type {RootState} from '../../app/store';
 import {authActions} from '../auth/slice';
 import {autoActions} from '../auto/slice';
 import {businessActions} from '../business/slice';
+import {getHunt} from '../hunt/api';
+import {huntActions} from '../hunt/slice';
 import {loanActions} from '../loans/slice';
 import {noticeActions} from '../notifications/slice';
 import {isOrder} from '../orders/selectors';
@@ -17,15 +19,14 @@ import {isNewest, outdate, startRead} from './order';
 import {toBreakdown, toJourney, toSegment, toBusiness, toCommunity, toLedger, toLoan, toMandate, toNotice, toTicket, toTransaction, toUser, toWallet, toWalletTxn} from './mappers';
 
 const done = (r: PromiseSettledResult<unknown>): boolean => r.status === 'fulfilled';
-const flags = (items?: {done: boolean}[]) => (items && items.length === 4 ? items.map(i => i.done) : undefined);
 
 type Store = {dispatch: Dispatch; getState: () => RootState};
-const PAID_PARTS = ['profile', 'rewards', 'orders', 'wallet'] as const;
+const PAID_PARTS = ['profile', 'rewards', 'orders', 'wallet', 'hunt'] as const;
 
 /** The parts that a payment, a refund or a Coin transfer can change. Returns how many calls worked. */
 const syncPaid = async (read: number, {dispatch, getState}: Store): Promise<number> => {
-  const [profile, balance, lots, ledger, missions, orders, wallet, passbook] = await Promise.allSettled([
-    server.getProfile(), server.getBalance(), server.getLots(), server.getLedger(), server.getMissions(), server.getTransactions(), server.getWallet(), server.getPassbook(),
+  const [profile, balance, lots, ledger, hunt, orders, wallet, passbook] = await Promise.allSettled([
+    server.getProfile(), server.getBalance(), server.getLots(), server.getLedger(), getHunt(), server.getTransactions(), server.getWallet(), server.getPassbook(),
   ]);
   // The user may have logged out while the calls were running. Their data must not come back.
   if (!getState().auth.token) {return 0;}
@@ -36,13 +37,9 @@ const syncPaid = async (read: number, {dispatch, getState}: Store): Promise<numb
     if (balance.status === 'fulfilled') {
       patch.goldEarn = balance.value.gold.earn; patch.community = balance.value.gold.silver_achievers; patch.streak = balance.value.streak.count;
     }
-    if (missions.status === 'fulfilled') {
-      patch.mission = flags(missions.value.treasure.items); patch.drive = flags(missions.value.drive.items);
-      if (!patch.mission) {delete patch.mission;}
-      if (!patch.drive) {delete patch.drive;}
-    }
     dispatch(rewardsActions.applyServer(patch));
   }
+  if (hunt.status === 'fulfilled' && isNewest('hunt', read)) {dispatch(huntActions.applyServer(hunt.value));}
   if (orders.status === 'fulfilled' && isNewest('orders', read)) {dispatch(ordersActions.applyServer(orders.value.map(toTransaction)));}
   if (wallet.status === 'fulfilled' && isNewest('wallet', read)) {
     dispatch(walletActions.applyServer(toWallet(wallet.value, passbook.status === 'fulfilled' ? passbook.value.map(toWalletTxn) : getState().wallet.txns)));

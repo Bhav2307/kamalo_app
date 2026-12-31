@@ -21,7 +21,7 @@ const answers: Record<string, (body: any) => [number, unknown]> = {
   'GET /v1/rewards/balance': () => [200, {gold: {earn: 0, silver_achievers: 63}, streak: {count: 5}}],
   'GET /v1/rewards/lots': () => [200, [{id: 'L1', source: 'HP Pay fuel', amount: 7850, left: 7350, earned_at: new Date(now).toISOString(), expires_at: new Date(Date.now() + 86400000 * 20).toISOString()}]],
   'GET /v1/rewards/ledger': () => [200, [{id: 'G1', kind: 'earn', coins: 7850, desc: 'HP Pay fuel', at: new Date(now).toISOString(), lots: []}]],
-  'GET /v1/missions': () => [200, {treasure: {items: [{done: true}, {done: false}, {done: false}, {done: false}]}, drive: {items: [{done: true}, {done: true}, {done: false}, {done: false}]}}],
+  'GET /v1/hunt': () => [200, {enabled: true, daily_goal: {completed: 1, total: 5, reward_coins: 3000, steps: [{id: 'signin', title: 'Sign in', done: true}]}}],
   'GET /v1/orders/transactions': () => [200, {items: [order]}],
   'GET /v1/wallet': () => [200, {active: true, balance: 1250, limit: 200000, added_this_month: 2000, people: [{id: 'rohan', name: 'Rohan Mehta'}]}],
   'GET /v1/wallet/passbook': () => [200, [{id: 'W1', kind: 'topup', title: 'Added from UPI', amount: 2000, at: new Date(now).toISOString()}]],
@@ -64,7 +64,8 @@ describe('against the backend', () => {
     const s = store.getState();
     expect(s.auth).toMatchObject({userId: 'u1', name: 'Test User', kyc: 'full', referralCode: 'AJSKY6V'});
     expect(balance(s.rewards.ledger)).toBe(7350);
-    expect(s.rewards).toMatchObject({streak: 5, community: 63, mission: [true, false, false, false], drive: [true, true, false, false]});
+    expect(s.rewards).toMatchObject({streak: 5, community: 63});
+    expect(s.hunt.data).toMatchObject({enabled: true, goal: {completed: 1, total: 5, coins: 3000}});
     expect(s.orders.items).toMatchObject([{id: 'TX1', title: 'HP Pay', amount: 1980, status: 'success'}]);
     expect(s.wallet).toMatchObject({bal: 1250, active: true, limit: 200000, addedThisMonth: 2000});
     expect(s.wallet).not.toHaveProperty('people'); // sample names, sent in test mode only

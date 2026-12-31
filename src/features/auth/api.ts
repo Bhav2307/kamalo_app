@@ -21,8 +21,8 @@ const toUser = (u: ApiUser): AuthUser => ({
   kyc: u.kyc === 'full' || u.kyc === 'min' ? u.kyc : 'none', panMasked: u.pan_masked ?? '', referralCode: u.referral_code ?? '',
   recentBrands: u.recent_brands ?? [], testMode: !!u.test_mode,
 });
-export const verifyOtp = async (phone: string, code: string, requestId: string | null): Promise<LoginResult> => {
-  const res = await api.post<VerifyResult>(endpoints.otpVerify, {phone, otp: code, request_id: requestId});
+export const verifyOtp = async (phone: string, code: string, requestId: string | null, referral?: string): Promise<LoginResult> => {
+  const res = await api.post<VerifyResult>(endpoints.otpVerify, {phone, otp: code, request_id: requestId, ...(referral ? {referral_code: referral} : {})});
   return {token: res.access_token ?? res.token ?? '', refreshToken: res.refresh_token ?? null, isNew: !!res.is_new, user: res.user ? toUser(res.user) : null};
 };
 export const verifyPan = (pan: string, dob: string) => api.post(endpoints.panVerify, {pan: pan.toUpperCase(), dob, consent: true});
@@ -82,4 +82,4 @@ interface OnboardingResult {user: ServerUser}
 export const updateProfile = (patch: {name?: string; email?: string; lang?: string; prefs?: Partial<AuthUser['prefs']>}) => api.put(endpoints.profile, patch);
 export const finishOnboardingRemote = (b: {name: string; lang: string; interests: string[]}) => api.post<OnboardingResult>(endpoints.onboarding, b);
 export const logoutRemote = () => api.post(endpoints.logout);
-export const getReferral = () => api.get<{code: string; joined: number; links: {title: string; url: string}[]}>(endpoints.referral);
+export const getReferral = () => api.get<{code: string; joined: number; url?: string; share_text?: string; links?: {title: string; url: string}[]}>(endpoints.referral);

@@ -13,12 +13,32 @@ const STEPS = 48;
 const clock = new Animated.Value(0);
 let users = 0;
 let still = false;
+/** How many open screens ask for lights that stand still. */
+let holds = 0;
 const run = (from: number) => {
   clock.setValue(from);
   Animated.timing(clock, {toValue: 1, duration: ROUND * (1 - from), easing: Easing.linear, useNativeDriver: true, isInteraction: false})
-    .start(({finished}) => {if (finished && users > 0) {run(0);}});
+    .start(({finished}) => {if (finished && users > 0 && !holds) {run(0);}});
 };
-const start = () => {if (users > 0 && !still) {clock.stopAnimation(v => run(v < 1 ? v : 0));}};
+const start = () => {
+  // The value arrives later, and by then a screen may have asked for still lights.
+  if (users > 0 && !still && !holds) {clock.stopAnimation(v => {if (users > 0 && !still && !holds) {run(v < 1 ? v : 0);}});}
+};
+/**
+ * Stops the lights where they are, for a screen with a lot to draw. Moving lights make the phone draw the whole screen again
+ * for every frame, also when nobody touches it. Call what it returns to let them drift on from the same place.
+ */
+export const holdLights = (): (() => void) => {
+  holds += 1;
+  if (holds === 1) {clock.stopAnimation();}
+  let held = true;
+  return () => {
+    if (!held) {return;}
+    held = false;
+    holds -= 1;
+    if (!holds) {start();}
+  };
+};
 /** Follows the "remove animations" setting of the phone. */
 const setStill = (on: boolean) => {
   if (on === still) {return;}

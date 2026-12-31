@@ -11,4 +11,4 @@ export interface PayInput {
 export interface Charges {amount: number; payable: number; platformFee: number; feeGst: number; total: number}
 export interface PayReview {review: Charges}
 /** `ok` is false for a recharge or bill that the operator refused, although the money was taken. The server refunds it. */
-export interface PayResult {txId: string; ok: boolean; amount: number; coins: number; provider?: ProviderStatus}
+export interface PayResult {txId: string; ok: boolean; amount: number; coins: number; provider?: ProviderStatus; /** The scratch card this payment earned. */ huntCard?: string}

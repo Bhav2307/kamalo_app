@@ -6,13 +6,14 @@ import {Card, ChipRow, EmptyState, ErrorState, ListItem, SearchBar, Section, Ske
 import {HeroCarousel} from '../../components/organisms/HeroCarousel';
 import {BoosterCarousel, OfferList, ProductList} from '../../components/organisms/OfferList';
 import {APP_SETTINGS, BOOSTERS, BRANDS, HERO, HeroSlide, HOME_CONTENT, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
+import {selectHunt} from '../../features/hunt/selectors';
 import {homeActions} from '../../features/home/slice';
 import {loadHome} from '../../features/home/thunks';
 import {syncFromServer} from '../../features/sync/thunks';
 import {selectCoins, selectExpiry} from '../../features/rewards/selectors';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import {colors, radius, size, space, Tone} from '../../theme';
-import {coinValue, fmt, inr} from '../../utils/format';
+import {coinValue, days, fmt, inr} from '../../utils/format';
 import {GOLD, hasSilver, SILVER, silverPct, toSilver} from '../../utils/rules';
 import {TabShell} from '../shared/TabShell';
 
@@ -323,18 +324,21 @@ const Mart = memo(() => {
   );
 });
 
+/** A short view of the treasure hunt. The whole of it is on its own screen. */
 const Hunt = memo(() => {
+  const go = useGo();
   const t = useT();
-  useCatalog();
-  const mission = useAppSelector(s => s.rewards.mission);
-  const {steps, reward} = HOME_CONTENT.hunt;
-  if (!steps.length) {return null;}
+  const goal = useAppSelector(s => selectHunt(s)?.goal);
+  const cards = useAppSelector(s => selectHunt(s)?.cards.length ?? 0);
+  if (!goal) {return null;}
   return (
     <Reveal>
       <Section title={t('KAMALO Treasure Hunt')}>
         <Card>
-          <Text color="muted">{mission.filter(Boolean).length}/{steps.length} done · complete all for {fmt(reward)} Coins</Text>
-          {steps.map((h, i) => <ListItem key={h} left={<IconBox name={mission[i] ? 'check' : 'target'} tone={mission[i] ? 'good' : 'muted'} s={size.iconBox - space.sm} round />} title={h} />)}
+          <Text color="muted">{goal.rewarded ? `Daily goal complete · ${fmt(goal.coins)} Coins added` : `${goal.completed}/${goal.total} done · complete all for ${fmt(goal.coins)} Coins`}</Text>
+          <ProgressBar pct={goal.total ? (goal.completed / goal.total) * 100 : 0} />
+          {cards ? <Text color="amber">Cards to open: {cards}</Text> : null}
+          <Button label="OPEN TREASURE HUNT" onPress={() => go.to('Hunt')} />
         </Card>
       </Section>
     </Reveal>
@@ -344,7 +348,7 @@ const Hunt = memo(() => {
 const Streak = memo(() => {
   const t = useT();
   const streak = useAppSelector(s => s.rewards.streak);
-  return <Reveal><Section title={t('Keep your KAMALO Streak')}><Card><Text variant="h2" color="copperDot">{streak} weeks</Text></Card></Section></Reveal>;
+  return <Reveal><Section title={t('Keep your KAMALO Streak')}><Card><Text variant="h2" color="copperDot">{days(streak)}</Text></Card></Section></Reveal>;
 });
 
 const Gold = memo(() => {

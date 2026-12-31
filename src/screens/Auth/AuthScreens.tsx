@@ -13,7 +13,7 @@ import {notify} from '../../features/notifications/thunks';
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {colors, radius, size, space} from '../../theme';
-import {isMobile, messages} from '../../utils/validators';
+import {isMobile, messages, referralCode} from '../../utils/validators';
 import {coinValue, fmt, inr} from '../../utils/format';
 import {LIFE_DAYS, RULES, SILVER} from '../../utils/rules';
 
@@ -22,10 +22,12 @@ export const LoginScreen = ({navigation}: ScreenProps<'Login'>) => {
   const {status} = useAppSelector(s => s.auth);
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /** Null until the user says that they have one. */
+  const [invite, setInvite] = useState<string | null>(null);
   const submit = async () => {
     if (!isMobile(phone)) {setError(messages.mobile); return;}
     const res = await dispatch(requestOtp(phone));
-    if (requestOtp.fulfilled.match(res)) {navigation.navigate('Otp');} else {setError(res.error.message ?? 'Could not send the code');}
+    if (requestOtp.fulfilled.match(res)) {navigation.navigate('Otp', {referral: referralCode(invite ?? '')});} else {setError(res.error.message ?? 'Could not send the code');}
   };
   return (
     <ScreenLayout>
@@ -36,6 +38,9 @@ export const LoginScreen = ({navigation}: ScreenProps<'Login'>) => {
       </View>
       <FormField label="+91 · Mobile number" keyboardType="number-pad" maxLength={10} value={phone} error={error}
         onChangeText={t => {setPhone(t.replace(/\D/g, '')); setError(null);}} onSubmitEditing={submit} />
+      {invite === null
+        ? <Button variant="link" label="Have a referral code?" onPress={() => setInvite('')} />
+        : <FormField label="Referral code (optional)" placeholder="Enter the code or paste the link" autoCapitalize="characters" autoCorrect={false} value={invite} onChangeText={setInvite} onSubmitEditing={submit} />}
       <Button label="Get OTP" loading={status === 'loading'} onPress={submit} />
       <Text variant="small" color="muted" center>By continuing you agree to the KAMALO Terms and Privacy Policy.</Text>
       <Text variant="small" color="faint" center>Bank-grade security</Text>
@@ -46,7 +51,7 @@ export const LoginScreen = ({navigation}: ScreenProps<'Login'>) => {
 /** Longest wait for the user's data after the code is accepted. The rest arrives while Home is open. */
 const LOGIN_WAIT_MS = 1500;
 
-export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
+export const OtpScreen = ({navigation, route}: ScreenProps<'Otp'>) => {
   const dispatch = useAppDispatch();
   const {phone, onboarded, name, status} = useAppSelector(s => s.auth);
   const [code, setCode] = useState('');
@@ -61,7 +66,7 @@ export const OtpScreen = ({navigation}: ScreenProps<'Otp'>) => {
     setCode(v);
     setError(null);
     if (v.length !== 6 || status === 'loading') {return;}
-    const res = await dispatch(confirmOtp({phone, code: v}));
+    const res = await dispatch(confirmOtp({phone, code: v, referral: route.params?.referral}));
     if (confirmOtp.rejected.match(res)) {setError(res.error.message ?? messages.otp); setCode(''); return;}
     const {user} = res.payload;
     const synced = dispatch(syncFromServer());

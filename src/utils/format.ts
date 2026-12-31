@@ -25,6 +25,9 @@ export const coinValue = (coins: number): number => coins / RULES.coinsPerRupee;
 /** A loan tenure: 1 month, 12 months. */
 export const months = (n: number): string => `${n} month${n > 1 ? 's' : ''}`;
 
+/** A streak: 1 day, 5 days. */
+export const days = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;
+
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmtDate = (ts: number): string => {
   const d = new Date(ts);
@@ -41,6 +44,8 @@ export const fmtDateTime = (ts: number): string => {
 /** YYYY-MM-DD for the server. It uses the local day: toISOString() would give the day before in India. */
 export const isoDate = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** The day in India as YYYY-MM-DD, whatever the time zone of the phone. */
+export const indiaDay = (now = Date.now()): string => new Date(now + 5.5 * 3600000).toISOString().slice(0, 10);
 export const uid = (prefix: string): string => prefix + Math.random().toString(36).slice(2, 8).toUpperCase() + String(Date.now()).slice(-4);
 /** A version 4 UUID, to tell one request from another. It is not a secret. */
 export const uuid = (): string => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {

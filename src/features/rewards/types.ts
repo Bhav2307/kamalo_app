@@ -6,5 +6,5 @@ export interface CoinTransfer {id: string; /** null when the server did not say.
 
 export interface RewardsState {
   preset: Preset; ledger: Ledger; goldEarn: number; community: number; streak: number; recent: string[];
-  mission: boolean[]; drive: boolean[]; /** null until the server has sent it. */ breakdown: CoinShare[] | null; journey: Journey | null; status: 'idle' | 'loading' | 'error'; error: string | null;
+  /** null until the server has sent it. */ breakdown: CoinShare[] | null; journey: Journey | null; status: 'idle' | 'loading' | 'error'; error: string | null;
 }

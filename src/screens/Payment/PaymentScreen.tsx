@@ -154,7 +154,8 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
           <Text color="muted">{money(result.amount)} paid</Text>
           <View style={styles.wide}>
             <ProgressBar pct={silverPct(coins)} />
-            <Button label={request.kind === 'giftcard' ? 'View gift card' : 'View receipt'} onPress={() => navigation.replace('OrderDetails', {id: result.txId})} />
+            {result.huntCard ? <Button label="Scratch your card" icon="gift" onPress={() => navigation.replace('HuntCard', {id: result.huntCard!})} /> : null}
+            <Button variant={result.huntCard ? 'ghost' : 'primary'} label={request.kind === 'giftcard' ? 'View gift card' : 'View receipt'} onPress={() => navigation.replace('OrderDetails', {id: result.txId})} />
             <Button variant="ghost" label="See my journey" onPress={() => navigation.popTo('Tabs', {screen: 'Fincado'})} />
             <Button variant="link" label="Done" onPress={() => navigation.goBack()} />
           </View>

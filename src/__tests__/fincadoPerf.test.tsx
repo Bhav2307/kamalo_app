@@ -5,8 +5,7 @@ import {NavigationContainer} from '@react-navigation/native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {Provider} from 'react-redux';
 import {makeStore} from '../app/store';
-import {HOME_CONTENT} from '../data/catalog';
-import {Pop, Reveal} from '../components/atoms';
+import {Reveal} from '../components/atoms';
 import {navigationRef} from '../navigation/ref';
 import {RootNavigator} from '../navigation/RootNavigator';
 import {FincadoScreen} from '../screens/Fincado/FincadoScreen';
@@ -17,7 +16,6 @@ jest.mock('react-native-safe-area-context', () => require('react-native-safe-are
 
 let store: ReturnType<typeof makeStore>;
 let tree: TestRenderer.ReactTestRenderer;
-const STEPS = ['Step0', 'Step1', 'Step2'];
 const setRewards = (change: object) => act(async () => {store.dispatch({type: 'app/hydrate', payload: {...store.getState(), rewards: {...store.getState().rewards, ...change}}});});
 const props = () => tree.root.findAll(n => (n.type as unknown) === 'Text').map(n => n.props as {children?: unknown});
 const wait = async (ms: number) => {await act(async () => {await jest.advanceTimersByTimeAsync(ms);});};
@@ -26,9 +24,8 @@ beforeEach(async () => {
   jest.useFakeTimers();
   setFetch(async () => ({ok: false, status: 404, json: async () => ({})}));
   store = makeStore();
-  HOME_CONTENT.drive = {...HOME_CONTENT.drive, steps: STEPS};
   store.dispatch({type: 'app/hydrate', payload: {...store.getState(), rewards: {
-    ...store.getState().rewards, streak: 3, drive: [false, false, false],
+    ...store.getState().rewards, streak: 3,
     ledger: {entries: [], lots: [{id: 'l', amt: 12345, left: 12345, earned: 1, exp: Date.now() + 1e10, src: 'x'}]},
   }}});
   await act(async () => {
@@ -56,17 +53,10 @@ it('draws nothing while the blocks come in and after they end', async () => {
 it('draws only the streak when the streak changes', async () => {
   const before = own();
   await setRewards({streak: 4});
-  expect(own().filter(p => !before.includes(p)).map(p => [p.children].flat().join(''))).toEqual(['Your weekly streak', '4 weeks']);
+  expect(own().filter(p => !before.includes(p)).map(p => [p.children].flat().join(''))).toEqual(['Your streak', '4 days']);
 });
-it('draws only the step that is done, and its check pops up', async () => {
+it('draws nothing again when a sync brings the same numbers', async () => {
   const before = own();
-  const pops = screen().findAllByType(Pop).map(p => p.props);
-  await setRewards({drive: [false, true, false]});
-  expect(own().filter(p => !before.includes(p)).map(p => p.children).filter(c => typeof c === 'string' && c.startsWith('Step'))).toEqual(['Step1']);
-  expect(screen().findAllByType(Pop).map(p => p.props).filter(p => !pops.includes(p))).toHaveLength(1);
-});
-it('draws nothing again when a sync brings the same steps', async () => {
-  const before = own();
-  await setRewards({drive: [false, false, false]});
+  await setRewards({streak: 3});
   expect(own().filter(p => !before.includes(p))).toEqual([]);
 });

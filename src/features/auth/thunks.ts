@@ -15,8 +15,8 @@ export const requestOtp = createAsyncThunk('auth/requestOtp', async (phone: stri
   const res = await authApi.sendOtp(phone);
   return {phone, requestId: res.request_id ?? null};
 });
-export const confirmOtp = createAsyncThunk<LoginResult, {phone: string; code: string}, {state: RootState}>(
-  'auth/confirmOtp', async ({phone, code}, {getState}) => authApi.verifyOtp(phone, code, getState().auth.requestId));
+export const confirmOtp = createAsyncThunk<LoginResult, {phone: string; code: string; referral?: string}, {state: RootState}>(
+  'auth/confirmOtp', async ({phone, code, referral}, {getState}) => authApi.verifyOtp(phone, code, getState().auth.requestId, referral));
 export const submitPan = createAsyncThunk('auth/submitPan', async ({pan, dob}: {pan: string; dob: string}) => {
   await authApi.verifyPan(pan, dob);
   return pan.toUpperCase();

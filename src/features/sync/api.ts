@@ -4,7 +4,6 @@ import type {ServerPayMethod} from '../home/catalog';
 import type {ServerBreakdown, ServerJourney, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWallet, ServerWalletEntry} from './types';
 
 interface Balance {gold: {earn: number; silver_achievers: number}; streak: {count: number}}
-interface Missions {treasure: {items: {done: boolean}[]}; drive: {items: {done: boolean}[]}}
 
 export const getProfile = () => api.get<{user: ServerUser; wallet_balance: number}>(endpoints.profile);
 export const getBalance = () => api.get<Balance>(endpoints.rewards);
@@ -12,7 +11,6 @@ export const getLots = () => api.get<ServerLot[]>(endpoints.lots);
 export const getLedger = () => api.get<ServerLedgerEntry[]>(endpoints.ledger);
 export const getBreakdown = () => api.get<ServerBreakdown>(endpoints.coinBreakdown);
 export const getJourney = () => api.get<ServerJourney>(endpoints.coinJourney);
-export const getMissions = () => api.get<Missions>(endpoints.missions);
 export const getTransactions = async (): Promise<ServerOrder[]> => (await api.get<{items: ServerOrder[]}>(endpoints.transactions)).items;
 export const getWallet = () => api.get<ServerWallet>(endpoints.wallet);
 export const getPassbook = () => api.get<ServerWalletEntry[]>(endpoints.passbook);

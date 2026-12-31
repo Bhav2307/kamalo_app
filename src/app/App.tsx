@@ -10,6 +10,7 @@ import {readNotice} from '../features/notifications/thunks';
 import {refreshAfterPush} from '../features/sync/onPush';
 import {syncFromServer} from '../features/sync/thunks';
 import {resumePayments} from '../features/orders/thunks';
+import {refreshHuntOnNewDay} from '../features/hunt/thunks';
 import {resumeDigitalGold} from '../features/digitalGold/thunks';
 import {loadHome} from '../features/home/thunks';
 import {useAppDispatch, useAppSelector} from '../hooks';
@@ -83,7 +84,7 @@ const Boot = () => {
 
   // Coming back to the app is a good moment to finish a payment or trade that was left unconfirmed.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', s => {if (s === 'active') {dispatch(resumePayments()); dispatch(resumeDigitalGold());}});
+    const sub = AppState.addEventListener('change', s => {if (s === 'active') {dispatch(resumePayments()); dispatch(resumeDigitalGold()); dispatch(refreshHuntOnNewDay());}});
     return () => sub?.remove();
   }, [dispatch]);
 

@@ -34,7 +34,7 @@ export interface Intent {
   /** Present when the money is collected through Razorpay checkout. A wallet payment has none. */
   razorpay?: RazorpayOrder | null;
 }
-export interface Confirmed {status?: string; /** Recharges and bills only. */ provider_status?: string | null; order?: ServerOrder; coins_credited?: number; coins_used?: number; balance?: number}
+export interface Confirmed {status?: string; /** Recharges and bills only. */ provider_status?: string | null; order?: ServerOrder; coins_credited?: number; coins_used?: number; balance?: number; /** The scratch card this payment earned. */ hunt_card?: string | null}
 
 /** The price with the platform fee and GST. Saves nothing on the server. */
 export const getQuote = async (purchase: Purchase) => api.post<Quote>(endpoints.paymentQuote, await resolve(purchase));

@@ -33,9 +33,10 @@ export const Button = ({label, onPress, variant = 'primary', small, disabled, lo
   );
 };
 const styles = StyleSheet.create({
-  base: {height: size.button, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl},
-  small: {height: size.buttonSm, paddingHorizontal: space.lg},
-  link: {height: size.buttonSm, paddingHorizontal: space.sm},
+  // The least height: a long label, or large text on the phone, takes a second line and is not cut off.
+  base: {minHeight: size.button, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl},
+  small: {minHeight: size.buttonSm, paddingHorizontal: space.lg},
+  link: {minHeight: size.buttonSm, paddingHorizontal: space.sm},
   wide: {flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingLeft: space.xxl, paddingRight: space.xs + space.xxs},
   row: {flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1},
   label: {flexShrink: 1},

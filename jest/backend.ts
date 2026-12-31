@@ -15,6 +15,17 @@ export const createBackend = ({onboarded = true} = {}) => {
   const orders: any[] = [];
   let shop: any = null;
   let intent: any = null;
+  /** The answer of GET /hunt for a new user. Tests change it to play a day. */
+  const hunt: any = {
+    enabled: true, min_amount: 50,
+    daily_goal: {completed: 1, total: 5, done: false, reward_coins: 3000, rewarded: false, steps: [
+      {id: 'signin', title: 'Sign in', done: true}, {id: 'txn', title: 'Make 1 transaction', done: false}, {id: 'coins', title: 'Earn 500 Coins', done: false},
+      {id: 'invite', title: 'Refer 1 friend', done: false}, {id: 'booster', title: 'Use one Booster', done: false}]},
+    spin: {status: 'free', payments_today: 0, payments_needed: 2, free_left: 1, slices: [{label: 'Better luck next time', coins: 0, color: '#9E9E9E'}, {label: '50 Coins', coins: 50, color: '#4CAF50'}]},
+    cards: [], clue: null,
+    week: {days: [28, 29, 30, 31].map(d => ({date: `2026-12-${d}`, paid: false})).concat([1, 2, 3].map(d => ({date: `2027-01-0${d}`, paid: false}))), paid_days: 0, goal: 5, reward_coins: 500, done: false},
+    squad: {paid_friends: 0, goal: 3, reward_coins: 1000, done: false}, streak: {count: 0, max: 0, done_today: false},
+  };
   const order = (o: object) => ({id: `TX${orders.length + 1}`, kind: 'giftcard', title: 'Amazon Gift Card', brand: 'amz', amount: 975, coins: 1500, coins_used: 0, status: 'success', method: 'UPI', revealed: false, has_code: true, at: iso(), ...o});
   const list = (items: unknown[]): Handler => () => [200, {items}];
 
@@ -24,6 +35,13 @@ export const createBackend = ({onboarded = true} = {}) => {
     'POST /v1/auth/logout': () => [200, {}],
     'POST /v1/profile/onboarding': b => {Object.assign(user, b, {onboarded: true}); lots.push({id: 'LW', source: 'Welcome', amount: 1000, left: 1000, earned_at: iso(), expires_at: iso(90)}); return [200, {user}];},
     'GET /v1/profile': () => [200, {user, wallet_balance: 1250}],
+    'GET /v1/hunt': () => [200, hunt],
+    'POST /v1/hunt/spin': () => {hunt.spin = {...hunt.spin, status: 'locked', free_left: 0}; return [200, {id: 'HRE1', type: 'spin', coins: 0, slice: 0, label: 'Better luck next time', free: true}];},
+    'POST /v1/hunt/rewards/HRC1/open': () => {hunt.cards = []; return [200, {id: 'HRC1', type: 'scratch', status: 'claimed', coins: 30,
+      clue: {text: 'Pay a bill or do a recharge', screen: 'bills', alternate: {text: 'Pay at a shop near you', screen: 'shops'}, expires_at: iso(2)}}, 'You won 30 Coins'];},
+    'GET /v1/hunt/rewards': () => [200, {items: [{id: 'HRC0', type: 'scratch', status: 'claimed', coins: 40, claimed_at: iso(-1)}]}],
+    'GET /v1/hunt/leaderboard': () => [200, {items: [{rank: 1, name: 'Asha', coins: 900}, {rank: 2, name: 'Test User', coins: 300, me: true}]}],
+    'GET /v1/hunt/paths': () => [200, {enabled: false}],
     'GET /v1/profile/referral': () => [200, {code: 'ABC', joined: 2, links: [{title: 'l', url: 'https://kamalo.test/j/ABC'}]}],
     'GET /v1/rewards/balance': () => [200, {gold: {earn: 0, silver_achievers: 0}, streak: {count: 2}}],
     'GET /v1/rewards/lots': () => [200, lots],
@@ -84,5 +102,5 @@ export const createBackend = ({onboarded = true} = {}) => {
     const [status, data, message]: Reply = found ? [200, reveal[2] ? {...found, revealed: true, code: 'AAAA-BBBB', pin: '1234'} : found] : answers[`${method} ${path}`]?.(body) ?? [404, {}, 'Not found'];
     return {ok: status < 300, status, json: async () => ({code: status, status: status < 300 ? 'T' : 'F', data, message: message ?? 'OK'})};
   };
-  return {fetch, answers, seen, order};
+  return {fetch, answers, seen, order, hunt};
 };
