@@ -1,25 +1,40 @@
 import React, {useState} from 'react';
 import {Button, Text} from '../../components/atoms';
-import {Band, Card, EmptyState, FormField, ListItem, Row, SearchBar, Section} from '../../components/molecules';
+import {Band, Card, EmptyState, ErrorState, FormField, ListItem, Row, SearchBar, Section, Skeleton} from '../../components/molecules';
 import {BillScan} from '../../components/organisms/BillScan';
 import {TransactionList} from '../../components/organisms/TransactionList';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {Biller, BILLERS, PLANS} from '../../data/catalog';
+import {loadHome} from '../../features/home/thunks';
 import {selectOrders} from '../../features/orders/selectors';
-import {useAppSelector, useT} from '../../hooks';
+import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {fetchBill as loadBill, ScannedBill, ServerBill} from '../../features/bills/api';
+import {size} from '../../theme';
 import {fmt, fmtDate, inr} from '../../utils/format';
 import {DAY} from '../../utils/rules';
 import {isMobile, isSubscriberId, messages} from '../../utils/validators';
 
+/** BILLERS is filled in place when the catalogue loads. The user can be here before that, so a screen that shows it has to listen. */
+const useBillersReady = (): boolean => {
+  useAppSelector(s => s.home.catalogAt);
+  return Object.keys(BILLERS).length > 0;
+};
+/** In the place of the billers while there are none: still loading, or failed. */
+const NoBillersYet = () => {
+  const dispatch = useAppDispatch();
+  const loading = useAppSelector(s => s.home.status === 'loading');
+  return loading ? <Skeleton height={size.hero} /> : <ErrorState title="Billers could not be loaded" text="Check your connection and try again." onRetry={() => dispatch(loadHome())} />;
+};
+
 export const BillsScreen = ({navigation}: ScreenProps<'Bills'>) => {
   const t = useT();
+  const ready = useBillersReady();
   const bills = useAppSelector(selectOrders).filter(x => x.kind === 'bill');
   return (
     <ScreenLayout title={t('Pay bills & recharge')} onBack={() => navigation.goBack()}>
       <Band g="teal" eyebrow="Bharat BillPay" title="Pay any bill. Earn Coins." text="Electricity, mobile, DTH and more." />
-      {Object.keys(BILLERS).length ? <Card>{Object.keys(BILLERS).map(c => <ListItem key={c} icon={c === 'Electricity' ? 'bolt' : c === 'Mobile' ? 'phone' : c === 'Water' ? 'drop' : c === 'Broadband' ? 'wifi' : 'receipt'} tone="sky" title={c} onPress={() => navigation.navigate('BillPay', {category: c})} />)}</Card> : <EmptyState text="Billers could not be loaded. Please try again later." />}
+      {ready ? <Card>{Object.keys(BILLERS).map(c => <ListItem key={c} icon={c === 'Electricity' ? 'bolt' : c === 'Mobile' ? 'phone' : c === 'Water' ? 'drop' : c === 'Broadband' ? 'wifi' : 'receipt'} tone="sky" title={c} onPress={() => navigation.navigate('BillPay', {category: c})} />)}</Card> : <NoBillersYet />}
       {bills.length ? <Section title="Recent bills"><TransactionList items={bills.slice(0, 3)} onPress={id => navigation.navigate('OrderDetails', {id})} /></Section> : null}
       <Card><Text variant="title">Never miss a due date</Text><Text color="muted">Put your bills on Auto KAMALO and earn every month.</Text><Button label="Set up Auto KAMALO" onPress={() => navigation.navigate('AutoAdd')} /></Card>
     </ScreenLayout>
@@ -28,6 +43,7 @@ export const BillsScreen = ({navigation}: ScreenProps<'Bills'>) => {
 
 export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
   const {category} = route.params;
+  const ready = useBillersReady();
   const mobile = category === 'Mobile';
   const [biller, setBiller] = useState<Biller | null>(null);
   const [amount, setAmount] = useState('');
@@ -73,7 +89,7 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
       {!biller ? (
         <>
           <SearchBar placeholder="Search billers" value={q} onChangeText={setQ} />
-          {list.length ? <Card>{list.map(b => <ListItem key={b.code} icon="receipt" title={b.name} onPress={() => setBiller(b)} />)}</Card> : <EmptyState text={BILLERS[category]?.length ? 'No billers match.' : 'No billers are available right now. Please try again later.'} />}
+          {list.length ? <Card>{list.map(b => <ListItem key={b.code} icon="receipt" title={b.name} onPress={() => setBiller(b)} />)}</Card> : !ready ? <NoBillersYet /> : <EmptyState text={BILLERS[category]?.length ? 'No billers match.' : 'No billers are available right now. Please try again later.'} />}
           <Button variant="link" label="All categories" onPress={() => navigation.navigate('Bills')} />
         </>
       ) : (

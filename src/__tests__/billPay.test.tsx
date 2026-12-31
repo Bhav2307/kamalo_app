@@ -127,6 +127,57 @@ describe('billers', () => {
   });
 });
 
+describe('billers that are not there yet', () => {
+  const openBills = async () => {await act(async () => {(navigationRef.navigate as (n: string) => void)('Bills');}); await flush();};
+  const failed = 'Billers could not be loaded';
+  /** A fresh start of the app: no catalogue, and the billers answer only when `arrive` is called. */
+  const start = () => {
+    Object.keys(BILLERS).forEach(k => {delete BILLERS[k];});
+    store = makeStore();
+    store.dispatch({type: 'auth/setTokens', payload: {accessToken: 'a', refreshToken: 'r'}});
+    let arrive: () => void = () => {};
+    const wait = new Promise<void>(r => {arrive = r;});
+    setFetch(async (u, i) => {if (u.includes('/bbps/billers')) {await wait;} return server.fetch(u, i);});
+    return arrive;
+  };
+  it.each([['Bills', openBills, 'DTH'], ['BillPay', () => open('Mobile'), 'Airtel']])('%s waits for them without an error, and shows them when they arrive', async (_, go, expected) => {
+    const arrive = start();
+    const tree = await mount();
+    act(() => {store.dispatch(loadHome());});
+    await go();
+    expect(textOf(tree)).not.toContain(failed);
+    expect(textOf(tree)).not.toContain('No billers are available');
+    expect(can(tree, expected)).toHaveLength(0);
+    arrive();
+    await flush();
+    expect(can(tree, expected).length).toBeGreaterThan(0);
+    act(() => {tree.unmount();});
+  });
+  it.each([['Bills', openBills, 'DTH'], ['BillPay', () => open('Mobile'), 'Airtel']])('%s offers Retry when they could not be loaded', async (_, go, expected) => {
+    start()();
+    const billersAnswer = server.answers['GET /v1/bbps/billers'];
+    server.answers['GET /v1/bbps/billers'] = () => [503, {}, 'Down'];
+    const tree = await mount();
+    await act(async () => {await store.dispatch(loadHome());});
+    await go();
+    expect(textOf(tree)).toContain(failed);
+    server.answers['GET /v1/bbps/billers'] = billersAnswer;
+    await press(tree, 'Retry');
+    expect(textOf(tree)).not.toContain(failed);
+    expect(can(tree, expected).length).toBeGreaterThan(0);
+    act(() => {tree.unmount();});
+  });
+  it('keeps the billers it has while the catalogue loads again', async () => {
+    const tree = await mount();
+    await openBills();
+    setFetch(() => new Promise(() => {}));
+    act(() => {store.dispatch(loadHome());});
+    await flush();
+    expect(can(tree, 'DTH').length).toBeGreaterThan(0);
+    act(() => {tree.unmount();});
+  });
+});
+
 describe("the operator's answer", () => {
   it('shows a waiting recharge as confirming, without a way to pay again', async () => {
     confirmWith('pending');
