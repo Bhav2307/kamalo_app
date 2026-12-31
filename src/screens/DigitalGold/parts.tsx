@@ -7,11 +7,10 @@ import {AUGMONT_PAGES, GoldPage} from '../../data/augmont';
 import {amountForGrams} from '../../features/digitalGold/math';
 import type {Metal} from '../../features/digitalGold/types';
 import {radius, size, space} from '../../theme';
-import {money} from '../../utils/format';
+import {clock, money} from '../../utils/format';
 import {useRates} from './useRates';
 
 export const METAL_NAME = {gold: 'Digital Gold', silver: 'Digital Silver'} as const;
-export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 export const perGram = (n: number): string => `${money(n)} / g`;
 
 const COIN_IMAGE = {gold: require('../../assets/images/gold_coin.png'), silver: require('../../assets/images/silver_coin.png')};

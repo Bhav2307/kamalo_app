@@ -4,19 +4,21 @@ import {Transaction, TxStatus} from '../../types/models';
 import {size, space, Tone} from '../../theme';
 import {fmt, fmtDateTime, money, paidTotal} from '../../utils/format';
 import {isConfirming} from '../../features/orders/selectors';
-import {Badge, BrandTile, Text} from '../atoms';
+import {Badge, BrandTile, IconBox, Text} from '../atoms';
 import {Card} from '../molecules';
 
 const statusLabel: Record<TxStatus, [string, Tone]> = {
-  success: ['Success', 'good'], refund_pending: ['Refund pending', 'warn'], refunded: ['Refunded', 'sky'], failed: ['Failed', 'bad'],
+  success: ['Success', 'good'], refund_pending: ['Refund pending', 'warn'], refunded: ['Refunded', 'sky'], failed: ['Failed', 'bad'], checking: ['Confirming', 'warn'],
 };
 /** A paid recharge or bill is only a success once the operator says so. */
 export const statusOf = (t: Transaction): [string, Tone] =>
-  isConfirming(t) ? ['Confirming', 'warn'] : t.status === 'success' && t.provider === 'failed' ? statusLabel.refund_pending : statusLabel[t.status];
+  isConfirming(t) ? statusLabel.checking
+    // The server says refunded as soon as it has started the refund of a trip.
+    : t.kind === 'travel' && t.status === 'refunded' ? ['Refund started', 'sky'] : t.status === 'success' && t.provider === 'failed' ? statusLabel.refund_pending : statusLabel[t.status];
 export const TransactionRow = memo(({item: t, onPress}: {item: Transaction; onPress: (id: string) => void}) => (
   <Pressable accessibilityRole="button" accessibilityLabel={t.title} onPress={() => onPress(t.id)}>
     <Card style={styles.row}>
-      <BrandTile id={t.brand} s={size.tile} />
+      {t.kind === 'travel' ? <IconBox name="plane" tone="sky" s={size.tile} /> : <BrandTile id={t.brand} s={size.tile} />}
       <View style={styles.grow}>
         <Text variant="label" numberOfLines={1}>{t.title}</Text>
         <Text variant="small" color="muted">{fmtDateTime(t.ts)} · {t.method}</Text>

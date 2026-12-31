@@ -12,6 +12,7 @@ import {noticeActions} from '../notifications/slice';
 import {toProvider, toTransaction} from '../sync/mappers';
 import {syncAfterPayment} from '../sync/thunks';
 import type {ServerOrder} from '../sync/types';
+import {tripProvider} from '../travel/rules';
 import {Confirmed, confirmPayment, createIntent, METHOD_ID} from './api';
 import {isConfirming} from './selectors';
 import {ordersActions} from './slice';
@@ -23,19 +24,22 @@ const CONFIRM_TRIES = 3;
 const RETRY_MS = 1000;
 
 /** The name survives into the rejected action, so the screen can tell these apart from a failed payment. */
-const named = (name: 'PayCancelled' | 'PayPending', message: string) => Object.assign(new Error(message), {name});
+const named = (name: 'PayCancelled' | 'PayPending' | 'TripClosed', message: string) => Object.assign(new Error(message), {name});
+/** Before any money moves: the fare has expired (410), or the trip is already paid (409). */
+const isTripClosed = (e: unknown): e is ApiError => e instanceof ApiError && (e.status === 409 || e.status === 410);
 const isLost = (e: ApiError) => e.status === 0 || e.status >= 500;
 
 /** Confirms, waiting and asking again while the server says the payment is not complete yet (409). A refused payment (402) with its order is an answer, not an error. */
-const settle = async (intentId: string, proof?: CheckoutProof): Promise<{ok: boolean; res: Confirmed}> => {
+const settle = async (intentId: string, proof?: CheckoutProof, travel = false): Promise<{ok: boolean; res: Confirmed; message?: string}> => {
   for (let attempt = 1; ; attempt++) {
     try {
-      return {ok: true, res: await confirmPayment(intentId, proof)};
+      return {ok: true, res: await confirmPayment(intentId, proof, travel)};
     } catch (error) {
       if (!(error instanceof ApiError)) {throw error;}
       const res = error.data as Confirmed | undefined;
-      if (error.status === 402 && res?.order) {return {ok: false, res};}
-      if (error.status !== 409 || attempt >= CONFIRM_TRIES) {throw error;}
+      if (error.status === 402 && res?.order) {return {ok: false, res, message: error.message};}
+      // Without Razorpay, 409 is the final answer about a trip: nothing was charged.
+      if (error.status !== 409 || (travel && !proof) || attempt >= CONFIRM_TRIES) {throw error;}
       await new Promise<void>(r => setTimeout(r, RETRY_MS));
     }
   }
@@ -54,8 +58,10 @@ export const pay = createAsyncThunk<PayResult | PayReview, PayInput, {state: Roo
     if (method === 'KAMALO Wallet' && state.wallet.bal < due) {throw new Error(messages.walletLow);}
     if (inFlight) {throw new Error('A payment is already in progress');}
     inFlight = true;
+    const travel = request.kind === 'travel';
     try {
-      const intent = await createIntent(request.server, method, withCoins, requestId ?? uuid());
+      const intent = await createIntent(request.server, method, withCoins, requestId ?? uuid())
+        .catch(e => {throw travel && isTripClosed(e) ? named('TripClosed', e.message) : e;});
       const total = intent.total ?? intent.payable ?? due;
       if (approvedTotal !== undefined && (approvedTotal === null || Math.abs(total - approvedTotal) > 0.005)) {
         return {review: {amount: intent.amount ?? request.amount, payable: intent.payable ?? due, platformFee: intent.platform_fee ?? 0, feeGst: intent.fee_gst ?? 0, total}};
@@ -72,12 +78,12 @@ export const pay = createAsyncThunk<PayResult | PayReview, PayInput, {state: Roo
           throw named('PayCancelled', 'Payment was not completed');
         }
         // Money has moved. Remember the proof until the server has answered, even if the app closes.
-        dispatch(ordersActions.addPending({intentId: intent.intent_id, razorpay_payment_id: proof.razorpay_payment_id, razorpay_signature: proof.razorpay_signature}));
+        dispatch(ordersActions.addPending({intentId: intent.intent_id, razorpay_payment_id: proof.razorpay_payment_id, razorpay_signature: proof.razorpay_signature, ...(travel ? {travel} : {})}));
       }
 
-      let done: {ok: boolean; res: Confirmed};
+      let done: Awaited<ReturnType<typeof settle>>;
       try {
-        done = await settle(intent.intent_id, proof);
+        done = await settle(intent.intent_id, proof, travel);
       } catch (error) {
         if (!(error instanceof ApiError)) {throw error;}
         dispatch(syncAfterPayment());
@@ -85,19 +91,22 @@ export const pay = createAsyncThunk<PayResult | PayReview, PayInput, {state: Roo
         if (isLost(error)) {throw named('PayPending', messages.payUnknown);}
         if (proof && (error.status === 409 || error.status === 401)) {throw named('PayPending', error.message);}
         dispatch(ordersActions.removePending(intent.intent_id));
+        if (travel && !proof && isTripClosed(error)) {throw named('TripClosed', error.message);}
         throw error;
       }
-      const {ok, res} = done;
+      const {ok, res, message} = done;
       dispatch(syncAfterPayment({confirmed: ok && !!res.order}));
       if (!res.order) {throw named('PayPending', messages.payUnknown);}
       dispatch(ordersActions.removePending(intent.intent_id));
       const mapped = toTransaction(res.order);
-      const provider = toProvider(res.provider_status) ?? mapped.provider;
+      // A paid trip without a result is still being booked. It must not look booked.
+      const provider = toProvider(res.provider_status) ?? mapped.provider ?? (travel && ok ? tripProvider(res.travel_status) ?? 'pending' : undefined);
       const order = provider ? {...mapped, provider} : mapped;
       dispatch(ordersActions.upsert(order));
       // A refused recharge or bill still answers SUCCESS, because the money was taken. It has been refunded.
       const good = ok && provider !== 'failed';
-      return {txId: order.id, ok: good, amount: intent.total ?? paidTotal(order), coins: good ? res.coins_credited ?? res.order.coins : 0, ...(provider ? {provider} : {}), ...(good && res.hunt_card ? {huntCard: res.hunt_card} : {})};
+      return {txId: order.id, ok: good, amount: intent.total ?? paidTotal(order), coins: good ? res.coins_credited ?? res.order.coins : 0, ...(provider ? {provider} : {}), ...(good && res.hunt_card ? {huntCard: res.hunt_card} : {}),
+        ...(travel ? {orderStatus: order.status, ...(message ? {message} : {})} : {})};
     } finally {
       inFlight = false;
     }
@@ -111,9 +120,9 @@ export const resumePayments = createAsyncThunk<void, void, {state: RootState}>('
   resuming = true;
   try {
     let settled = false;
-    for (const {intentId, ...proof} of pending) {
+    for (const {intentId, travel, ...proof} of pending) {
       try {
-        const {res} = await settle(intentId, proof);
+        const {res} = await settle(intentId, proof, travel);
         if (!res.order) {continue;}
         dispatch(ordersActions.upsert(toTransaction(res.order)));
       } catch (error) {

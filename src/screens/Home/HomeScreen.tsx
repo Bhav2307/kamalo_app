@@ -108,6 +108,7 @@ const QuickActions = memo(() => {
     ['Wallet', 'wallet', 'violet', () => go.to('Wallet')], ['Vouchers', 'gift', 'pink', () => go.to('Vouchers')],
     ['Card', 'card', 'pink', () => go.to('Card')], ['Loans', 'percent', 'sky', () => go.to('Money')],
     ['Coin ledger', 'clock', 'teal', () => go.to('Ledger')], ['My Orders', 'box', 'copper', () => go.to('Orders')],
+    ['Travel', 'plane', 'sky', () => go.to('Travel')],
   ];
   return (
     <Reveal>

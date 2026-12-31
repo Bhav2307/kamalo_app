@@ -4,7 +4,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import {Bump, Button, Enter, Flip, glassStyles, Icon, Pop, Shine, Text, Touch} from '../../components/atoms';
 import {Card, EmptyState, ErrorState, ListItem, Row, Segmented, Skeleton} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {fetchCoinOrder, getCoinOrderInvoice, getCoinOrders, getCoins, toCoinOrder} from '../../features/digitalGold/api';
+import {fetchCoinOrder, getCoinOrderInvoice, getCoinOrders, getCoins, GOLD_PAGE, toCoinOrder} from '../../features/digitalGold/api';
 import {grams, MAX_COIN_KINDS, MAX_PER_COIN, orderTotals} from '../../features/digitalGold/math';
 import {digitalGoldActions} from '../../features/digitalGold/slice';
 import {checkCoinOrder, loadGoldHome, placeCoinOrder} from '../../features/digitalGold/thunks';
@@ -17,7 +17,7 @@ import {fmtDateTime, money} from '../../utils/format';
 import {messages} from '../../utils/validators';
 import {addressLine, MAX_ADDRESSES, useAddresses} from './AddressScreens';
 import {Invoice, METAL_NAME, MetalCoin, PoweredBy} from './parts';
-import {usePages} from './usePages';
+import {usePages} from '../../hooks/usePages';
 
 const METALS: Metal[] = ['gold', 'silver'];
 
@@ -308,7 +308,7 @@ export const CoinOrderScreen = ({navigation, route}: ScreenProps<'CoinOrder'>) =
 };
 
 export const CoinOrdersScreen = ({navigation}: ScreenProps<'CoinOrders'>) => {
-  const {items, more, busy, error, loadMore, retry} = usePages(getCoinOrders);
+  const {items, more, busy, error, loadMore, retry} = usePages(getCoinOrders, GOLD_PAGE);
   return (
     <ScreenLayout title="My coin orders" onBack={() => navigation.goBack()}>
       {items?.length ? <Card>{items.map(o => (

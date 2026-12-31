@@ -1,9 +1,8 @@
 import {useCallback, useRef, useState} from 'react';
 import {useFocusEffect} from '@react-navigation/native';
-import {GOLD_PAGE} from '../../features/digitalGold/api';
 
-/** A list that is read page by page, newest first. Page 1 is read again on every return to the screen. `fetch` must stay the same. */
-export const usePages = <T extends {id: string}>(fetch: (page: number) => Promise<T[]>) => {
+/** A list that is read page by page, newest first. `size` is that of a full page. Page 1 is read again on every return to the screen. `fetch` must stay the same. */
+export const usePages = <T extends {id: string}>(fetch: (page: number) => Promise<T[]>, size: number) => {
   const [items, setItems] = useState<T[] | null>(null);
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -18,10 +17,10 @@ export const usePages = <T extends {id: string}>(fetch: (page: number) => Promis
       const isNew = (list: T[]) => (x: T) => !list.some(o => o.id === x.id);
       // A new entry moves the older ones down a page, so the same one can come twice.
       setItems(old => (!old ? got : next === 1 ? [...got, ...old.filter(isNew(got))] : [...old, ...got.filter(isNew(old))]));
-      if (next > page.current) {page.current = next; setMore(got.length === GOLD_PAGE);}
+      if (next > page.current) {page.current = next; setMore(got.length === size);}
     } catch (e) {failed.current = next; setError((e as Error).message);}
     setBusy(false);
-  }, [fetch]);
+  }, [fetch, size]);
   useFocusEffect(useCallback(() => {load(1);}, [load]));
   return {items, more, busy, error, loadMore: () => load(page.current + 1), retry: () => load(failed.current)};
 };

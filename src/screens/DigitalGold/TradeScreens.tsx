@@ -4,7 +4,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import {Button, Enter, Flip, glassStyles, Icon, Pop, Shake, Shine, Text} from '../../components/atoms';
 import {Card, EmptyState, ErrorState, FormField, ListItem, Row, Segmented, Skeleton} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {fetchTrade, getTradeInvoice, getTrades, toTrade} from '../../features/digitalGold/api';
+import {fetchTrade, getTradeInvoice, getTrades, GOLD_PAGE, toTrade} from '../../features/digitalGold/api';
 import {amountForGrams, buyError, cutGrams, grams, gramsForAmount, gramsInput, sellError} from '../../features/digitalGold/math';
 import {checkTrade, loadGoldHome, startTrade} from '../../features/digitalGold/thunks';
 import type {Metal, OpenTrade, Outcome, Trade} from '../../features/digitalGold/types';
@@ -15,7 +15,7 @@ import {radius, size, space} from '../../theme';
 import {digits, fmtDateTime, money} from '../../utils/format';
 import {messages} from '../../utils/validators';
 import {Countdown, Invoice, METAL_NAME, MetalCoin, perGram, PoweredBy} from './parts';
-import {usePages} from './usePages';
+import {usePages} from '../../hooks/usePages';
 import {useRates} from './useRates';
 
 const METALS: Metal[] = ['gold', 'silver'];
@@ -229,7 +229,7 @@ export const GoldReceiptScreen = ({navigation, route}: ScreenProps<'GoldReceipt'
 };
 
 export const GoldHistoryScreen = ({navigation}: ScreenProps<'GoldHistory'>) => {
-  const {items, more, busy, error, loadMore, retry} = usePages(getTrades);
+  const {items, more, busy, error, loadMore, retry} = usePages(getTrades, GOLD_PAGE);
   return (
     <ScreenLayout title="History" onBack={() => navigation.goBack()}>
       {items?.length ? <Card>{items.map(x => (

@@ -35,6 +35,12 @@ import * as P from '../screens/Profile/ProfileScreens';
 import * as S from '../screens/Scan/ScanScreens';
 import {ShopScreen} from '../screens/Shop/ShopScreen';
 import * as Su from '../screens/Support/SupportScreens';
+import * as Bu from '../screens/Travel/BusScreens';
+import * as F from '../screens/Travel/FlightScreens';
+import * as H from '../screens/Travel/HotelScreens';
+import {TravelHomeScreen} from '../screens/Travel/TravelHomeScreen';
+import {TravelReviewScreen} from '../screens/Travel/TravelReviewScreen';
+import * as Tr from '../screens/Travel/TripScreens';
 import * as W from '../screens/Wallet/WalletScreens';
 import {colors} from '../theme';
 import type {RootParams, TabParams} from './types';
@@ -80,11 +86,15 @@ const screens = {
   DigitalGold: G.DigitalGoldScreen, GoldRegister: G.GoldRegisterScreen, GoldInfo: GoldInfoScreen, GoldTrade: Gt.GoldTradeScreen, GoldReceipt: Gt.GoldReceiptScreen, GoldHistory: Gt.GoldHistoryScreen,
   GoldCoins: Gd.GoldCoinsScreen, CoinCheckout: Gd.CoinCheckoutScreen, CoinOrder: Gd.CoinOrderScreen, CoinOrders: Gd.CoinOrdersScreen, GoldAddresses: Ga.GoldAddressesScreen, GoldAddressForm: Ga.GoldAddressFormScreen,
   Bills: B.BillsScreen, BillPay: B.BillPayScreen, AutoApprove: Auto.AutoApproveScreen, MandateDetails: Auto.MandateDetailsScreen,
+  Travel: TravelHomeScreen, FlightSearch: F.FlightSearchScreen, AirportPick: F.AirportPickScreen, FlightResults: F.FlightResultsScreen, FlightPassengers: F.FlightPassengersScreen,
+  BusSearch: Bu.BusSearchScreen, BusCityPick: Bu.BusCityPickScreen, BusResults: Bu.BusResultsScreen, BusSeats: Bu.BusSeatsScreen, BusPassengers: Bu.BusPassengersScreen,
+  HotelSearch: H.HotelSearchScreen, HotelCityPick: H.HotelCityPickScreen, HotelResults: H.HotelResultsScreen, HotelOffers: H.HotelOffersScreen, HotelGuests: H.HotelGuestsScreen,
+  TravelReview: TravelReviewScreen, Trip: Tr.TripScreen, MyTrips: Tr.MyTripsScreen,
   Scanner: S.ScannerScreen, ManualUpi: S.ManualUpiScreen, UpiPay: S.UpiPayScreen, QrResult: S.QrResultScreen,
 };
 const sheets = {
   OfferSheet: O.OfferSheet, ProductSheet: O.ProductSheet, MerchantSheet: O.MerchantSheet, RedeemSheet: O.RedeemSheet, VoucherSheet: C.VoucherSheet,
-  Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, CardLoad: Cd.CardLoadSheet, CardPin: Cm.CardPinSheet, CardBlock: Cm.CardBlockSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet, HuntCard: HuntCardSheet,
+  Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, CardLoad: Cd.CardLoadSheet, CardPin: Cm.CardPinSheet, CardBlock: Cm.CardBlockSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet, HuntCard: HuntCardSheet, CancelTrip: Tr.CancelTripSheet,
 };
 
 export const isSheet = (name: string): boolean => name in sheets;

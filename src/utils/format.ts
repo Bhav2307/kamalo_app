@@ -28,6 +28,9 @@ export const months = (n: number): string => `${n} month${n > 1 ? 's' : ''}`;
 /** A streak: 1 day, 5 days. */
 export const days = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;
 
+/** Time left, as 4:05. */
+export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmtDate = (ts: number): string => {
   const d = new Date(ts);

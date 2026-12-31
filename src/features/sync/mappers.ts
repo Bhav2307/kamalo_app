@@ -5,7 +5,7 @@ import type {ServerBreakdown, ServerJourney, ServerCommunity, ServerLedgerEntry,
 import type {WalletState} from '../wallet/types';
 
 const ts = (iso?: string | null): number => {const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : Date.now();};
-const KINDS: TxKind[] = ['giftcard', 'offer', 'bill', 'product', 'merchant', 'wallet', 'loan'];
+const KINDS: TxKind[] = ['giftcard', 'offer', 'bill', 'product', 'merchant', 'wallet', 'loan', 'travel'];
 const STATUSES: TxStatus[] = ['success', 'refund_pending', 'refunded', 'failed'];
 const PROVIDER: ProviderStatus[] = ['pending', 'success', 'failed'];
 export const toProvider = (v?: string | null): ProviderStatus | undefined => PROVIDER.find(p => p === v);
@@ -22,7 +22,7 @@ export const toTransaction = (o: ServerOrder): Transaction => {
   const provider = toProvider(o.provider_status);
   return {
     id: o.id, ts: ts(o.at), kind, title: o.title, brand: o.brand || null, amount: o.amount, coins: o.coins, coinsUsed: o.coins_used || undefined,
-    status: STATUSES.includes(o.status as TxStatus) ? (o.status as TxStatus) : 'success', method: o.method, revealed: !!o.revealed,
+    status: STATUSES.includes(o.status as TxStatus) ? (o.status as TxStatus) : kind === 'travel' ? 'checking' : 'success', method: o.method, revealed: !!o.revealed,
     ...(provider ? {provider} : {}), ...(o.platform_fee ? {platformFee: o.platform_fee} : {}), ...(o.fee_gst ? {feeGst: o.fee_gst} : {}),
     ...(o.ref ? {ref: o.ref} : {}), ...(o.reason ? {reason: o.reason} : {}), ...(o.code ? {code: o.code} : {}), ...(o.pin ? {pin: o.pin} : {}),
     ...(o.refund_due ? {refundDue: ts(o.refund_due)} : {}), ...(o.has_code ? {hasCode: true} : {}),
@@ -51,14 +51,14 @@ export const toBusiness = (s: ServerShop): Business => ({
 
 const CATS: NotifCat[] = ['offers', 'coins', 'payments', 'auto'];
 const SCREENS: Record<string, string> = {
-  business: 'Business', orders: 'Orders', ledger: 'Ledger', wallet: 'Wallet', card: 'Card', kyc: 'Kyc', auto: 'Tabs', support: 'Help', tickets: 'Tickets', notifications: 'Notifications', hunt: 'Hunt',
+  business: 'Business', orders: 'Orders', order: 'Orders', ledger: 'Ledger', wallet: 'Wallet', card: 'Card', kyc: 'Kyc', auto: 'Tabs', support: 'Help', tickets: 'Tickets', notifications: 'Notifications', hunt: 'Hunt',
 };
 export const toNotice = (n: ServerNotice): Notice => {
   const t = n.target;
   const screen = t?.screen ? SCREENS[t.screen] ?? undefined : undefined;
   const link = !screen ? undefined
     : screen === 'Tabs' ? {screen, params: {screen: 'Auto'}}
-    : t?.ref && (t.screen === 'orders') ? {screen: 'OrderDetails', params: {id: t.ref}} : {screen};
+    : t?.ref && (t.screen === 'orders' || t.screen === 'order') ? {screen: 'OrderDetails', params: {id: t.ref}} : {screen};
   return {id: n.id, ts: ts(n.at), cat: CATS.includes(n.cat as NotifCat) ? (n.cat as NotifCat) : 'offers', title: n.title, body: n.body, read: n.read, ...(link ? {link} : {})};
 };
 

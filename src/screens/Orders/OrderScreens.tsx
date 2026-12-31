@@ -15,21 +15,23 @@ import {copy} from '../../utils/clipboard';
 import {fmt, fmtDate, fmtDateTime, money, paidTotal} from '../../utils/format';
 import {messages} from '../../utils/validators';
 
-const FILTERS = ['All', 'Gift cards', 'Bills', 'Products', 'Stores & UPI', 'Refunds'];
+const FILTERS = ['All', 'Gift cards', 'Bills', 'Products', 'Stores & UPI', 'Travel', 'Refunds'];
 
 const inFilter = (x: Transaction, filter: string): boolean => {
   if (filter === 'Gift cards') {return x.kind === 'giftcard';}
   if (filter === 'Bills') {return x.kind === 'bill';}
   if (filter === 'Products') {return x.kind === 'product';}
   if (filter === 'Stores & UPI') {return x.kind === 'merchant';}
+  if (filter === 'Travel') {return x.kind === 'travel';}
   if (filter === 'Refunds') {return x.status === 'refund_pending' || x.status === 'refunded';}
   return isOrder(x);
 };
 const keyOf = (x: Transaction) => x.id;
 /** Draws one order. It stays the same between renders, so that the rows do too. */
-const useOrderRow = (navigate: (screen: 'OrderDetails', params: {id: string}) => void) => {
+const useOrderRow = (navigate: (screen: 'OrderDetails' | 'Trip', params: {id: string}) => void) => {
   const open = useCallback((id: string) => navigate('OrderDetails', {id}), [navigate]);
-  return useCallback(({item}: {item: Transaction}) => <TransactionRow item={item} onPress={open} />, [open]);
+  const openTravel = useCallback((id: string) => navigate('Trip', {id}), [navigate]);
+  return useCallback(({item}: {item: Transaction}) => <TransactionRow item={item} onPress={item.kind === 'travel' ? openTravel : open} />, [open, openTravel]);
 };
 
 export const OrdersScreen = ({navigation}: ScreenProps<'Orders'>) => {
@@ -72,11 +74,14 @@ export const OrderDetailsScreen = ({navigation, route}: ScreenProps<'OrderDetail
   const toast = useToast();
   const tx = useAppSelector(selectOrder(route.params.id));
   useEffect(() => {dispatch(loadOrder(route.params.id));}, [dispatch, route.params.id]);
+  // A notification knows only the order ID, not that the order is a trip.
+  const toTrip = tx?.kind === 'travel' && !route.params.plain;
+  useEffect(() => {if (toTrip) {navigation.replace('Trip', {id: route.params.id});}}, [toTrip, navigation, route.params.id]);
   if (!tx) {return <ScreenLayout title="Order" onBack={() => navigation.goBack()}><EmptyState text="Order not found." /></ScreenLayout>;}
   return (
     <ScreenLayout title="Order details" onBack={() => navigation.goBack()}>
       <Card><Text variant="title">{tx.title}</Text><Text variant="big">{money(paidTotal(tx))}</Text><Badge label={statusOf(tx)[0]} tone={statusOf(tx)[1]} /></Card>
-      {isConfirming(tx) ? <Card><Text color="muted">{messages.providerPending}</Text><Button variant="ghost" label="Check again" onPress={() => dispatch(loadOrder(tx.id))} /></Card> : null}
+      {isConfirming(tx) ? <Card><Text color="muted">{tx.kind === 'travel' ? messages.travelPending : messages.providerPending}</Text><Button variant="ghost" label="Check again" onPress={() => dispatch(loadOrder(tx.id))} /></Card> : null}
       {(tx.code || tx.hasCode) && tx.status === 'success' ? (
         tx.revealed && tx.code ? (
           <Card>
@@ -116,16 +121,20 @@ export const RefundStatusScreen = ({navigation, route}: ScreenProps<'RefundStatu
   if (!tx) {return <ScreenLayout title="Refund" onBack={() => navigation.goBack()}><EmptyState text="Order not found." /></ScreenLayout>;}
   const done = tx.status === 'refunded';
   const due = tx.refundDue;
-  const steps = ['Payment failed', 'Refund initiated', 'Bank processing', due ? `Credited by ${fmtDate(due)}` : 'Credited to your account'];
+  // For a trip, refunded means that the refund has started. While it is pending, support has to complete it.
+  const travel = tx.kind === 'travel';
+  const steps = [travel ? 'Payment received' : 'Payment failed', travel ? 'Refund started' : 'Refund initiated', 'Bank processing', due ? `Credited by ${fmtDate(due)}` : 'Credited to your account'];
+  const reached = travel ? (done ? 2 : 1) : done ? steps.length : 3;
+  const title = travel ? (done ? 'Refund started' : 'Support is completing your refund') : done ? 'Refund credited' : 'Refund on the way';
   return (
     <ScreenLayout title={t('Refund status')} onBack={() => navigation.goBack()}>
-      <Card><Text variant="h2" color={done ? 'good' : 'warn'}>{done ? 'Refund credited' : 'Refund on the way'}</Text><Text variant="big">{money(paidTotal(tx))}</Text></Card>
+      <Card><Text variant="h2" color={done ? 'good' : 'warn'}>{title}</Text>{travel ? <Text color="muted">Paid {money(paidTotal(tx))}</Text> : <Text variant="big">{money(paidTotal(tx))}</Text>}</Card>
       <Card>
         {steps.map((s, i) => (
-          <View key={s} style={styles.step}><View style={[styles.dot, (done || i < 3) && styles.dotOn]} /><Text color={done || i < 3 ? 'text' : 'muted'}>{s}</Text></View>
+          <View key={s} style={styles.step}><View style={[styles.dot, i < reached && styles.dotOn]} /><Text color={i < reached ? 'text' : 'muted'}>{s}</Text></View>
         ))}
       </Card>
-      <Card><Row label="For" value={tx.title} /><Row label="To" value={tx.method} /><Row label="Transaction ID" value={tx.id} /></Card>
+      <Card><Row label="For" value={tx.title} />{/* The order does not say whether a trip was refunded in part, which goes to the wallet. */}{travel ? null : <Row label="To" value={tx.method} />}<Row label="Transaction ID" value={tx.id} />{travel ? <Text color="muted">{messages.travelRefundWhere}</Text> : null}</Card>
       <Button label="Contact support" onPress={() => navigation.navigate('Help')} />
     </ScreenLayout>
   );

@@ -8,8 +8,12 @@ import {getQuote, Quote} from '../../features/orders/api';
 import {pay} from '../../features/orders/thunks';
 import {Charges, PayResult} from '../../features/orders/types';
 import {selectCoins} from '../../features/rewards/selectors';
+import {getTrip} from '../../features/travel/api';
+import {isPaidTrip} from '../../features/travel/rules';
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
+import {openTrip, searchAgain} from '../../navigation/openTrip';
 import type {ScreenProps} from '../../navigation/types';
+import {ApiError} from '../../services/apiClient';
 import {colors, size, space} from '../../theme';
 import {PayMethod} from '../../types/models';
 import {fmt, money, uuid} from '../../utils/format';
@@ -21,6 +25,8 @@ const METHOD_VALUE: Record<PayMethodId, PayMethod> = {upi: 'UPI', wallet: 'KAMAL
 const METHOD_ICON: Record<PayMethodId, 'bolt' | 'wallet' | 'globe' | 'card'> = {upi: 'bolt', wallet: 'wallet', netbanking: 'globe', card: 'card'};
 
 type Step = 'choose' | 'processing' | 'result';
+/** Whether a trip that cannot be paid now was paid before. Booking again is offered only when it was not. */
+type TripCheck = 'checking' | 'paid' | 'unpaid' | 'unknown';
 
 export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   const {request} = route.params;
@@ -42,10 +48,25 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   /** One id per choice of method and Coins, so trying again continues the same payment. */
   const requestIds = useRef<Record<string, string>>({});
 
+  const travel = request.kind === 'travel';
+  const travelId = travel ? String(request.server.travel_id ?? '') : '';
+  const [trip, setTrip] = useState<TripCheck | null>(null);
+  const checkTrip = useCallback(async () => {
+    setTrip('checking');
+    try {
+      const paid = isPaidTrip((await getTrip(travelId)).status);
+      setTrip(paid === undefined ? 'unknown' : paid ? 'paid' : 'unpaid');
+    } catch {setTrip('unknown');}
+  }, [travelId]);
+
   const loadQuote = useCallback(async () => {
     setQuoteError(null);
-    try {setQuote(await getQuote(request.server));} catch (e) {setQuoteError((e as Error).message || 'Something went wrong');}
-  }, [request.server]);
+    try {setQuote(await getQuote(request.server));} catch (e) {
+      setQuoteError((e as Error).message || 'Something went wrong');
+      // The fare has expired, or the trip is already paid. Asking again cannot help.
+      if (travel && e instanceof ApiError && (e.status === 410 || e.status === 409)) {checkTrip();}
+    }
+  }, [request.server, travel, checkTrip]);
   useEffect(() => {loadQuote();}, [loadQuote]);
 
   const topUp = request.kind === 'walletAdd';
@@ -76,20 +97,32 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
       if ('review' in res.payload) {setReview(res.payload.review); setStep('choose'); return;}
       if (!res.payload.ok) {delete requestIds.current[key];}
       setResult(res.payload); setFailure(null);
+      if (travel && !res.payload.ok && res.payload.orderStatus !== 'failed') {checkTrip();}
     } else {
       if (res.error.name === 'PayCancelled') {toast(res.error.message ?? 'Payment was not completed'); setStep('choose'); return;}
       delete requestIds.current[key];
       setResult(null); setFailure({message: res.error.message ?? 'Payment could not be completed', pending: res.error.name === 'PayPending'});
+      if (res.error.name === 'TripClosed') {checkTrip();}
     }
     setStep('result');
   };
-  const retry = () => {setReview(null); setStep('choose'); loadQuote();};
+  const retry = () => {setTrip(null); setReview(null); setStep('choose'); loadQuote();};
   // Closing is blocked while a payment is running.
   const close = () => {if (step !== 'processing') {navigation.goBack();}};
 
   // A recharge of any amount has no Coins in the catalogue, so the server's figure is shown.
   const earns = request.coins || (request.kind === 'bill' ? quote?.coins_to_earn ?? 0 : 0);
   const discount = review ? review.amount - review.payable : withCoins ? coinOffer!.discount : 0;
+
+  const refunding = result?.orderStatus === 'refunded' || result?.orderStatus === 'refund_pending';
+  /** What the user can do about a trip that cannot be paid now. */
+  const tripNext = trip === 'checking' ? <ActivityIndicator color={colors.copperHi} /> : trip === 'unpaid' ? <Button label="Search again" onPress={searchAgain} /> : trip ? (
+    <>
+      <Text color="muted" center>{trip === 'paid' ? messages.travelPaid : messages.travelUnknown}</Text>
+      {trip === 'paid' ? <Button label="View trip" onPress={() => openTrip({id: travelId})} /> : <Button label="Check My Orders" onPress={() => navigation.replace('Transactions')} />}
+    </>
+  ) : null;
+  const receipt = (id: string) => (travel ? openTrip({id: travelId, orderId: id}) : navigation.replace('OrderDetails', {id}));
 
   return (
     <SheetLayout onClose={close}>
@@ -98,7 +131,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
           <Text variant="h3">{request.title}</Text>
           <Text variant="big">{money(total ?? request.amount - discount)}</Text>
           {earns ? <Text color="copperHi">You will earn {fmt(earns)} Coins</Text> : null}
-          {quoteError ? <EmptyState text={quoteError} action="Try again" onAction={loadQuote} /> : !quote ? <ActivityIndicator color={colors.copperHi} /> : (
+          {quoteError && trip ? <><Text color="muted" center>{quoteError}</Text>{tripNext}</> : quoteError ? <EmptyState text={quoteError} action="Try again" onAction={loadQuote} /> : !quote ? <ActivityIndicator color={colors.copperHi} /> : (
             <>
               {coinOffer ? (
                 <ListItem icon="star" tone="amber" title="Use Coins" sub={`${money(coinOffer.discount)} off · ${fmt(coinOffer.coins)} Coins`}
@@ -141,9 +174,9 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
           <ActivityIndicator size="large" color={colors.copperHi} />
           <Text variant="h2">Confirming</Text>
           <Text color="muted">{money(result.amount)} paid</Text>
-          <Text color="muted" center>{messages.providerPending}</Text>
+          <Text color="muted" center>{travel ? messages.travelPending : messages.providerPending}</Text>
           <View style={styles.wide}>
-            <Button label="View receipt" onPress={() => navigation.replace('OrderDetails', {id: result.txId})} />
+            <Button label={travel ? 'View trip' : 'View receipt'} onPress={() => receipt(result.txId)} />
             <Button variant="link" label="Done" onPress={() => navigation.goBack()} />
           </View>
         </View>
@@ -155,7 +188,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
           <View style={styles.wide}>
             <ProgressBar pct={silverPct(coins)} />
             {result.huntCard ? <Button label="Scratch your card" icon="gift" onPress={() => navigation.replace('HuntCard', {id: result.huntCard!})} /> : null}
-            <Button variant={result.huntCard ? 'ghost' : 'primary'} label={request.kind === 'giftcard' ? 'View gift card' : 'View receipt'} onPress={() => navigation.replace('OrderDetails', {id: result.txId})} />
+            <Button variant={result.huntCard ? 'ghost' : 'primary'} label={travel ? 'View trip' : request.kind === 'giftcard' ? 'View gift card' : 'View receipt'} onPress={() => receipt(result.txId)} />
             <Button variant="ghost" label="See my journey" onPress={() => navigation.popTo('Tabs', {screen: 'Fincado'})} />
             <Button variant="link" label="Done" onPress={() => navigation.goBack()} />
           </View>
@@ -163,12 +196,12 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
       ) : (
         <View style={styles.centre}>
           <Icon name="close" color="bad" size={size.coinXl} />
-          <Text variant="h2">{failure?.pending ? 'Payment not confirmed' : 'Payment failed'}</Text>
-          <Text color="muted" center>{failure?.message ?? (result?.provider === 'failed' ? messages.providerFailed : 'Bank did not confirm the payment in time')}</Text>
+          <Text variant="h2">{failure?.pending ? 'Payment not confirmed' : trip ? 'Trip not booked' : 'Payment failed'}</Text>
+          <Text color="muted" center>{failure?.message ?? result?.message ?? (result?.provider === 'failed' ? travel ? messages.travelFailed : messages.providerFailed : 'Bank did not confirm the payment in time')}</Text>
           <View style={styles.wide}>
             {result ? <><Row label="Amount" value={money(result.amount)} /><Row label="Reference" value={result.txId} /><Row label="Method" value={method} /></> : null}
-            {failure?.pending ? <Button label="Check My Orders" onPress={() => navigation.replace('Transactions')} /> : <Button label="Retry" onPress={retry} />}
-            {result && method !== 'KAMALO Wallet'
+            {tripNext ?? (failure?.pending ? <Button label="Check My Orders" onPress={() => navigation.replace('Transactions')} /> : <Button label="Retry" onPress={retry} />)}
+            {result && (travel ? refunding : method !== 'KAMALO Wallet')
               ? <Button variant="ghost" label="Track refund" onPress={() => navigation.replace('RefundStatus', {id: result.txId})} />
               : <Button variant="ghost" label="Close" onPress={() => navigation.goBack()} />}
           </View>

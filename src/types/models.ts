@@ -2,8 +2,9 @@ export type Preset = 'active' | 'new' | 'near' | 'silver' | 'expiring';
 export type KycLevel = 'none' | 'min' | 'full';
 export type Lang = 'en' | 'hi';
 export type LedgerKind = 'earn' | 'bonus' | 'burn' | 'expire';
-export type TxKind = 'giftcard' | 'offer' | 'bill' | 'product' | 'merchant' | 'wallet' | 'loan';
-export type TxStatus = 'success' | 'refund_pending' | 'refunded' | 'failed';
+export type TxKind = 'giftcard' | 'offer' | 'bill' | 'product' | 'merchant' | 'wallet' | 'loan' | 'travel';
+/** `checking` is a travel order whose status this app does not know. It must not look paid. */
+export type TxStatus = 'success' | 'refund_pending' | 'refunded' | 'failed' | 'checking';
 /** What the operator or biller did with a recharge or bill. The payment itself has its own status. */
 export type ProviderStatus = 'pending' | 'success' | 'failed';
 export type NotifCat = 'offers' | 'coins' | 'payments' | 'auto';

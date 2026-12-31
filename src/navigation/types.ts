@@ -2,6 +2,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {GoldPage} from '../data/augmont';
 import type {CoinOrder, Metal, OrderItem, Side, Trade} from '../features/digitalGold/types';
 import type {LoanOffer} from '../features/loans/types';
+import type {Bus, City, Flight, FlightSearch, Hotel, HotelOffer, HotelSearch, Seat, Trip} from '../features/travel/types';
 import type {PayRequest} from '../types/models';
 
 export type TabParams = {Home: undefined; Shop: undefined; Scan: undefined; Auto: undefined; Fincado: undefined};
@@ -10,7 +11,7 @@ export type RootParams = {
   Tabs: {screen: keyof TabParams} | undefined;
   Profile: undefined; PersonalDetails: undefined; Language: undefined; NotificationSettings: undefined; Notifications: undefined;
   Ledger: undefined; HowCoins: undefined; CoinTransfers: undefined; Vouchers: undefined; Orders: undefined; Transactions: undefined;
-  OrderDetails: {id: string}; RefundStatus: {id: string};
+  OrderDetails: {id: string; /** Shows the payment of a trip, not the trip. */ plain?: boolean}; RefundStatus: {id: string};
   Hunt: undefined; HuntRewards: undefined; HuntLeaders: undefined;
   Help: undefined; Chat: undefined; TicketForm: undefined; Tickets: undefined;
   Kyc: undefined; Wallet: undefined; Card: undefined; CardRegister: undefined; CardLoads: undefined; CardTransactions: undefined; Money: undefined; Loan: {offer: LoanOffer} | undefined; LoanOffer: {id: string}; MyLoans: undefined; LoanDetails: {id: string}; RaiseFunds: undefined; Business: undefined;
@@ -18,6 +19,13 @@ export type RootParams = {
   GoldTrade: {side: Side; metal?: Metal}; GoldReceipt: {id: string; trade?: Trade; message?: string}; GoldHistory: undefined;
   GoldCoins: undefined; CoinCheckout: {items: OrderItem[]}; CoinOrder: {id: string; order?: CoinOrder; message?: string}; CoinOrders: undefined; GoldAddresses: undefined; GoldAddressForm: undefined;
   Bills: undefined; BillPay: {category: string}; AutoApprove: {purpose: string; amount: number}; MandateDetails: {id: string};
+  Travel: undefined; FlightSearch: {origin?: string; destination?: string} | undefined; AirportPick: {field: 'origin' | 'destination'};
+  FlightResults: {search: FlightSearch}; FlightPassengers: {search: FlightSearch; searchId: string; flight: Flight; /** When the server forgets the search. */ until: number};
+  BusSearch: {from?: City; to?: City} | undefined; BusCityPick: {field: 'from' | 'to'}; BusResults: {from: City; to: City; date: string}; BusSeats: {searchId: string; until: number; date: string; bus: Bus};
+  BusPassengers: {searchId: string; until: number; date: string; bus: Bus; seats: Seat[]; boardingId: string; droppingId: string};
+  HotelSearch: {city?: City} | undefined; HotelCityPick: undefined; HotelResults: {search: HotelSearch}; HotelOffers: {search: HotelSearch; searchId: string; until: number; hotel: Hotel};
+  HotelGuests: {search: HotelSearch; searchId: string; until: number; hotelName: string; offer: HotelOffer};
+  TravelReview: {trip: Trip}; Trip: {/** The travel_id or the order ID. */ id: string; trip?: Trip; orderId?: string}; MyTrips: undefined; CancelTrip: {trip: Trip};
   Scanner: undefined; ManualUpi: undefined; UpiPay: {pa: string; pn: string; am?: number | null; tn?: string; mc?: string; verified?: boolean; merchant?: boolean}; QrResult: {text: string};
   OfferSheet: {id: string; booster?: boolean; first?: boolean}; ProductSheet: {name: string}; MerchantSheet: {name: string};
   RedeemSheet: undefined; VoucherSheet: {brand: string}; Payment: {request: PayRequest};
