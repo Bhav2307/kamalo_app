@@ -105,10 +105,11 @@ const QuickActions = memo(() => {
   const t = useT();
   const quick: [string, IconName, Tone, () => void][] = [
     ['Pay bills', 'receipt', 'good', () => go.to('Bills')], ['Recharge', 'phone', 'sky', () => go.to('BillPay', {category: 'Mobile'})],
-    ['Wallet', 'wallet', 'violet', () => go.to('Wallet')], ['Vouchers', 'gift', 'pink', () => go.to('Vouchers')],
-    ['Card', 'card', 'pink', () => go.to('Card')], ['Loans', 'percent', 'sky', () => go.to('Money')],
+    ['Travel', 'plane', 'sky', () => go.to('Travel')], ['Digital Gold', 'star', 'amber', () => go.to('DigitalGold')],
+    ['Wallet', 'wallet', 'violet', () => go.to('Wallet')], ['Card', 'card', 'pink', () => go.to('Card')],
+    ['Loans', 'percent', 'sky', () => go.to('Money')], ['Vouchers', 'gift', 'pink', () => go.to('Vouchers')],
+    ['Treasure Hunt', 'target', 'lime', () => go.to('Hunt')], ['Refer & Earn', 'users', 'teal', () => go.to('ReferSheet')],
     ['Coin ledger', 'clock', 'teal', () => go.to('Ledger')], ['My Orders', 'box', 'copper', () => go.to('Orders')],
-    ['Travel', 'plane', 'sky', () => go.to('Travel')],
   ];
   return (
     <Reveal>
