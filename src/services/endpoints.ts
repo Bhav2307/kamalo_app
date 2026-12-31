@@ -34,6 +34,8 @@ export const endpoints = {
   tickets: '/v1/support/tickets',
   mandateIntent: '/v1/upi/mandates/intent',
   bills: (biller: string, ref: string) => `/v1/bbps/bills?biller=${encodeURIComponent(biller)}&ref=${encodeURIComponent(ref)}`,
+  /** Reads the customer number from a photo or PDF of a bill, and fetches that bill. */
+  billScan: '/v1/bbps/bills/scan',
   qrResolve: '/v1/upi/qr/resolve',
   logout: '/v1/auth/logout',
   deviceToken: '/v1/profile/device-token',

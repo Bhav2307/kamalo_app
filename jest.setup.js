@@ -27,3 +27,8 @@ jest.mock('@notifee/react-native', () => ({
 }));
 jest.mock('@bam.tech/react-native-image-resizer', () => ({__esModule: true, default: {createResizedImage: jest.fn(async () => ({uri: 'file:///small.jpg'}))}}));
 jest.mock('@dr.pogodin/react-native-fs', () => ({unlink: jest.fn(async () => {})}));
+jest.mock('react-native-image-picker', () => ({launchImageLibrary: jest.fn(async () => ({didCancel: true}))}));
+jest.mock('@react-native-documents/picker', () => ({
+  pick: jest.fn(async () => {throw Object.assign(new Error('canceled'), {code: 'OPERATION_CANCELED'});}),
+  types: {pdf: 'application/pdf'}, errorCodes: {OPERATION_CANCELED: 'OPERATION_CANCELED'}, isErrorWithCode: e => !!e && 'code' in e,
+}));

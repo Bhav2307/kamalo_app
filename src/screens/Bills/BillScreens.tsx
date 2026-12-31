@@ -1,13 +1,14 @@
 import React, {useState} from 'react';
 import {Button, Text} from '../../components/atoms';
 import {Band, Card, EmptyState, FormField, ListItem, Row, SearchBar, Section} from '../../components/molecules';
+import {BillScan} from '../../components/organisms/BillScan';
 import {TransactionList} from '../../components/organisms/TransactionList';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {Biller, BILLERS, PLANS} from '../../data/catalog';
 import {selectOrders} from '../../features/orders/selectors';
 import {useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
-import {fetchBill as loadBill, ServerBill} from '../../features/bills/api';
+import {fetchBill as loadBill, ScannedBill, ServerBill} from '../../features/bills/api';
 import {fmt, fmtDate, inr} from '../../utils/format';
 import {DAY} from '../../utils/rules';
 import {isMobile, isSubscriberId, messages} from '../../utils/validators';
@@ -37,19 +38,25 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
   const [busy, setBusy] = useState(false);
   const [plans, setPlans] = useState(false);
   const [bill, setBill] = useState<ServerBill | null>(null);
+  const [scanning, setScanning] = useState(false);
   const list = (BILLERS[category] ?? []).filter(b => b.name.toLowerCase().includes(q.toLowerCase()));
   const fetchBill = async () => {
     if (num.length < 6) {setError(messages.consumer); return;}
     setBusy(true);
     try {
       const found = await loadBill(biller!.code, num);
-      if (!found.bill_id) {throw new Error('This bill cannot be paid right now. Please try again later.');}
+      if (!found.bill_id) {throw new Error(messages.billUnpayable);}
       setBill(found); setError(null);
     } catch (e) {setError((e as Error).message);}
     setBusy(false);
   };
+  /** The number stays in its field, so the user can check it and correct it. */
+  const scanned = (found: ScannedBill) => {
+    setScanning(false); setNum(found.ref.toUpperCase());
+    setBill(found.bill_id ? found : null); setError(found.bill_id ? null : messages.billUnpayable);
+  };
   const billCoins = bill?.coins ?? 0;
-  const reset = () => {setBiller(null); setBill(null); setPlans(false); setNum(''); setError(null); setAmount(''); setAmountError(null);};
+  const reset = () => {setBiller(null); setScanning(false); setBill(null); setPlans(false); setNum(''); setError(null); setAmount(''); setAmountError(null);};
   const numberError = mobile ? (isMobile(num) ? null : messages.recharge) : isSubscriberId(num) ? null : messages.subscriber;
   /** Either a plan or any amount. The server works out the price from it. */
   const recharge = (price: number, coins: number, choice: {planPrice: number} | {amount: number}) =>
@@ -62,7 +69,7 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
   };
   const amountField = <FormField label="Amount" keyboardType="number-pad" maxLength={5} value={amount} error={amountError} onChangeText={v => {setAmount(v.replace(/\D/g, '')); setAmountError(null);}} />;
   return (
-    <ScreenLayout title={category} onBack={() => (biller ? reset() : navigation.goBack())}>
+    <ScreenLayout title={category} onBack={() => (scanning ? setScanning(false) : biller ? reset() : navigation.goBack())}>
       {!biller ? (
         <>
           <SearchBar placeholder="Search billers" value={q} onChangeText={setQ} />
@@ -85,18 +92,26 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
                 {mobile ? <Button label="See plans" onPress={() => (numberError ? setError(numberError) : setPlans(true))} /> : <>{amountField}<Button label="Recharge" onPress={rechargeAmount} /></>}
               </>
             )
+          ) : scanning ? (
+            <BillScan billerCode={biller.code} onScanned={scanned} onClose={() => setScanning(false)} />
           ) : (
             <>
               <FormField label={category === 'FASTag' ? 'Vehicle number' : category === 'Insurance' ? 'Policy number' : 'Consumer number'} autoCapitalize="characters" value={num} error={error}
                 onChangeText={v => {setNum(v.toUpperCase()); setError(null); setBill(null);}} />
               {bill ? (
                 <Card>
+                  <Text variant="small" color="muted">Check the number and the name before you pay.</Text>
                   <Row label="Customer" value={bill.customer} /><Row label="Due date" value={fmtDate(Date.now() + bill.due_in_days * DAY)} /><Row label="Amount" value={inr(bill.amount)} />
                   {billCoins ? <Text color="copperHi">You will earn {fmt(billCoins)} Coins</Text> : null}
                   <Button label={`PAY ${inr(bill.amount)}`} onPress={() => navigation.navigate('Payment', {request: {kind: 'bill', title: `${category} bill · ${biller.name}`, brand: null, amount: bill.amount, coins: billCoins, server: {purpose: 'bill', bill_id: bill.bill_id}}})} />
                   <Button variant="link" label="Auto-pay this bill every month" onPress={() => navigation.navigate('AutoApprove', {purpose: category, amount: bill.amount})} />
                 </Card>
-              ) : <Button label="Fetch bill" loading={busy} onPress={fetchBill} />}
+              ) : (
+                <>
+                  <Button label="Fetch bill" loading={busy} onPress={fetchBill} />
+                  <Button variant="ghost" icon="scan" label="Scan bill" disabled={busy} onPress={() => {setError(null); setScanning(true);}} />
+                </>
+              )}
             </>
           )}
         </>

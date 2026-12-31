@@ -49,9 +49,9 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>KAMALO uses the camera to scan UPI QR codes and to take your selfie for KYC.</string>
+	<string>KAMALO uses the camera to scan UPI QR codes, to take photos of bills you want to pay, and to take your selfie for KYC.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>KAMALO does not read your photo library. If a feature ever needs a photo, you will be asked first.</string>
+	<string>KAMALO opens your photos only when you choose a photo of a bill to scan. It gets only the photo you choose.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIAppFonts</key>
