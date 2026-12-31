@@ -23,7 +23,7 @@ import {fmt} from '../../utils/format';
 import {hasSilver, silverPct} from '../../utils/rules';
 import {Lang} from '../../types/models';
 
-type Link = 'PersonalDetails' | 'Kyc' | 'Language' | 'NotificationSettings' | 'Orders' | 'Transactions' | 'Ledger' | 'Tickets' | 'Wallet' | 'Card' | 'Money' | 'Business' | 'Help' | 'HowCoins';
+type Link = 'Travel' | 'Bills' | 'DigitalGold' | 'Vouchers' | 'Hunt' | 'ReferSheet' | 'MyTrips' | 'PersonalDetails' | 'Kyc' | 'Language' | 'NotificationSettings' | 'Orders' | 'Transactions' | 'Ledger' | 'Tickets' | 'Wallet' | 'Card' | 'Money' | 'Business' | 'Help' | 'HowCoins';
 type Sub = string | ((auth: AuthState, state: RootState) => string);
 type Group = [string, [Link & keyof RootParams, string, Sub][]];
 
@@ -33,7 +33,17 @@ const TOP: Group[] = [
 ];
 /** Further down. They are drawn right after the first page, so that the screen opens sooner. */
 const REST: Group[] = [
-  ['Activity', [['Orders', 'My Orders', 'Gift cards, bills, products'], ['Transactions', 'Transactions', 'Every payment and refund'], ['Ledger', 'Coin ledger', 'Earned, used and expiring Coins'], ['Tickets', 'My tickets', 'Your support requests']]],
+  ['Services', [
+    ['Travel', 'Travel', 'Flights, buses and hotels'],
+    ['Bills', 'Pay bills & recharge', 'Electricity, mobile, DTH and more'],
+    ['DigitalGold', 'Digital Gold', 'Gold and silver by weight'],
+    ['Vouchers', 'Vouchers', 'Gift cards from top brands'],
+  ]],
+  ['Rewards', [
+    ['Hunt', 'Treasure Hunt', 'Play every day for rewards'],
+    ['ReferSheet', 'Refer & Earn', 'Bring people to KAMALO'],
+  ]],
+  ['Activity', [['Orders', 'My Orders', 'Gift cards, bills, products'], ['MyTrips', 'My trips', 'Bookings, status and vouchers'], ['Transactions', 'Transactions', 'Every payment and refund'], ['Ledger', 'Coin ledger', 'Earned, used and expiring Coins'], ['Tickets', 'My tickets', 'Your support requests']]],
   ['Money', [['Wallet', 'KAMALO Wallet', a => (a.kyc === 'none' ? 'Not active' : 'Active')], ['Card', 'Prepaid Card', (_, s) => selectCardLine(s)], ['Money', 'Loans and advances', 'Explore options'], ['Business', 'Kamalopreneur', 'Start your business']]],
   ['Support', [['Help', 'Help and support', 'FAQs, chat, tickets'], ['HowCoins', 'How Coins work', 'Earning, expiry, Silver and Gold']]],
 ];

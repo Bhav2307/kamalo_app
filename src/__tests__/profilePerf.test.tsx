@@ -6,6 +6,7 @@ import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {Provider} from 'react-redux';
 import {makeStore} from '../app/store';
 import {Button, Reveal} from '../components/atoms';
+import {ListItem} from '../components/molecules';
 import {navigationRef} from '../navigation/ref';
 import {RootNavigator} from '../navigation/RootNavigator';
 import {ProfileScreen} from '../screens/Profile/ProfileScreens';
@@ -43,7 +44,15 @@ const drawn = (before: object[]) => own().filter(p => !before.includes(p)).map(p
 
 it('shows every group and counts up to the right number of Coins', () => {
   const all = own().map(p => p.children);
-  expect(all).toEqual(expect.arrayContaining(['12,345', 'ACCOUNT', 'ACTIVITY', 'MONEY', 'SUPPORT', 'Log out']));
+  expect(all).toEqual(expect.arrayContaining(['12,345', 'ACCOUNT', 'SERVICES', 'REWARDS', 'ACTIVITY', 'MONEY', 'SUPPORT', 'Log out']));
+});
+it.each([
+  ['Travel', 'Travel'], ['Pay bills & recharge', 'Bills'], ['Digital Gold', 'DigitalGold'], ['Vouchers', 'Vouchers'],
+  ['Treasure Hunt', 'Hunt'], ['Refer & Earn', 'ReferSheet'], ['My trips', 'MyTrips'],
+])('opens %s from the menu', async (title, route) => {
+  const row = screen().findAllByType(ListItem).find(r => r.props.title === title);
+  await act(async () => {row?.props.onPress();});
+  expect(navigationRef.getCurrentRoute()?.name).toBe(route);
 });
 it('draws nothing while the blocks come in and after they end', async () => {
   const blocks = screen().findAllByType(Reveal).flatMap(r => r.findAll(n => typeof n.type === 'string' && !!n.props.onLayout));
