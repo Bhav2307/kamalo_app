@@ -154,7 +154,7 @@ describe('other actions', () => {
     await store.dispatch(loadHome());
     const voucher = await store.dispatch(redeem({brand: 'amz', value: 100}));
     await store.dispatch(submitPan({pan: 'abcde1234f', dob: '1990-01-15'}));
-    await store.dispatch(confirmMandate(await store.dispatch(startMandate({method: 'upi', purpose: 'Rent', amount: 15000, max: 18000})).unwrap()));
+    await store.dispatch(confirmMandate({...(await store.dispatch(startMandate({method: 'wallet', biller: 'e1', ref: '2104567890', amount: 15000, max: 18000})).unwrap()), name: 'City Power'}));
     await store.dispatch(getPrepaidCard());
     await store.dispatch(openShop({name: 'N', cat: 'Grocery', city: '', prod: 'P', price: 499, disc: 10, upi: 'a@upi'}));
     await store.dispatch(addOffer({prod: 'Q', price: 299}));

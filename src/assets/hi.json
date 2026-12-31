@@ -1467,5 +1467,19 @@
  "The bill of {n} is above your limit of {n}.": "{0} का बिल आपकी {1} की सीमा से ज़्यादा है।",
  "Set up AutoPay": "ऑटोपे सेट करें",
  "UPI AutoPay": "UPI ऑटोपे",
- "Change payment method": "भुगतान का तरीका बदलें"
+ "Change payment method": "भुगतान का तरीका बदलें",
+ "Waiting for your bank": "आपके बैंक के जवाब का इंतज़ार है",
+ "AutoPay not approved": "ऑटोपे मंज़ूर नहीं हुआ",
+ "AutoPay": "ऑटोपे",
+ "Your bank did not approve this AutoPay. If ₹1 was charged, it is refunded.": "आपके बैंक ने यह ऑटोपे मंज़ूर नहीं किया। अगर ₹1 कटा है, तो वह वापस किया जाता है।",
+ "This can take a few minutes. You can leave this screen: AutoPay starts when your bank confirms it. Please do not set it up again.": "इसमें कुछ मिनट लग सकते हैं। आप यह स्क्रीन छोड़ सकते हैं: बैंक की पुष्टि होते ही ऑटोपे शुरू हो जाता है। कृपया इसे दोबारा सेट न करें।",
+ "If your UPI app opens, approve AutoPay there. ₹1 is charged and refunded.": "अगर आपका UPI ऐप खुले, तो वहां ऑटोपे मंज़ूर करें। ₹1 कटता है और वापस किया जाता है।",
+ "With UPI the limit includes the platform fee and GST.": "UPI में इस सीमा में प्लेटफ़ॉर्म फ़ीस और GST शामिल हैं।",
+ "Debited from your bank account": "आपके बैंक खाते से कटता है",
+ "UPI approval was not completed. Try again.": "UPI मंज़ूरी पूरी नहीं हुई। फिर से कोशिश करें।",
+ "Set up again": "फिर से सेट करें",
+ "UPI AutoPay allows up to {n} per debit": "UPI ऑटोपे में हर डेबिट {0} तक हो सकता है",
+ "UPI AutoPay allows up to {n}. Pay this bill from your wallet.": "UPI ऑटोपे {0} तक के लिए है। यह बिल अपने वॉलेट से भरें।",
+ "AutoPay for {} was not approved": "{0} का ऑटोपे मंज़ूर नहीं हुआ",
+ "I already approved in my UPI app": "मैंने अपने UPI ऐप में पहले ही मंज़ूरी दे दी है"
 }

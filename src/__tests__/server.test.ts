@@ -111,8 +111,8 @@ describe('against the backend', () => {
   });
   it('creates a mandate, approves it, and sends pause to the server', async () => {
     const store = stateWithLogin();
-    const draft = await store.dispatch(startMandate({method: 'upi', purpose: 'Rent', amount: 15000, max: 18000})).unwrap();
-    const res = await store.dispatch(confirmMandate(draft));
+    const draft = await store.dispatch(startMandate({method: 'wallet', biller: 'e1', ref: '2104567890', amount: 15000, max: 18000})).unwrap();
+    const res = await store.dispatch(confirmMandate({...draft, name: 'City Power'}));
     expect(confirmMandate.fulfilled.match(res) && res.payload).toMatchObject({id: 'UM1', on: true});
     expect(seen.map(c => `${c.method} ${c.path}`)).toEqual(['POST /v1/upi/mandates/intent', 'POST /v1/upi/mandates/UM1/approve']);
     await store.dispatch(syncFromServer());

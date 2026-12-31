@@ -1,15 +1,16 @@
 import React, {memo, useCallback, useState} from 'react';
 import {CommonActions, useFocusEffect, useNavigation} from '@react-navigation/native';
-import {Pressable, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {Button, CoinFlip, glassStyles, HalfTurn, Icon, Pop, ProgressBar, Reveal, Text, Toggle} from '../../components/atoms';
 import {Card, EmptyState, FormField, ListItem, Row, SearchBar, Section, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {APP_SETTINGS, AUTO_CATEGORIES, Biller, COMMUNITY_EMPTY} from '../../data/catalog';
-import {autoAmount, autoAmountError, autoBillers, autoLimitError} from '../../features/auto/rules';
-import {selectAutoTotals, selectCommunity, selectMandates} from '../../features/auto/selectors';
-import {confirmMandate, removeMandate, runTestPayment, sendTestAlert, startMandate, toggleMandate} from '../../features/auto/thunks';
-import type {MandateFailure} from '../../features/auto/types';
+import {APP_SETTINGS, Biller, COMMUNITY_EMPTY} from '../../data/catalog';
+import {autoAmount, autoAmountError, autoBillers, autoLimitError, UPI_MAX} from '../../features/auto/rules';
+import {selectAutoTotals, selectCommunity, selectMandates, selectWaiting} from '../../features/auto/selectors';
+import {saveEmail} from '../../features/auth/thunks';
+import {checkMandate, confirmMandate, removeMandate, runTestPayment, sendTestAlert, startMandate, toggleMandate, waitForBank} from '../../features/auto/thunks';
+import type {BankAnswer, MandateFailure} from '../../features/auto/types';
 import {fetchBill, ServerBill} from '../../features/bills/api';
 import {notify} from '../../features/notifications/thunks';
 import {selectWallet} from '../../features/wallet/selectors';
@@ -17,11 +18,11 @@ import {loadWallet} from '../../features/wallet/thunks';
 import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {AutoSubject, ScreenProps} from '../../navigation/types';
 import {env} from '../../services/env';
-import {colors, radius, size, space} from '../../theme';
+import {colors, size, space} from '../../theme';
 import type {AutoMethod, Debit} from '../../types/models';
 import {coinValue, digits, fmt, fmtDate, inr, money} from '../../utils/format';
 import {autoCoins, DAY, mandateMax, SILVER} from '../../utils/rules';
-import {messages} from '../../utils/validators';
+import {isEmail, messages} from '../../utils/validators';
 import {NoBillersYet, numberLabel, useBillersReady} from '../shared/billers';
 import {TabShell} from '../shared/TabShell';
 
@@ -102,6 +103,15 @@ const Mandates = memo(() => {
   );
 });
 
+/** The server's list leaves these out until the bank has answered. */
+const Waiting = memo(() => {
+  const nav = useNavigation();
+  const list = useAppSelector(selectWaiting);
+  return list.length ? (
+    <Reveal><Card>{list.map(w => <ListItem key={w.id} icon="auto" tone="amber" title={w.name} sub="Waiting for your bank" onPress={() => nav.navigate('AutoWaiting', {id: w.id, name: w.name})} />)}</Card></Reveal>
+  ) : null;
+});
+
 const Recommended = memo(() => {
   const nav = useNavigation();
   return <Reveal><Button variant="ghost" label="SEE RECOMMENDED APPS" onPress={() => nav.navigate('AutoAdd')} /></Reveal>;
@@ -128,6 +138,7 @@ export const AutoScreen = () => (
     <Spending />
     <Earning />
     <Goal />
+    <Waiting />
     <Mandates />
     <Recommended />
     <Community />
@@ -173,42 +184,17 @@ const BillForm = ({picked, onBack, onNext}: {picked: Pick; onBack: () => void; o
   );
 };
 
-/** Things without a biller, such as rent. The server takes them only for UPI, and so only on a test server. */
-const OtherForm = ({name, start, onNext}: {name: string; start: number; onNext: (amount: number) => void}) => {
-  const [amt, setAmt] = useState(start);
-  const step = (d: number) => setAmt(Math.min(APP_SETTINGS.autoLimits.max, Math.max(APP_SETTINGS.autoLimits.min, amt + d)));
-  return (
-    <>
-      <Text variant="h3">{name}</Text>
-      <Text color="muted">Monthly spending</Text>
-      <View style={styles.stepper}>
-        {[-500, -100].map(d => <Pressable key={d} accessibilityLabel={`${d}`} onPress={() => step(d)} style={styles.step}><Text variant="bodyBold">{d}</Text></Pressable>)}
-        <Text variant="h2">{inr(amt)}</Text>
-        {[100, 500].map(d => <Pressable key={d} accessibilityLabel={`+${d}`} onPress={() => step(d)} style={styles.step}><Text variant="bodyBold">+{d}</Text></Pressable>)}
-      </View>
-      <Row label="Coins per month" value={fmt(autoCoins(amt))} tone="copperHi" />
-      <Row label="Coins per year" value={fmt(autoCoins(amt) * 12)} />
-      <ProgressBar pct={((autoCoins(amt) * 12) / SILVER) * 100} />
-      <Button label="ACTIVATE AUTO KAMALO" onPress={() => onNext(amt)} />
-    </>
-  );
-};
-
 export const AutoAddSheet = ({navigation}: ScreenProps<'AutoAdd'>) => {
   const ready = useBillersReady();
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<Pick | null>(null);
-  const [other, setOther] = useState<{n: string; amt: number} | null>(null);
   const has = (...words: string[]) => words.join(' ').toLowerCase().includes(q.toLowerCase());
   const billers = autoBillers().map(g => ({...g, items: g.items.filter(b => has(g.category, b.name))})).filter(g => g.items.length);
-  const others = env.testServer ? AUTO_CATEGORIES.map(g => ({...g, items: g.items.filter(([n]) => has(g.g, n))})).filter(g => g.items.length) : [];
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
       {picked ? (
         <BillForm picked={picked} onBack={() => setPicked(null)}
           onNext={(ref, amount) => navigation.replace('AutoSetup', {purpose: picked.category, amount, biller: {code: picked.biller.code, name: picked.biller.name}, ref})} />
-      ) : other ? (
-        <OtherForm name={other.n} start={other.amt} onNext={amount => navigation.replace('AutoSetup', {purpose: other.n, amount})} />
       ) : (
         <>
           <Text variant="h3">Add Auto KAMALO</Text>
@@ -219,13 +205,7 @@ export const AutoAddSheet = ({navigation}: ScreenProps<'AutoAdd'>) => {
               {g.items.map(b => <ListItem key={b.code} icon="receipt" tone="sky" title={b.name} onPress={() => setPicked({category: g.category, biller: b})} />)}
             </View>
           ))}
-          {others.map(g => (
-            <View key={g.g}>
-              <Text variant="small" color="muted">{g.g}</Text>
-              {g.items.map(([n, amt]) => <ListItem key={n} icon="auto" tone="sky" title={n} sub={`${inr(amt)} a month`} right={<Button small label="ADD" onPress={() => setOther({n, amt})} />} />)}
-            </View>
-          ))}
-          {!ready ? <NoBillersYet /> : billers.length || others.length ? null : <EmptyState text={q ? 'No billers match.' : 'No billers are available right now. Please try again later.'} />}
+          {!ready ? <NoBillersYet /> : billers.length ? null : <EmptyState text={q ? 'No billers match.' : 'No billers are available right now. Please try again later.'} />}
         </>
       )}
     </SheetLayout>
@@ -236,7 +216,7 @@ const METHOD_NAME: Record<AutoMethod, string> = {wallet: 'KAMALO Wallet', upi: '
 
 const SubjectRows = ({subject: {purpose, biller, ref}, amount}: {subject: AutoSubject; amount: number}) => (
   <>
-    {biller ? <><Row label="Biller" value={biller.name} /><Row label={numberLabel(purpose)} value={ref ?? ''} /></> : <Row label="Purpose" value={purpose} />}
+    <Row label="Biller" value={biller.name} /><Row label={numberLabel(purpose)} value={ref} />
     <Row label="Usual monthly bill" value={inr(amount)} />
   </>
 );
@@ -255,45 +235,62 @@ const useFreshWallet = () => {
 
 /** The method and the limit are fixed when the server makes the mandate, so they are chosen before the approval. Coming back and going on makes a new one. */
 export const AutoSetupScreen = ({navigation, route}: ScreenProps<'AutoSetup'>) => {
-  const {purpose, amount, biller, ref} = route.params;
+  const {amount, biller, ref} = route.params;
   const dispatch = useAppDispatch();
   const kyc = useAppSelector(s => s.auth.kyc);
   const wallet = useFreshWallet();
-  // The wallet pays bills only. A live server has no UPI AutoPay.
-  const methods: AutoMethod[] = [...(biller && ref ? ['wallet' as const] : []), ...(env.testServer ? ['upi' as const] : [])];
-  const [method, setMethod] = useState<AutoMethod>(methods[0] ?? 'wallet');
+  const savedEmail = useAppSelector(s => s.auth.email);
+  useRulesAt(); // the server can switch UPI on while this is open
+  const live = APP_SETTINGS.upiAutoPay;
+  const methods: AutoMethod[] = live || env.testServer ? ['wallet', 'upi'] : ['wallet'];
+  const [method, setMethod] = useState<AutoMethod>('wallet');
+  const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [limit, setLimit] = useState(String(mandateMax(amount)));
   const [limitError, setLimitError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const byUpi = method === 'upi';
+  const pick = (m: AutoMethod) => {
+    setMethod(m); setError(null); setLimitError(null);
+    if (m === 'upi' && amount <= UPI_MAX && Number(limit) > UPI_MAX) {setLimit(String(UPI_MAX));}
+  };
   const noWallet = kyc === 'none' || wallet.active === false;
   const next = async () => {
     const max = Number(limit);
-    const bad = autoLimitError(max, amount);
+    const bad = autoLimitError(max, amount, method);
     if (bad) {setLimitError(bad); return;}
+    // Razorpay registers a UPI mandate for a customer with an email.
+    const newEmail = byUpi && !savedEmail ? email.trim() : null;
+    if (newEmail !== null && !isEmail(newEmail)) {setEmailError(messages.email); return;}
     setError(null); setBusy(true);
-    const res = await dispatch(startMandate({method, amount, max, purpose, biller: biller?.code, ref}));
+    if (newEmail) {
+      const saved = await dispatch(saveEmail(newEmail));
+      if (!saveEmail.fulfilled.match(saved)) {setBusy(false); setError(saved.error.message ?? messages.unknown); return;}
+    }
+    const res = await dispatch(startMandate({method, amount, max, biller: biller.code, ref}));
     setBusy(false);
     // The user may have left while the server was answering.
     if (!navigation.isFocused()) {return;}
     if (startMandate.fulfilled.match(res)) {navigation.navigate('AutoApprove', {...route.params, draft: res.payload});} else {setError(res.error.message ?? messages.unknown);}
   };
-  if (!methods.length) {
-    return <ScreenLayout title="Set up AutoPay" onBack={() => navigation.goBack()}><EmptyState text="AutoPay works for bills only. Choose a biller to set it up." action="Choose a biller" onAction={() => navigation.replace('AutoAdd')} /></ScreenLayout>;
-  }
   return (
     <ScreenLayout title="Set up AutoPay" onBack={() => navigation.goBack()}>
       <Card><SubjectRows subject={route.params} amount={amount} /></Card>
       <FormField label="Maximum per debit" keyboardType="number-pad" maxLength={6} editable={!busy} value={limit} error={limitError} onChangeText={v => {setLimit(digits(v)); setLimitError(null);}} />
       <Text variant="small" color="muted">A bill above this limit is not paid. You are told about it.</Text>
+      {byUpi ? <Text variant="small" color="muted">With UPI the limit includes the platform fee and GST.</Text> : null}
       <Card>
         <Text variant="small" color="muted">Pay with</Text>
         {methods.map(m => (
-          <ListItem key={m} icon={m === 'wallet' ? 'wallet' : 'bolt'} title={METHOD_NAME[m]} sub={m === 'upi' ? 'Test server only' : noWallet ? undefined : `Balance ${money(wallet.bal)}`}
-            right={method === m ? <Icon name="check" color="good" /> : <View />} onPress={busy ? undefined : () => {setMethod(m); setError(null);}} />
+          <ListItem key={m} icon={m === 'wallet' ? 'wallet' : 'bolt'} title={METHOD_NAME[m]} sub={m === 'upi' ? (live ? 'Debited from your bank account' : 'Test server only') : noWallet ? undefined : `Balance ${money(wallet.bal)}`}
+            right={method === m ? <Icon name="check" color="good" /> : <View />} onPress={busy ? undefined : () => pick(m)} />
         ))}
         {method === 'wallet' && !noWallet ? <LowBalance amount={amount} /> : null}
       </Card>
+      {byUpi && !savedEmail ? (
+        <FormField label="Email" keyboardType="email-address" autoCapitalize="none" editable={!busy} value={email} error={emailError} onChangeText={v => {setEmail(v); setEmailError(null);}} />
+      ) : null}
       {method === 'wallet' && noWallet ? (
         <><Text color="muted">Activate your KAMALO Wallet to use AutoPay.</Text><Button label={kyc === 'none' ? 'Activate with PAN' : 'Complete KYC'} onPress={() => navigation.navigate('Kyc')} /></>
       ) : (
@@ -304,9 +301,21 @@ export const AutoSetupScreen = ({navigation, route}: ScreenProps<'AutoSetup'>) =
   );
 };
 
+const UPI_NOTE = 'If your UPI app opens, approve AutoPay there. ₹1 is charged and refunded.';
+const Active = ({id}: {id: string}) => {
+  const nav = useNavigation<ScreenProps<'AutoApprove'>['navigation']>();
+  return (
+    <>
+      <View style={styles.done}><Pop index={0}><Icon name="check" color="good" size={size.coinXl} /></Pop><Text variant="h2">AutoPay active</Text><Text color="muted">{id}</Text></View>
+      <Button label="Go to Auto KAMALO" onPress={() => nav.popTo('Tabs', {screen: 'Auto'})} />
+    </>
+  );
+};
+
 /** Drawn from the mandate that the server made, not from what was picked. */
 export const AutoApproveScreen = ({navigation, route}: ScreenProps<'AutoApprove'>) => {
   const {draft, ...subject} = route.params;
+  const {name} = subject.biller;
   const byWallet = draft.method === 'wallet';
   const dispatch = useAppDispatch();
   const wallet = useFreshWallet();
@@ -314,28 +323,28 @@ export const AutoApproveScreen = ({navigation, route}: ScreenProps<'AutoApprove'
   const [failure, setFailure] = useState<MandateFailure | null>(null);
   const [busy, setBusy] = useState(false);
   const [id, setId] = useState('');
+  const leave = (made: boolean) => {
+    // Going back must not lead to the setup step, where a second mandate could be made. Nor to this one while the bank decides.
+    navigation.dispatch(state => {
+      const routes: {name: string; params?: object}[] = state.routes.filter(x => x.name !== 'AutoSetup' && (made || x.name !== 'AutoApprove'));
+      if (!made) {routes.push({name: 'AutoWaiting', params: {id: draft.id, name}});}
+      return CommonActions.reset({...state, routes, index: routes.length - 1} as Parameters<typeof CommonActions.reset>[0]);
+    });
+  };
   const approve = async () => {
     if (byWallet && !consent) {setFailure({message: messages.consent}); return;}
     setFailure(null); setBusy(true);
-    const res = await dispatch(confirmMandate(draft));
+    const res = await dispatch(confirmMandate({...draft, name}));
     setBusy(false);
     if (!confirmMandate.fulfilled.match(res)) {setFailure(res.payload ?? {message: messages.unknown}); return;}
-    setId(res.payload.id);
-    dispatch(notify({cat: 'auto', title: 'AutoPay active', body: `${subject.biller?.name ?? subject.purpose} · ${inr(draft.amount)} a month.`, link: {screen: 'MandateDetails', params: {id: res.payload.id}}}));
-    // Going back must not lead to the setup step, where a second mandate could be made.
-    navigation.dispatch(state => {
-      const routes = state.routes.filter(r => r.name !== 'AutoSetup');
-      return CommonActions.reset({...state, routes, index: routes.length - 1});
-    });
+    const made = res.payload;
+    if (made) {
+      setId(made.id);
+      dispatch(notify({cat: 'auto', title: 'AutoPay active', body: `${name} · ${inr(draft.amount)} a month.`, link: {screen: 'MandateDetails', params: {id: made.id}}}));
+    }
+    leave(!!made);
   };
-  if (id) {
-    return (
-      <ScreenLayout title="Approve AutoPay" onBack={() => navigation.goBack()}>
-        <View style={styles.done}><Pop index={0}><Icon name="check" color="good" size={size.coinXl} /></Pop><Text variant="h2">AutoPay active</Text><Text color="muted">{id}</Text></View>
-        <Button label="Go to Auto KAMALO" onPress={() => navigation.popTo('Tabs', {screen: 'Auto'})} />
-      </ScreenLayout>
-    );
-  }
+  if (id) {return <ScreenLayout title="Approve AutoPay" onBack={() => navigation.goBack()}><Active id={id} /></ScreenLayout>;}
   return (
     <ScreenLayout title="Approve AutoPay" onBack={() => navigation.goBack()}>
       <Card>
@@ -345,7 +354,7 @@ export const AutoApproveScreen = ({navigation, route}: ScreenProps<'AutoApprove'
       </Card>
       <Card>
         <Row label="Pay with" value={METHOD_NAME[draft.method]} />
-        {byWallet ? <><Row label="Wallet balance" value={money(wallet.bal)} /><LowBalance amount={draft.amount} /></> : <Text variant="small" color="muted">Test only: no UPI app opens and no money moves.</Text>}
+        {byWallet ? <><Row label="Wallet balance" value={money(wallet.bal)} /><LowBalance amount={draft.amount} /></> : <Text variant="small" color="muted">{APP_SETTINGS.upiAutoPay ? UPI_NOTE : `Test server only · ${UPI_NOTE}`}</Text>}
         <Button variant="link" label="Change payment method" disabled={busy} onPress={() => navigation.goBack()} />
       </Card>
       {byWallet ? (
@@ -355,6 +364,50 @@ export const AutoApproveScreen = ({navigation, route}: ScreenProps<'AutoApprove'
       <Text variant="small" color="muted">As per RBI rules you are told before every debit and can cancel at any time.</Text>
       {failure ? <Text color="bad">{failure.message}</Text> : null}
       {failure?.gone ? <Button label="Start again" onPress={() => navigation.goBack()} /> : <Button label="Approve AutoPay" loading={busy} onPress={approve} />}
+      {failure?.unsure ? <Button variant="ghost" label="I already approved in my UPI app" disabled={busy} onPress={() => {dispatch(waitForBank(draft.id, name)); leave(false);}} /> : null}
+    </ScreenLayout>
+  );
+};
+
+/** How often, and how many times, the server is asked by itself. After that the user can ask. */
+const ASK_MS = 5000;
+const ASK_TIMES = 24;
+/** The user has approved in their UPI app. The mandate is active only once the bank has told the server. */
+export const AutoWaitingScreen = ({navigation, route}: ScreenProps<'AutoWaiting'>) => {
+  const {id, name} = route.params;
+  const dispatch = useAppDispatch();
+  const [answer, setAnswer] = useState<BankAnswer>('waiting');
+  const [asking, setAsking] = useState(true);
+  /** Raised by "Check again", which starts another round. */
+  const [round, setRound] = useState(0);
+  useFocusEffect(useCallback(() => {
+    if (answer !== 'waiting') {return;}
+    let on = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const ask = async (left: number) => {
+      const said = await dispatch(checkMandate(id));
+      if (!on) {return;}
+      if (said !== 'waiting') {setAnswer(said); return;}
+      if (left > 1) {timer = setTimeout(() => ask(left - 1), ASK_MS);} else {setAsking(false);}
+    };
+    setAsking(true);
+    ask(round ? 1 : ASK_TIMES);
+    return () => {on = false; clearTimeout(timer);};
+  }, [answer, dispatch, id, round]));
+  return (
+    <ScreenLayout title="AutoPay" onBack={() => navigation.goBack()}>
+      {answer === 'active' ? <Active id={id} /> : answer === 'failed' ? (
+        <>
+          <View style={styles.done}><Icon name="close" color="bad" size={size.coinXl} /><Text variant="h2">AutoPay not approved</Text><Text color="muted" center>{name}</Text><Text color="muted" center>Your bank did not approve this AutoPay. If ₹1 was charged, it is refunded.</Text></View>
+          <Button label="Set up again" onPress={() => navigation.replace('AutoAdd')} />
+        </>
+      ) : (
+        <>
+          <View style={styles.done}><ActivityIndicator size="large" color={colors.copperHi} animating={asking} /><Text variant="h2">Waiting for your bank</Text><Text color="muted" center>{name}</Text><Text color="muted" center>This can take a few minutes. You can leave this screen: AutoPay starts when your bank confirms it. Please do not set it up again.</Text></View>
+          <Button label="Check again" disabled={asking} onPress={() => setRound(n => n + 1)} />
+          <Button variant="ghost" label="Go to Auto KAMALO" onPress={() => navigation.popTo('Tabs', {screen: 'Auto'})} />
+        </>
+      )}
     </ScreenLayout>
   );
 };
@@ -429,8 +482,6 @@ const styles = StyleSheet.create({
   title: {flexDirection: 'row', alignItems: 'center', gap: space.sm},
   grow: {flex: 1},
   icon: {width: size.iconBox, height: size.iconBox, borderRadius: size.iconBox * 0.3, alignItems: 'center', justifyContent: 'center'},
-  stepper: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
-  step: {paddingHorizontal: space.sm, paddingVertical: space.sm, borderRadius: radius.sm, borderWidth: size.border, borderColor: colors.lineStrong},
   done: {alignItems: 'center', gap: space.md, paddingVertical: space.xxxl},
   danger: {borderColor: colors.bad},
 });

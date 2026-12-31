@@ -32,6 +32,8 @@ export const APP_SETTINGS = {
   quickAmounts: {scan: [100, 200, 500, 1000], wallet: [500, 1000, 2000, 5000]},
   businessCategories: ['Grocery', 'Food', 'Fashion', 'Electronics', 'Services', 'Beauty', 'Home'],
   autoLimits: {min: 200, max: 20000, startAfterDays: 5, validDays: 365},
+  /** True once the server has a real UPI AutoPay provider. Until then only test builds offer it. */
+  upiAutoPay: false,
   loanForm: {stages: [] as string[]},
   chatSuggestions: [] as string[],
   welcomeOffer: null as WelcomeOffer | null,

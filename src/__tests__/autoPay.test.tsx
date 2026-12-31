@@ -7,6 +7,8 @@ import {Provider} from 'react-redux';
 import {createBackend} from '../../jest/backend';
 import {makeStore} from '../app/store';
 import {authActions} from '../features/auth/slice';
+import {APP_SETTINGS} from '../data/catalog';
+import {checkMandate, resumeMandates} from '../features/auto/thunks';
 import {loadHome} from '../features/home/thunks';
 import {toMandate} from '../features/sync/mappers';
 import {syncFromServer} from '../features/sync/thunks';
@@ -48,6 +50,8 @@ const LIST = 'GET /v1/upi/mandates';
 let server: ReturnType<typeof createBackend>;
 let store: ReturnType<typeof makeStore>;
 let tree: Tree;
+/** applyUser replaces the whole user, so the rest is passed along. */
+const setUser = (patch: object) => {const {auth} = store.getState(); store.dispatch(authActions.applyUser({...auth, id: auth.userId, ...patch} as never));};
 const sent = (path: string) => server.seen.filter(c => c.method === 'POST' && c.path === path).map(c => c.body);
 const intents = () => sent('/v1/upi/mandates/intent');
 const approvals = () => sent('/v1/upi/mandates/UM7/approve');
@@ -73,7 +77,7 @@ beforeEach(async () => {
   });
   await flush();
 });
-afterEach(() => {act(() => tree.unmount()); env.testServer = false; setFetch(null); setTokenProvider(() => null); jest.useRealTimers();});
+afterEach(() => {act(() => tree.unmount()); env.testServer = false; APP_SETTINGS.upiAutoPay = false; setFetch(null); setTokenProvider(() => null); jest.useRealTimers();});
 
 describe('for real users', () => {
   it('offers only billers the server takes, and pays a bill from the wallet', async () => {
@@ -119,9 +123,7 @@ describe('for real users', () => {
     expect(textOf(tree)).toContain('The limit cannot be less than ₹2,500');
     expect(intents()).toEqual([]);
   });
-  it('offers nothing without a biller, and no test buttons', async () => {
-    await go('AutoSetup', {purpose: 'Rent', amount: 5000});
-    expect(can(tree, 'Continue')).toHaveLength(0);
+  it('shows no test buttons', async () => {
     server.answers[LIST] = () => [200, {items: [bill]}];
     await act(async () => {await store.dispatch(syncFromServer());});
     await go('MandateDetails', {id: 'UM7'});
@@ -130,7 +132,7 @@ describe('for real users', () => {
   it('asks for KYC first, and offers to add money when the balance is low', async () => {
     await go('AutoSetup', terms); // the balance is 1,250
     expect(can(tree, 'Add money').length).toBeGreaterThan(0);
-    await act(async () => {store.dispatch(authActions.applyUser({kyc: 'none'} as never));});
+    await act(async () => {setUser({kyc: 'none'});});
     expect(can(tree, 'Continue')).toHaveLength(0);
     await press(tree, 'Activate with PAN');
     expect(navigationRef.getCurrentRoute()?.name).toBe('Kyc');
@@ -209,17 +211,6 @@ describe('a mandate', () => {
   });
 });
 
-it('sends UPI without consent, for something that is not a bill, on a test server', async () => {
-  env.testServer = true;
-  await go('AutoAdd');
-  await press(tree, 'ADD');
-  await press(tree, 'ACTIVATE AUTO KAMALO');
-  await press(tree, 'Continue');
-  await press(tree, 'Approve AutoPay');
-  expect(intents()).toEqual([{method: 'upi', purpose: 'House rent', amount: 5000, max_amount: 6000}]);
-  expect(approvals()).toEqual([{}]);
-});
-
 it('does not offer to try again when a bill is already paid', async () => {
   server.answers['POST /v1/payments/quote'] = () => [409, {}, 'This bill is already paid'];
   await go('Payment', {request: {kind: 'bill', title: 'Bill', brand: null, amount: 100, coins: 0, server: {purpose: 'bill', bill_id: 'B1'}}});
@@ -229,9 +220,9 @@ it('does not offer to try again when a bill is already paid', async () => {
 });
 
 describe('choosing how to pay on a test server', () => {
-  beforeEach(() => {env.testServer = true;});
+  beforeEach(() => {env.testServer = true; act(() => {setUser({email: 'a@b.in'});});});
   it('approves a bill by UPI without KYC, a balance or consent', async () => {
-    await act(async () => {store.dispatch(authActions.applyUser({kyc: 'none'} as never));});
+    await act(async () => {setUser({kyc: 'none'});});
     await go('AutoSetup', terms);
     expect(can(tree, 'Continue')).toHaveLength(0); // the wallet comes first, and needs KYC
     await press(tree, 'UPI AutoPay');
@@ -268,5 +259,135 @@ describe('choosing how to pay on a test server', () => {
     await act(async () => {navigationRef.goBack();});
     await flush(500);
     expect(navigationRef.getRootState()!.routes.map(r => r.name)).toEqual(['Tabs']);
+  });
+});
+
+describe('UPI AutoPay through Razorpay', () => {
+  const checkout = require('react-native-razorpay').default.open as jest.Mock;
+  const GET = 'GET /v1/upi/mandates/UM7';
+  const CONFIRM = 'POST /v1/upi/mandates/UM7/confirm';
+  const upi = {...bill, method: 'upi', status: 'AWAITING_APPROVAL', on: false};
+  const confirms = () => sent('/v1/upi/mandates/UM7/confirm');
+  const waiting = () => store.getState().auto.waiting ?? [];
+  const asks = () => server.seen.filter(c => c.method === 'GET' && c.path === '/v1/upi/mandates/UM7').length;
+  const approve = async () => {
+    await go('AutoSetup', terms);
+    await press(tree, 'UPI AutoPay');
+    await press(tree, 'Continue');
+    await press(tree, 'Approve AutoPay');
+  };
+  beforeEach(async () => {
+    checkout.mockClear();
+    server.answers['GET /v1/config'] = () => [200, {auto_limits: {upi_live: true}}];
+    await act(async () => {await store.dispatch(loadHome()); setUser({email: 'a@b.in', phone: '9000000777'});});
+    server.answers[APPROVE] = () => [200, {...upi, razorpay: {key_id: 'k', order_id: 'o1', customer_id: 'c1', recurring: '1'}}];
+    server.answers[CONFIRM] = () => [200, upi];
+    server.answers[GET] = () => [200, upi];
+  });
+
+  it('opens checkout as a recurring payment, and is active only when the bank says so', async () => {
+    await approve();
+    expect(checkout).toHaveBeenCalledWith(expect.objectContaining({key: 'k', order_id: 'o1', customer_id: 'c1', recurring: '1', amount: 100, currency: 'INR', prefill: {contact: '9000000777', email: 'a@b.in', method: 'upi'}}));
+    expect(confirms()).toEqual([{razorpay_payment_id: 'pay_test', razorpay_signature: 'sig_test'}]);
+    expect(textOf(tree)).toContain('Waiting for your bank');
+    expect(textOf(tree)).not.toContain('AutoPay active');
+    expect(store.getState().auto.mandates).toEqual([]);
+    expect(navigationRef.getRootState()!.routes.map(r => r.name)).toEqual(['Tabs', 'AutoWaiting']);
+    server.answers[GET] = () => [200, {...upi, status: 'ACTIVE', on: true}];
+    await flush(5000);
+    expect(textOf(tree)).toContain('AutoPay active');
+    expect(confirms()).toHaveLength(1);
+    expect([waiting(), store.getState().auto.mandates.map(m => m.id)]).toEqual([[], ['UM7']]);
+  });
+  it('waits, and does not ask for the approval again, when the user approved but checkout gave no result', async () => {
+    checkout.mockRejectedValueOnce({code: 0});
+    await approve();
+    await press(tree, 'I already approved in my UPI app');
+    expect(textOf(tree)).toContain('Waiting for your bank');
+    server.answers[GET] = () => [200, {...upi, status: 'ACTIVE', on: true}];
+    await flush(5000);
+    expect(textOf(tree)).toContain('AutoPay active');
+    expect([approvals().length, confirms().length, checkout.mock.calls.length]).toEqual([1, 0, 1]);
+  });
+  it('says at once that the bank refused, when confirm already finds it', async () => {
+    server.answers[CONFIRM] = () => [200, {...upi, status: 'CANCELLED'}, 'Your bank did not accept AutoPay'];
+    server.answers[GET] = () => [404, {}, 'Mandate not found'];
+    await approve();
+    expect(textOf(tree)).toContain('AutoPay not approved');
+    expect([waiting(), store.getState().auto.mandates]).toEqual([[], []]);
+  });
+  it('says so when the bank refuses later: the server no longer finds the mandate', async () => {
+    await approve();
+    expect(textOf(tree)).toContain('Waiting for your bank');
+    server.answers[GET] = () => [404, {}, 'Mandate not found'];
+    await flush(5000);
+    expect(textOf(tree)).toContain('AutoPay not approved');
+    expect(waiting()).toEqual([]);
+  });
+  it('stops asking after two minutes, and when the user leaves', async () => {
+    await approve();
+    await flush(130000);
+    const before = asks();
+    await flush(60000);
+    expect(asks()).toBe(before);
+    await press(tree, 'Check again');
+    expect(asks()).toBe(before + 1);
+    await press(tree, 'Go to Auto KAMALO');
+    expect(textOf(tree)).toContain('Waiting for your bank'); // the row on the Auto tab
+    await flush(60000);
+    expect(asks()).toBe(before + 1);
+  });
+  it('stays on the approval when checkout is closed, and can try again', async () => {
+    checkout.mockRejectedValueOnce({code: 0});
+    await approve();
+    expect(textOf(tree)).toContain('UPI approval was not completed');
+    expect([confirms(), waiting()]).toEqual([[], []]);
+    await press(tree, 'Approve AutoPay');
+    expect(textOf(tree)).toContain('Waiting for your bank');
+    expect(intents()).toHaveLength(1);
+  });
+  it('keeps the proof while the server cannot be reached, and sends it when the app returns', async () => {
+    server.answers[CONFIRM] = () => {throw new Error('offline');};
+    server.answers[GET] = () => {throw new Error('offline');};
+    await approve();
+    expect(textOf(tree)).toContain('Waiting for your bank');
+    expect(waiting()[0].proof).toEqual({razorpay_payment_id: 'pay_test', razorpay_signature: 'sig_test'});
+    await act(async () => {navigationRef.goBack();});
+    server.answers[CONFIRM] = () => [200, upi];
+    server.answers[GET] = () => [200, {...upi, status: 'ACTIVE', on: true}];
+    await act(async () => {await store.dispatch(resumeMandates());});
+    expect([waiting(), store.getState().auto.mandates.map(m => m.id)]).toEqual([[], ['UM7']]);
+  });
+  it('sends the proof once when two parts of the app ask together, and gives up on a wrong proof', async () => {
+    server.answers[CONFIRM] = () => [422, {}, 'Wrong signature'];
+    store.dispatch({type: 'auto/setWaiting', payload: {id: 'UM7', name: 'UPPCL', proof: {razorpay_payment_id: 'p', razorpay_signature: 's'}}});
+    let said: string[] = [];
+    await act(async () => {said = await Promise.all([store.dispatch(checkMandate('UM7')), store.dispatch(checkMandate('UM7'))]);});
+    expect([said, confirms().length, waiting()]).toEqual([['failed', 'failed'], 1, []]);
+  });
+  it('asks for an email first, and saves it before the mandate is made', async () => {
+    server.answers['PUT /v1/profile'] = () => [200, {}];
+    await act(async () => {setUser({email: ''});});
+    await go('AutoSetup', terms);
+    await press(tree, 'UPI AutoPay');
+    await press(tree, 'Continue');
+    expect(textOf(tree)).toContain(messages.email);
+    expect(intents()).toEqual([]);
+    await type(tree, 'Email', 'new@b.in');
+    await press(tree, 'Continue');
+    const order = server.seen.filter(c => (c.method === 'PUT' && c.path === '/v1/profile') || c.path === '/v1/upi/mandates/intent').map(c => c.path);
+    expect(order).toEqual(['/v1/profile', '/v1/upi/mandates/intent']);
+    expect(store.getState().auth.email).toBe('new@b.in');
+  });
+  it('keeps UPI within 15,000 a debit, and leaves the wallet alone', async () => {
+    await go('AutoSetup', {...terms, amount: 14000}); // the usual limit would be 16,800
+    await press(tree, 'UPI AutoPay');
+    await press(tree, 'Continue');
+    expect(intents()).toEqual([expect.objectContaining({method: 'upi', max_amount: 15000})]);
+    await go('AutoSetup', {...terms, amount: 16000});
+    await press(tree, 'UPI AutoPay');
+    await press(tree, 'Continue');
+    expect(textOf(tree)).toContain('UPI AutoPay allows up to ₹15,000. Pay this bill from your wallet.');
+    expect(intents()).toHaveLength(1);
   });
 });

@@ -120,7 +120,7 @@ describe('flows', () => {
       ['Profile'], ['PersonalDetails'], ['Language'], ['NotificationSettings'], ['Notifications'], ['Ledger'], ['CoinTransfers'], ['HowCoins'], ['Vouchers'],
       ['Orders'], ['Transactions'], ['OrderDetails', {id: order}], ['RefundStatus', {id: order}], ['Help'], ['Chat'], ['TicketForm'], ['Tickets'],
       ['Kyc'], ['Wallet'], ['Card'], ['CardRegister'], ['CardLoads'], ['CardTransactions'], ['Money'], ['Loan'], ['LoanOffer', {id: 'x'}], ['MyLoans'], ['LoanDetails', {id: 'x'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}],
-      ['AutoSetup', {purpose: 'Rent', amount: 15000}], ['AutoApprove', {purpose: 'Rent', amount: 15000, draft: {id: 'UM2', method: 'wallet', amount: 15000, max: 18000}}], ['MandateDetails', {id: mandate}], ['Scanner'], ['ManualUpi'],
+      ['AutoSetup', {purpose: 'Electricity', amount: 15000, biller: {code: 'e1', name: 'City Power'}, ref: '2104567890'}], ['AutoApprove', {purpose: 'Electricity', amount: 15000, biller: {code: 'e1', name: 'City Power'}, ref: '2104567890', draft: {id: 'UM2', method: 'wallet', amount: 15000, max: 18000}}], ['AutoWaiting', {id: 'x', name: 'City Power'}], ['MandateDetails', {id: mandate}], ['Scanner'], ['ManualUpi'],
       ['UpiPay', {pa: 'a@upi', pn: 'Test Store'}], ['QrResult', {text: 'hello'}],
       ['OfferSheet', {id: 'blk', booster: true}], ['ProductSheet', {name: 'x'}], ['MerchantSheet', {name: 'x'}], ['RedeemSheet'], ['VoucherSheet', {brand: 'amz'}],
       ['AddMoney'], ['SendMoney'], ['CardLoad'], ['CardPin'], ['CardBlock'], ['SendCoins'], ['AutoAdd'], ['ReferSheet'],

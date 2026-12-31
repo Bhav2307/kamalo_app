@@ -9,6 +9,7 @@ import {noticeActions} from '../features/notifications/slice';
 import {readNotice} from '../features/notifications/thunks';
 import {refreshAfterPush} from '../features/sync/onPush';
 import {syncFromServer} from '../features/sync/thunks';
+import {resumeMandates} from '../features/auto/thunks';
 import {resumePayments} from '../features/orders/thunks';
 import {refreshHuntOnNewDay} from '../features/hunt/thunks';
 import {resumeDigitalGold} from '../features/digitalGold/thunks';
@@ -72,19 +73,19 @@ const Boot = () => {
       });
       dispatch(loadHome());
       const loggedIn = store.getState().auth.loggedIn;
-      if (loggedIn) {dispatch(syncFromServer()); dispatch(resumePayments()); dispatch(resumeDigitalGold());}
+      if (loggedIn) {dispatch(syncFromServer()); dispatch(resumePayments()); dispatch(resumeDigitalGold()); dispatch(resumeMandates());}
       setInitial(loggedIn ? 'Tabs' : 'Login');
     })();
     return () => unsubscribe();
   }, [dispatch]);
 
   const loggedIn = useAppSelector(st => st.auth.loggedIn);
-  const onPush = React.useCallback((data: PushData) => {dispatch(refreshAfterPush(data));}, [dispatch]);
+  const onPush = React.useCallback((data: PushData) => {dispatch(refreshAfterPush(data)); dispatch(resumeMandates());}, [dispatch]);
   usePush(!!initial && loggedIn, onPush);
 
   // Coming back to the app is a good moment to finish a payment or trade that was left unconfirmed.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', s => {if (s === 'active') {dispatch(resumePayments()); dispatch(resumeDigitalGold()); dispatch(refreshHuntOnNewDay());}});
+    const sub = AppState.addEventListener('change', s => {if (s === 'active') {dispatch(resumePayments()); dispatch(resumeDigitalGold()); dispatch(resumeMandates()); dispatch(refreshHuntOnNewDay());}});
     return () => sub?.remove();
   }, [dispatch]);
 

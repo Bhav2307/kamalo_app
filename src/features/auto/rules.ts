@@ -1,4 +1,5 @@
 import {APP_SETTINGS, Biller, BILLERS} from '../../data/catalog';
+import type {AutoMethod} from '../../types/models';
 import {inr} from '../../utils/format';
 import {mandateMax} from '../../utils/rules';
 
@@ -14,7 +15,12 @@ export const autoAmountError = (amount: number): string | null => {
   const {min, max} = APP_SETTINGS.autoLimits;
   return Number.isInteger(amount) && amount >= min && amount <= max ? null : `Enter an amount from ${inr(min)} to ${inr(max)}`;
 };
-export const autoLimitError = (limit: number, amount: number): string | null => {
+/** Above this the user would have to enter the UPI PIN for every debit. */
+export const UPI_MAX = 15000;
+export const autoLimitError = (limit: number, amount: number, method: AutoMethod = 'wallet'): string | null => {
+  if (method === 'upi' && (amount > UPI_MAX || limit > UPI_MAX)) {
+    return amount > UPI_MAX ? `UPI AutoPay allows up to ${inr(UPI_MAX)}. Pay this bill from your wallet.` : `UPI AutoPay allows up to ${inr(UPI_MAX)} per debit`;
+  }
   const highest = mandateMax(APP_SETTINGS.autoLimits.max);
   return !(limit >= amount) ? `The limit cannot be less than ${inr(amount)}` : limit > highest ? `The limit cannot be more than ${inr(highest)}` : null;
 };

@@ -70,6 +70,8 @@ export const endpoints = {
   mandates: '/v1/upi/mandates',
   mandate: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}`,
   mandateApprove: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}/approve`,
+  /** Sends what Razorpay checkout returned for a UPI mandate. The bank's answer comes later. */
+  mandateConfirm: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}/confirm`,
   /** Test server only: the 24-hour alert, and one payment. */
   mandateTestAlert: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}/test-alert`,
   mandateTestRun: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}/test-run`,

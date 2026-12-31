@@ -85,6 +85,11 @@ export const saveDetails = (d: {name: string; email: string}) => (dispatch: AppD
   const name = d.name.trim();
   dispatch(pushToServer(() => authApi.updateProfile({...(name ? {name} : {}), email: d.email.trim()})));
 };
+/** Waits for the server, for a step that needs the email there. */
+export const saveEmail = createAsyncThunk<void, string, {state: RootState}>('auth/saveEmail', async (email, {dispatch, getState}) => {
+  await authApi.updateProfile({email});
+  dispatch(authActions.saveDetails({name: getState().auth.name, email}));
+});
 export const changeLang = (lang: 'en' | 'hi') => (dispatch: AppDispatch) => {
   dispatch(authActions.setLang(lang));
   dispatch(pushToServer(() => authApi.updateProfile({lang})));

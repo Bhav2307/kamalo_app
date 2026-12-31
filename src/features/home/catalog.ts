@@ -27,7 +27,7 @@ export interface CatalogPayload {
     rules?: RulesPayload; city?: string; interests?: string[]; banks?: string[];
     languages?: {code: string; name: string; sub?: string}[];
     limits?: {min_kyc?: {wallet_monthly?: number}; full_kyc?: {wallet_balance?: number}; upi_per_payment?: number; wallet_min_topup?: number};
-    auto_limits?: {min?: number; max?: number; start_after_days?: number; valid_days?: number; max_debit_multiplier?: number};
+    auto_limits?: {min?: number; max?: number; start_after_days?: number; valid_days?: number; max_debit_multiplier?: number; /** UPI AutoPay works for real users. */ upi_live?: boolean};
     loan_form?: {funding_stages?: string[]}; chat_suggestions?: string[];
     quick_amounts?: {scan?: number[]; wallet?: number[]}; business_categories?: string[];
     support?: {grievance_email?: string; grievance_hours?: string; grievance_officer?: string};
@@ -95,6 +95,7 @@ const applySettings = (cfg: Config): void => {
   if (positive(auto?.max)) {s.autoLimits.max = auto.max;}
   if (positive(auto?.start_after_days)) {s.autoLimits.startAfterDays = auto.start_after_days;}
   if (positive(auto?.valid_days)) {s.autoLimits.validDays = auto.valid_days;}
+  if (typeof auto?.upi_live === 'boolean') {s.upiAutoPay = auto.upi_live;}
   if (positive(auto?.max_debit_multiplier)) {RULES.mandateMaxMult = auto.max_debit_multiplier;}
   if (positive(cfg.limits?.upi_per_payment)) {PAY_LIMITS.upiPerPayment = cfg.limits.upi_per_payment;}
   if (positive(cfg.limits?.wallet_min_topup)) {PAY_LIMITS.walletMinTopup = cfg.limits.wallet_min_topup;}
