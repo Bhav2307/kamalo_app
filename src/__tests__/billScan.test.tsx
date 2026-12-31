@@ -3,7 +3,7 @@ import React from 'react';
 import {BackHandler, PermissionsAndroid, Platform} from 'react-native';
 import TestRenderer, {act} from 'react-test-renderer';
 import ImageResizer from '@bam.tech/react-native-image-resizer';
-import {unlink} from '@dr.pogodin/react-native-fs';
+import {readDir, unlink} from '@dr.pogodin/react-native-fs';
 import {pick} from '@react-native-documents/picker';
 import {launchImageLibrary} from 'react-native-image-picker';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
@@ -111,6 +111,34 @@ it('sends a photo from the gallery as a JPEG', async () => {
   expect(append.mock.calls[1]).toEqual(['bill', {uri: 'file:///small.jpg', name: 'bill.jpg', type: 'image/jpeg'}]);
   expect(number(tree)).toBe('004215336812');
   expect(deleted()).toContain('file:///tmp/pick.heic');
+  act(() => tree.unmount());
+});
+
+it('deletes the second copy that the Android picker leaves, and nothing else', async () => {
+  (launchImageLibrary as jest.Mock).mockResolvedValueOnce({assets: [{uri: 'file:///cache/rn_image_picker_lib_temp_a.jpg'}]});
+  (readDir as jest.Mock).mockResolvedValueOnce(['rn_image_picker_lib_temp_a.jpg', 'rn_image_picker_lib_temp_b.jpg', 'other.jpg'].map(name => ({name, path: `/cache/${name}`})));
+  const tree = await openScan();
+  await press(tree, 'Choose from gallery');
+  expect(deleted()).toEqual(['file:///cache/rn_image_picker_lib_temp_b.jpg']);
+  act(() => tree.unmount());
+});
+
+it.each([[3, true], [0, false]])('sends a scan again after an ordinary request has cleared the closed connections (%i closed)', async (closed, works) => {
+  // As on Android: an upload fails on each closed connection, and an ordinary request gets past all of them. 0 stands for no network at all.
+  let left = closed;
+  let uploads = 0;
+  setFetch(async (u, i) => {
+    const upload = i?.method === 'POST';
+    if (upload) {uploads++;}
+    if (!works || (upload && left-- > 0)) {throw new TypeError('Network request failed');}
+    left = 0;
+    return server.fetch(u, i);
+  });
+  const tree = await openScan();
+  await photograph(tree);
+  expect(uploads).toBe(works ? 2 : 1);
+  expect(can(tree, 'PAY ₹1,770').length > 0).toBe(works);
+  expect(textOf(tree).includes('No connection to the server')).toBe(!works);
   act(() => tree.unmount());
 });
 

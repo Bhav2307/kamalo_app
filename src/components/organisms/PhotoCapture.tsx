@@ -47,6 +47,8 @@ interface Props {
   icon: IconName;
   /** A page has to be readable in the preview, so it gets the whole width and is not cropped. */
   wide?: boolean;
+  /** Why the last try to use the photo failed. */
+  problem?: string | null;
   /** Shown under the photo. */
   note?: string;
   onSubmit: (photo: CapturedPhoto) => void;
@@ -54,7 +56,7 @@ interface Props {
   onRetake?: () => void;
 }
 /** The camera, then a preview where the user keeps the photo or takes another. The photo file is deleted on a retake and when this closes. */
-export const PhotoCapture = ({busy, camera: side, texts, icon, wide, note, onSubmit, onRetake}: Props) => {
+export const PhotoCapture = ({busy, camera: side, texts, icon, wide, problem, note, onSubmit, onRetake}: Props) => {
   const camera = useRef<CameraApi>(null);
   const [started, setStarted] = useState(false);
   const [permission, setPermission] = useState<Permission>('unknown');
@@ -110,12 +112,12 @@ export const PhotoCapture = ({busy, camera: side, texts, icon, wide, note, onSub
   }
   return (
     <View style={styles.wrap}>
-      <View style={[styles.frame, wide && styles.wide]}>
+      <View style={[styles.frame, wide && styles.wide, wide && !live && !photo && styles.closed]}>
         {photo ? <Image source={{uri: photo.uri}} style={styles.fill} resizeMode={wide ? 'contain' : 'cover'} accessibilityLabel={texts.photo} />
           : live ? <Camera ref={camera} style={styles.fill} cameraType={side === 'front' ? CameraType.Front : CameraType.Back} onError={() => setError('The camera could not start. Go back and try again.')} />
             : <Icon name={icon} color="muted" size={size.coinXl} />}
       </View>
-      {error ? <Text color="bad" center>{error}</Text> : null}
+      {error ?? problem ? <Text color="bad" center>{error ?? problem}</Text> : null}
       <Text color="muted" center>{photo ? texts.check : texts.hint}</Text>
       {photo ? (
         <>
@@ -132,5 +134,7 @@ const styles = StyleSheet.create({
   wrap: {alignItems: 'center', gap: space.md},
   frame: {width: size.qrFrame, aspectRatio: 3 / 4, borderRadius: radius.lg, overflow: 'hidden', borderWidth: size.border * 2, borderColor: colors.copper, alignItems: 'center', justifyContent: 'center'},
   wide: {width: '100%'},
+  // Until the camera opens there is nothing to see, so the other choices stay on the first screen.
+  closed: {aspectRatio: 2},
   fill: {width: '100%', height: '100%'},
 });

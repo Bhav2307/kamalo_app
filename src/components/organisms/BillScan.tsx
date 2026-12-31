@@ -66,17 +66,17 @@ export const BillScan = ({billerCode, onScanned, onClose}: Props) => {
         <>
           {file.kind === 'photo' ? <Image source={{uri: file.uri}} style={styles.preview} resizeMode="contain" accessibilityLabel={TEXTS.photo} />
             : <Card><Row label="PDF" value={file.name} /></Card>}
+          {error ? <Text color="bad" center>{error}</Text> : null}
           <Button label="Read this bill" loading={busy} onPress={() => send(file)} />
           <Button variant="ghost" label="Choose another" disabled={busy} onPress={() => {setFile(null); setError(null);}} />
         </>
       ) : (
         <>
-          <PhotoCapture camera="back" icon="receipt" wide texts={TEXTS} busy={busy} onSubmit={photo => send({...photo, kind: 'photo'})} onRetake={() => setError(null)} />
+          <PhotoCapture camera="back" icon="receipt" wide texts={TEXTS} busy={busy} problem={error} onSubmit={photo => send({...photo, kind: 'photo'})} onRetake={() => setError(null)} />
           <Button variant="ghost" label="Choose from gallery" disabled={busy} onPress={() => choose(pickPhoto)} />
           <Button variant="ghost" label="Choose a PDF" disabled={busy} onPress={() => choose(pickPdf)} />
         </>
       )}
-      {error ? <Text color="bad" center>{error}</Text> : null}
       <Text variant="small" color="muted" center>Your bill is sent to Google Gemini to read the customer number. We do not save the file.</Text>
       <Button variant="link" label="Type the number instead" onPress={onClose} />
     </>

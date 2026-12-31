@@ -29,6 +29,19 @@ const scanMessage = (status: number, kind: PickedFile['kind']): string | null =>
     default: return null;
   }
 };
+/**
+ * Android can pick a connection that the server has closed, and it cannot send a file a second time by itself ("Stream Closed").
+ * Several such connections can be waiting. An ordinary request clears them all, because Android repeats that one itself.
+ * So a scan that got no answer is sent once more after such a request. That is safe, because a scan only reads the bill.
+ */
+const uploadBill = async (form: FormData): Promise<ScannedBill | null> => {
+  const send = () => api.upload<ScannedBill | null>(endpoints.billScan, form);
+  try {return await send();} catch (e) {
+    if (!(e instanceof ApiError && e.code === 'NETWORK')) {throw e;}
+    await api.get(endpoints.billers);
+    return send();
+  }
+};
 /** Sends a photo or PDF of a bill. The smaller copy of a photo is deleted whatever the answer; the caller's file is not touched. */
 export const scanBill = async (billerCode: string, file: PickedFile): Promise<ScannedBill> => {
   const pdf = file.kind === 'pdf';
@@ -38,7 +51,7 @@ export const scanBill = async (billerCode: string, file: PickedFile): Promise<Sc
   form.append('biller', billerCode);
   form.append('bill', pdf ? {uri, name: 'bill.pdf', type: 'application/pdf'} : {uri, name: 'bill.jpg', type: 'image/jpeg'});
   try {
-    const bill = await api.upload<ScannedBill | null>(endpoints.billScan, form);
+    const bill = await uploadBill(form);
     if (!bill?.ref) {throw new Error(pdf ? messages.scanPdf : messages.scanPhoto);}
     return bill;
   } catch (e) {
