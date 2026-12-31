@@ -98,8 +98,11 @@ describe('flows', () => {
 
   it('approves AutoPay without asking for a UPI PIN', async () => {
     const tree = await mount('Tabs');
-    await go('AutoApprove', {purpose: 'Rent', amount: 15000});
+    await go('AutoSetup', {purpose: 'Electricity', amount: 15000, biller: {code: 'e1', name: 'City Power'}, ref: '2104567890'});
     expect(textOf(tree)).not.toContain('UPI PIN');
+    await press(tree, 'Continue');
+    expect(textOf(tree)).not.toContain('UPI PIN');
+    await press(tree, 'AutoPay consent');
     await press(tree, 'Approve AutoPay');
     expect(textOf(tree)).toContain('AutoPay active');
     act(() => {tree.unmount();});
@@ -117,7 +120,7 @@ describe('flows', () => {
       ['Profile'], ['PersonalDetails'], ['Language'], ['NotificationSettings'], ['Notifications'], ['Ledger'], ['CoinTransfers'], ['HowCoins'], ['Vouchers'],
       ['Orders'], ['Transactions'], ['OrderDetails', {id: order}], ['RefundStatus', {id: order}], ['Help'], ['Chat'], ['TicketForm'], ['Tickets'],
       ['Kyc'], ['Wallet'], ['Card'], ['CardRegister'], ['CardLoads'], ['CardTransactions'], ['Money'], ['Loan'], ['LoanOffer', {id: 'x'}], ['MyLoans'], ['LoanDetails', {id: 'x'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}],
-      ['AutoApprove', {purpose: 'Rent', amount: 15000}], ['MandateDetails', {id: mandate}], ['Scanner'], ['ManualUpi'],
+      ['AutoSetup', {purpose: 'Rent', amount: 15000}], ['AutoApprove', {purpose: 'Rent', amount: 15000, draft: {id: 'UM2', method: 'wallet', amount: 15000, max: 18000}}], ['MandateDetails', {id: mandate}], ['Scanner'], ['ManualUpi'],
       ['UpiPay', {pa: 'a@upi', pn: 'Test Store'}], ['QrResult', {text: 'hello'}],
       ['OfferSheet', {id: 'blk', booster: true}], ['ProductSheet', {name: 'x'}], ['MerchantSheet', {name: 'x'}], ['RedeemSheet'], ['VoucherSheet', {brand: 'amz'}],
       ['AddMoney'], ['SendMoney'], ['CardLoad'], ['CardPin'], ['CardBlock'], ['SendCoins'], ['AutoAdd'], ['ReferSheet'],

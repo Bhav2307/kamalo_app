@@ -21,6 +21,7 @@ Copy-Item .env.example .env
 |---|---|
 | `API_BASE_URL` | Server address, required. `https://host` or `https://host/v1/api`. Release builds accept https only; debug builds also allow the development servers listed in `android/app/src/debug/res/xml/network_security_config.xml` |
 | `API_TIMEOUT_MS` | Request timeout in milliseconds |
+| `API_TEST_SERVER` | `true` only when `API_BASE_URL` is a test server. Shows UPI AutoPay and the AutoPay test buttons. Leave it out of builds for real users |
 
 Rebuild the app after changing `.env`. Values in `.env` are packed into the app, so never put secrets there.
 

@@ -1,7 +1,7 @@
-import {createSlice, PayloadAction} from '@reduxjs/toolkit';
+import {createSlice, isPending, isRejected, PayloadAction} from '@reduxjs/toolkit';
 import {Community, Mandate} from '../../types/models';
-import {createMandate} from './thunks';
-import {AutoState} from './types';
+import {confirmMandate, startMandate} from './thunks';
+import {AutoState, MandateFailure} from './types';
 
 const initial: AutoState = {mandates: [], community: null, status: 'idle', error: null};
 const slice = createSlice({
@@ -15,9 +15,10 @@ const slice = createSlice({
     cancel: (s, a: PayloadAction<string>) => {s.mandates = s.mandates.filter(x => x.id !== a.payload);},
   },
   extraReducers: b => {
-    b.addCase(createMandate.pending, s => {s.status = 'loading'; s.error = null;});
-    b.addCase(createMandate.fulfilled, (s, a) => {s.status = 'idle'; s.mandates.unshift(a.payload);});
-    b.addCase(createMandate.rejected, (s, a) => {s.status = 'error'; s.error = a.error.message ?? 'Could not set up AutoPay';});
+    b.addCase(startMandate.fulfilled, s => {s.status = 'idle';});
+    b.addCase(confirmMandate.fulfilled, (s, a) => {s.status = 'idle'; s.mandates = [a.payload, ...s.mandates.filter(x => x.id !== a.payload.id)];});
+    b.addMatcher(isPending(startMandate, confirmMandate), s => {s.status = 'loading'; s.error = null;});
+    b.addMatcher(isRejected(startMandate, confirmMandate), (s, a) => {s.status = 'error'; s.error = (a.payload as MandateFailure | undefined)?.message ?? a.error.message ?? 'Could not set up AutoPay';});
   },
 });
 export const autoActions = slice.actions;

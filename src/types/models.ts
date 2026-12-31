@@ -20,7 +20,12 @@ export interface Transaction {
 }
 export interface LinkTarget { screen: string; params?: object }
 export interface Notice { id: string; ts: number; cat: NotifCat; title: string; body: string; read: boolean; link?: LinkTarget }
-export interface Mandate { id: string; n: string; amt: number; on: boolean; next: string; history: {ts: number; amt: number; ok: boolean}[] }
+export type AutoMethod = 'wallet' | 'upi';
+export interface Debit { ts: number; amt: number; ok: boolean; coins?: number; /** Why it failed. */ reason?: string; orderId?: string }
+export interface Mandate {
+  id: string; n: string; amt: number; on: boolean; next: string; history: Debit[];
+  /** The highest single debit. */ max?: number; method?: AutoMethod; biller?: string; ref?: string;
+}
 export interface WalletTxn { id: string; ts: number; title: string; amt: number; /** Missing on entries saved by an older version of the app. */ kind?: string }
 export interface Loan { name: string; amt: number; lender: string; emi: number; tenure: number; ts: number; /** The lender's reference, from the server. */ id?: string }
 export interface Ticket { id: string; ts: number; cat: string; order: string; desc: string; status: string; reply?: string }

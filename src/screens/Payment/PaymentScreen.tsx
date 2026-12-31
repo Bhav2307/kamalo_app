@@ -39,6 +39,8 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   const [step, setStep] = useState<Step>('choose');
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  /** The bill was paid before, so asking again cannot help. */
+  const [billPaid, setBillPaid] = useState(false);
   const [picked, setPicked] = useState<PayMethod | null>(null);
   const [useCoins, setUseCoins] = useState(false);
   /** The server's figures for this payment, shown when they were not known before it started. */
@@ -63,6 +65,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
     setQuoteError(null);
     try {setQuote(await getQuote(request.server));} catch (e) {
       setQuoteError((e as Error).message || 'Something went wrong');
+      if (request.server.purpose === 'bill' && e instanceof ApiError && e.status === 409) {setBillPaid(true);}
       // The fare has expired, or the trip is already paid. Asking again cannot help.
       if (travel && e instanceof ApiError && (e.status === 410 || e.status === 409)) {checkTrip();}
     }
@@ -131,7 +134,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
           <Text variant="h3">{request.title}</Text>
           <Text variant="big">{money(total ?? request.amount - discount)}</Text>
           {earns ? <Text color="copperHi">You will earn {fmt(earns)} Coins</Text> : null}
-          {quoteError && trip ? <><Text color="muted" center>{quoteError}</Text>{tripNext}</> : quoteError ? <EmptyState text={quoteError} action="Try again" onAction={loadQuote} /> : !quote ? <ActivityIndicator color={colors.copperHi} /> : (
+          {quoteError && trip ? <><Text color="muted" center>{quoteError}</Text>{tripNext}</> : billPaid ? <><EmptyState text={quoteError ?? ''} /><Button variant="ghost" label="Close" onPress={close} /></> : quoteError ? <EmptyState text={quoteError} action="Try again" onAction={loadQuote} /> : !quote ? <ActivityIndicator color={colors.copperHi} /> : (
             <>
               {coinOffer ? (
                 <ListItem icon="star" tone="amber" title="Use Coins" sub={`${money(coinOffer.discount)} off · ${fmt(coinOffer.coins)} Coins`}

@@ -85,7 +85,7 @@ const screens = {
   Kyc: KycScreen, Wallet: W.WalletScreen, Card: Cd.CardScreen, CardRegister: Cd.CardRegisterScreen, CardLoads: Cd.CardLoadsScreen, CardTransactions: Cm.CardTransactionsScreen, Money: M.MoneyScreen, Loan: L.LoanScreen, LoanOffer: Lo.LoanOfferScreen, MyLoans: L.MyLoansScreen, LoanDetails: L.LoanDetailsScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
   DigitalGold: G.DigitalGoldScreen, GoldRegister: G.GoldRegisterScreen, GoldInfo: GoldInfoScreen, GoldTrade: Gt.GoldTradeScreen, GoldReceipt: Gt.GoldReceiptScreen, GoldHistory: Gt.GoldHistoryScreen,
   GoldCoins: Gd.GoldCoinsScreen, CoinCheckout: Gd.CoinCheckoutScreen, CoinOrder: Gd.CoinOrderScreen, CoinOrders: Gd.CoinOrdersScreen, GoldAddresses: Ga.GoldAddressesScreen, GoldAddressForm: Ga.GoldAddressFormScreen,
-  Bills: B.BillsScreen, BillPay: B.BillPayScreen, AutoApprove: Auto.AutoApproveScreen, MandateDetails: Auto.MandateDetailsScreen,
+  Bills: B.BillsScreen, BillPay: B.BillPayScreen, AutoSetup: Auto.AutoSetupScreen, AutoApprove: Auto.AutoApproveScreen, MandateDetails: Auto.MandateDetailsScreen,
   Travel: TravelHomeScreen, FlightSearch: F.FlightSearchScreen, AirportPick: F.AirportPickScreen, FlightResults: F.FlightResultsScreen, FlightPassengers: F.FlightPassengersScreen,
   BusSearch: Bu.BusSearchScreen, BusCityPick: Bu.BusCityPickScreen, BusResults: Bu.BusResultsScreen, BusSeats: Bu.BusSeatsScreen, BusPassengers: Bu.BusPassengersScreen,
   HotelSearch: H.HotelSearchScreen, HotelCityPick: H.HotelCityPickScreen, HotelResults: H.HotelResultsScreen, HotelOffers: H.HotelOffersScreen, HotelGuests: H.HotelGuestsScreen,

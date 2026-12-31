@@ -15,4 +15,6 @@ export const env = {
   /** Where the API lives on the server. The app's paths are written as /v1/..., and /v1 is swapped for this. */
   apiRoot: parsed.apiRoot,
   timeoutMs: Number(raw.API_TIMEOUT_MS ?? 10000),
+  /** Set it only in builds that point at the test server. It shows UPI AutoPay and the AutoPay test buttons, which a live server refuses. */
+  testServer: raw.API_TEST_SERVER === 'true',
 };

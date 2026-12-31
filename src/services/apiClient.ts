@@ -30,7 +30,7 @@ let onKycNeeded: KycHandler | null = null;
 export const setKycHandler = (h: KycHandler | null) => {onKycNeeded = h;};
 /** Only what the user starts. The card balance is read when its screen opens, so it must not move the user to another screen. */
 const startedByUser = (method: string, path: string): boolean =>
-  method !== 'GET' && /^\/v1\/(wallet|payments\/intents|gold\/(register|buy|sell|coins\/orders))\b/.test(path) && path !== endpoints.prepaidBalance;
+  method !== 'GET' && /^\/v1\/(wallet|payments\/intents|gold\/(register|buy|sell|coins\/orders)|upi\/mandates\/(intent|[^/]+\/approve))\b/.test(path) && path !== endpoints.prepaidBalance;
 
 export const setFetch = (f: FetchLike | null) => {fetchImpl = f;};
 export const setTokenProvider = (p: () => string | null) => {tokenProvider = p;};

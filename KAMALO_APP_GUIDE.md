@@ -53,8 +53,16 @@ Every checkout goes through one flow:
 4. **Confirm** (`/payments/confirm`) → success (Coins credited, order created) or failure (auto refund).
 Safety rule: **a second payment is refused while one is running** (fixes a double-payment defect of the original).
 
-### 2.6 Auto KAMALO (UPI AutoPay)
-You set a monthly auto-payment (fuel, electricity, OTT). You approve with a 6-digit PIN. It earns `50%` of the monthly amount as Coins (`autoCoins`). You can pause, cancel and view past debits.
+### 2.6 Auto KAMALO (AutoPay)
+The user picks a biller, enters the customer number and the usual monthly bill, sets a limit, and approves. It earns `50%` of the monthly amount as Coins (`autoCoins`). They can pause, cancel and view past debits with the Coins, or the reason for a failure.
+
+- **Real users pay from the KAMALO Wallet, for bills only.** It needs KYC and the user's consent. Mobile and DTH billers are not offered, because the server refuses them.
+- **UPI and things without a biller (rent, fuel) work only on a test server.** A live server answers `503` when UPI is approved, although it accepts the first call. They are shown only when `API_TEST_SERVER=true`.
+- The amount is a whole number within `auto_limits` of `/v1/config`. A bill above the limit (`max_amount`) is not paid.
+- Setting up takes two screens. **Set up AutoPay** (`AutoSetup`) takes the method and the limit, and `intent` makes the mandate. **Approve AutoPay** (`AutoApprove`) is drawn from the server's answer: a wallet mandate shows the balance and needs consent, a UPI one does not. The method of a mandate cannot change, so going back and on again makes a new one.
+- A failed approval can be tried again on the same mandate. If the answer is lost, the app looks for the mandate in the list, which holds only approved ones.
+- A failed debit that will be tried again is not in `history`; the user gets a notification.
+- With `API_TEST_SERVER=true`, the mandate screen has buttons for `test-alert` and `test-run`. Each run pays the next month.
 
 ### 2.7 Wallet, Card, Loans, Business (the "bank" part)
 - **KAMALO Wallet**: add money, send money to people, passbook.
@@ -143,6 +151,7 @@ Screen  →  dispatch(thunk)  →  api function  →  apiClient  →  server
 |---|---|
 | `API_BASE_URL` | Server address. Accepts `https://host` or `https://host/v1/api`. |
 | `API_TIMEOUT_MS` | Timeout (default 10 000 ms). |
+| `API_TEST_SERVER` | `true` only for a test server. See 2.6. |
 
 Rebuild after changing `.env`. Never put secrets there.
 

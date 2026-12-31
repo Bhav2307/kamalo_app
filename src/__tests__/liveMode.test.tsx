@@ -76,7 +76,7 @@ describe('only server data', () => {
     const routes: [string, object?][] = [
       ['Tabs', {screen: 'Home'}], ['Tabs', {screen: 'Shop'}], ['Tabs', {screen: 'Auto'}], ['Tabs', {screen: 'Fincado'}], ['Profile'], ['PersonalDetails'], ['Language'], ['NotificationSettings'],
       ['Notifications'], ['Ledger'], ['CoinTransfers'], ['HowCoins'], ['Vouchers'], ['Orders'], ['Transactions'], ['OrderDetails', {id: 'x'}], ['RefundStatus', {id: 'x'}], ['Help'], ['Chat'], ['TicketForm'], ['Tickets'],
-      ['Kyc'], ['Wallet'], ['Card'], ['CardRegister'], ['CardLoads'], ['CardTransactions'], ['Money'], ['Loan'], ['LoanOffer', {id: 'x'}], ['MyLoans'], ['LoanDetails', {id: 'x'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}], ['AutoApprove', {purpose: 'Rent', amount: 100}],
+      ['Kyc'], ['Wallet'], ['Card'], ['CardRegister'], ['CardLoads'], ['CardTransactions'], ['Money'], ['Loan'], ['LoanOffer', {id: 'x'}], ['MyLoans'], ['LoanDetails', {id: 'x'}], ['RaiseFunds'], ['Business'], ['Bills'], ['BillPay', {category: 'Electricity'}], ['AutoSetup', {purpose: 'Rent', amount: 100}], ['AutoApprove', {purpose: 'Rent', amount: 100, draft: {id: 'x', method: 'wallet', amount: 100, max: 100}}],
       ['MandateDetails', {id: 'x'}], ['Scanner'], ['ManualUpi'], ['UpiPay', {pa: 'a@upi', pn: 'A'}], ['OfferSheet', {id: 'amz'}], ['ProductSheet', {name: 'x'}],
       ['MerchantSheet', {name: 'x'}], ['RedeemSheet'], ['VoucherSheet', {brand: 'amz'}], ['AddMoney'], ['SendMoney'], ['CardLoad'], ['CardPin'], ['CardBlock'], ['SendCoins'], ['AutoAdd'], ['ReferSheet'],
     ];

@@ -70,6 +70,9 @@ export const endpoints = {
   mandates: '/v1/upi/mandates',
   mandate: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}`,
   mandateApprove: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}/approve`,
+  /** Test server only: the 24-hour alert, and one payment. */
+  mandateTestAlert: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}/test-alert`,
+  mandateTestRun: (id: string) => `/v1/upi/mandates/${encodeURIComponent(id)}/test-run`,
   billers: '/v1/bbps/billers',
   plans: '/v1/bbps/plans',
   kyc: '/v1/kyc',

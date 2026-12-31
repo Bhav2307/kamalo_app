@@ -1,5 +1,5 @@
 import {Business, CoinShare, Community, Journey, Preset, Ledger, Loan, Mandate, Notice, NotifCat, Ticket, ProviderStatus, Transaction, TxKind, TxStatus, WalletTxn} from '../../types/models';
-import {fmtDate} from '../../utils/format';
+import {fmtIndiaDate} from '../../utils/format';
 import type {AuthUser} from '../auth/types';
 import type {ServerBreakdown, ServerJourney, ServerCommunity, ServerLedgerEntry, ServerLoan, ServerLot, ServerMandate, ServerNotice, ServerOrder, ServerShop, ServerTicket, ServerUser, ServerWallet, ServerWalletEntry} from './types';
 import type {WalletState} from '../wallet/types';
@@ -40,8 +40,12 @@ export const toLedger = (lots: ServerLot[], entries: ServerLedgerEntry[]): Ledge
 });
 
 export const toMandate = (m: ServerMandate): Mandate => ({
-  id: m.id, n: m.purpose, amt: m.amount, on: m.on, next: m.next_debit ? fmtDate(ts(m.next_debit)) : '',
-  history: (m.history ?? []).map(h => ({ts: ts(h.at), amt: h.amount, ok: h.ok})),
+  id: m.id, n: m.biller_name || m.purpose, amt: m.amount, on: m.on, next: m.next_debit ? fmtIndiaDate(ts(m.next_debit)) : '',
+  ...(m.max_amount ? {max: m.max_amount} : {}), ...(m.method === 'wallet' || m.method === 'upi' ? {method: m.method} : {}),
+  ...(m.biller_name ? {biller: m.biller_name} : {}), ...(m.ref ? {ref: m.ref} : {}),
+  history: (m.history ?? []).map(h => ({
+    ts: ts(h.at), amt: h.amount, ok: h.ok, ...(h.coins ? {coins: h.coins} : {}), ...(h.reason ? {reason: h.reason} : {}), ...(h.order_id ? {orderId: h.order_id} : {}),
+  })),
 });
 
 export const toBusiness = (s: ServerShop): Business => ({

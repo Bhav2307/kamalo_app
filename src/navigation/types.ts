@@ -1,10 +1,13 @@
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {GoldPage} from '../data/augmont';
+import type {MandateDraft} from '../features/auto/types';
 import type {CoinOrder, Metal, OrderItem, Side, Trade} from '../features/digitalGold/types';
 import type {LoanOffer} from '../features/loans/types';
 import type {Bus, City, Flight, FlightSearch, Hotel, HotelOffer, HotelSearch, Seat, Trip} from '../features/travel/types';
 import type {PayRequest} from '../types/models';
 
+/** What AutoPay is set up for. */
+export interface AutoSubject {purpose: string; amount: number; /** Both are missing for something that is not a bill. */ biller?: {code: string; name: string}; ref?: string}
 export type TabParams = {Home: undefined; Shop: undefined; Scan: undefined; Auto: undefined; Fincado: undefined};
 export type RootParams = {
   Login: undefined; Otp: {referral?: string} | undefined; Intro: undefined; ProfileSetup: undefined; Interests: undefined; WelcomeGift: undefined;
@@ -18,7 +21,7 @@ export type RootParams = {
   DigitalGold: undefined; GoldRegister: undefined; GoldInfo: {page: GoldPage};
   GoldTrade: {side: Side; metal?: Metal}; GoldReceipt: {id: string; trade?: Trade; message?: string}; GoldHistory: undefined;
   GoldCoins: undefined; CoinCheckout: {items: OrderItem[]}; CoinOrder: {id: string; order?: CoinOrder; message?: string}; CoinOrders: undefined; GoldAddresses: undefined; GoldAddressForm: undefined;
-  Bills: undefined; BillPay: {category: string}; AutoApprove: {purpose: string; amount: number}; MandateDetails: {id: string};
+  Bills: undefined; BillPay: {category: string}; AutoSetup: AutoSubject; AutoApprove: AutoSubject & {draft: MandateDraft}; MandateDetails: {id: string};
   Travel: undefined; FlightSearch: {origin?: string; destination?: string} | undefined; AirportPick: {field: 'origin' | 'destination'};
   FlightResults: {search: FlightSearch}; FlightPassengers: {search: FlightSearch; searchId: string; flight: Flight; /** When the server forgets the search. */ until: number};
   BusSearch: {from?: City; to?: City} | undefined; BusCityPick: {field: 'from' | 'to'}; BusResults: {from: City; to: City; date: string}; BusSeats: {searchId: string; until: number; date: string; bus: Bus};

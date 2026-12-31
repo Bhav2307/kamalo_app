@@ -2,7 +2,7 @@ import {createBackend} from '../../jest/backend';
 import {makeStore} from '../app/store';
 import {BANKS, HERO, OFFERS, PLANS} from '../data/catalog';
 import {confirmOtp, requestOtp, submitPan} from '../features/auth/thunks';
-import {createMandate} from '../features/auto/thunks';
+import {confirmMandate, startMandate} from '../features/auto/thunks';
 import {addOffer, openShop} from '../features/business/thunks';
 import {getPrepaidCard} from '../features/card/thunks';
 import {loadHome} from '../features/home/thunks';
@@ -154,7 +154,7 @@ describe('other actions', () => {
     await store.dispatch(loadHome());
     const voucher = await store.dispatch(redeem({brand: 'amz', value: 100}));
     await store.dispatch(submitPan({pan: 'abcde1234f', dob: '1990-01-15'}));
-    await store.dispatch(createMandate({purpose: 'Rent', amount: 15000}));
+    await store.dispatch(confirmMandate(await store.dispatch(startMandate({method: 'upi', purpose: 'Rent', amount: 15000, max: 18000})).unwrap()));
     await store.dispatch(getPrepaidCard());
     await store.dispatch(openShop({name: 'N', cat: 'Grocery', city: '', prod: 'P', price: 499, disc: 10, upi: 'a@upi'}));
     await store.dispatch(addOffer({prod: 'Q', price: 299}));

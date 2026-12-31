@@ -1,31 +1,19 @@
 import React, {useState} from 'react';
 import {Button, Text} from '../../components/atoms';
-import {Band, Card, EmptyState, ErrorState, FormField, ListItem, Row, SearchBar, Section, Skeleton} from '../../components/molecules';
+import {Band, Card, EmptyState, FormField, ListItem, Row, SearchBar, Section} from '../../components/molecules';
 import {BillScan} from '../../components/organisms/BillScan';
 import {TransactionList} from '../../components/organisms/TransactionList';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {Biller, BILLERS, PLANS} from '../../data/catalog';
-import {loadHome} from '../../features/home/thunks';
+import {autoAmount, autoAmountError, canAutoPay} from '../../features/auto/rules';
 import {selectOrders} from '../../features/orders/selectors';
-import {useAppDispatch, useAppSelector, useT} from '../../hooks';
+import {useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {fetchBill as loadBill, ScannedBill, ServerBill} from '../../features/bills/api';
-import {size} from '../../theme';
 import {fmt, fmtDate, inr} from '../../utils/format';
 import {DAY} from '../../utils/rules';
 import {isMobile, isSubscriberId, messages} from '../../utils/validators';
-
-/** BILLERS is filled in place when the catalogue loads. The user can be here before that, so a screen that shows it has to listen. */
-const useBillersReady = (): boolean => {
-  useAppSelector(s => s.home.catalogAt);
-  return Object.keys(BILLERS).length > 0;
-};
-/** In the place of the billers while there are none: still loading, or failed. */
-const NoBillersYet = () => {
-  const dispatch = useAppDispatch();
-  const loading = useAppSelector(s => s.home.status === 'loading');
-  return loading ? <Skeleton height={size.hero} /> : <ErrorState title="Billers could not be loaded" text="Check your connection and try again." onRetry={() => dispatch(loadHome())} />;
-};
+import {NoBillersYet, numberLabel, useBillersReady} from '../shared/billers';
 
 export const BillsScreen = ({navigation}: ScreenProps<'Bills'>) => {
   const t = useT();
@@ -112,7 +100,7 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
             <BillScan billerCode={biller.code} onScanned={scanned} onClose={() => setScanning(false)} />
           ) : (
             <>
-              <FormField label={category === 'FASTag' ? 'Vehicle number' : category === 'Insurance' ? 'Policy number' : 'Consumer number'} autoCapitalize="characters" value={num} error={error}
+              <FormField label={numberLabel(category)} autoCapitalize="characters" value={num} error={error}
                 onChangeText={v => {setNum(v.toUpperCase()); setError(null); setBill(null);}} />
               {bill ? (
                 <Card>
@@ -120,7 +108,8 @@ export const BillPayScreen = ({navigation, route}: ScreenProps<'BillPay'>) => {
                   <Row label="Customer" value={bill.customer} /><Row label="Due date" value={fmtDate(Date.now() + bill.due_in_days * DAY)} /><Row label="Amount" value={inr(bill.amount)} />
                   {billCoins ? <Text color="copperHi">You will earn {fmt(billCoins)} Coins</Text> : null}
                   <Button label={`PAY ${inr(bill.amount)}`} onPress={() => navigation.navigate('Payment', {request: {kind: 'bill', title: `${category} bill · ${biller.name}`, brand: null, amount: bill.amount, coins: billCoins, server: {purpose: 'bill', bill_id: bill.bill_id}}})} />
-                  <Button variant="link" label="Auto-pay this bill every month" onPress={() => navigation.navigate('AutoApprove', {purpose: category, amount: bill.amount})} />
+                  {canAutoPay(category, biller) && !autoAmountError(autoAmount(bill.amount))
+                    ? <Button variant="link" label="Auto-pay this bill every month" onPress={() => navigation.navigate('AutoSetup', {purpose: category, amount: autoAmount(bill.amount), biller: {code: biller.code, name: biller.name}, ref: num})} /> : null}
                 </Card>
               ) : (
                 <>

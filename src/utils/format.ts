@@ -36,6 +36,11 @@ export const fmtDate = (ts: number): string => {
   const d = new Date(ts);
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 };
+/** The day in India, whatever the time zone of the phone. The server's debit dates are midnight in India. */
+export const fmtIndiaDate = (ts: number): string => {
+  const d = new Date(ts + 5.5 * 3600000);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
 export const fmtTime = (ts: number): string => {
   const d = new Date(ts);
   return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'am' : 'pm'}`;

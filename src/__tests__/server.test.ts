@@ -1,6 +1,6 @@
 /** The app against a fake backend that answers in the shapes of kamalo-backend's API_SPEC. */
 import {makeStore} from '../app/store';
-import {createMandate, toggleMandate} from '../features/auto/thunks';
+import {confirmMandate, startMandate, toggleMandate} from '../features/auto/thunks';
 import {revealOrder, pay} from '../features/orders/thunks';
 import {syncFromServer} from '../features/sync/thunks';
 import {PAY_METHODS} from '../data/catalog';
@@ -111,8 +111,9 @@ describe('against the backend', () => {
   });
   it('creates a mandate, approves it, and sends pause to the server', async () => {
     const store = stateWithLogin();
-    const res = await store.dispatch(createMandate({purpose: 'Rent', amount: 15000}));
-    expect(createMandate.fulfilled.match(res) && res.payload).toMatchObject({id: 'UM1', on: true});
+    const draft = await store.dispatch(startMandate({method: 'upi', purpose: 'Rent', amount: 15000, max: 18000})).unwrap();
+    const res = await store.dispatch(confirmMandate(draft));
+    expect(confirmMandate.fulfilled.match(res) && res.payload).toMatchObject({id: 'UM1', on: true});
     expect(seen.map(c => `${c.method} ${c.path}`)).toEqual(['POST /v1/upi/mandates/intent', 'POST /v1/upi/mandates/UM1/approve']);
     await store.dispatch(syncFromServer());
     await store.dispatch(toggleMandate('UM1'));

@@ -10,7 +10,8 @@ export interface ServerJourney {milestones?: {id: string; title: string; status:
 export interface ServerLot {id: string; source: string; amount: number; left: number; earned_at: string; expires_at: string}
 export interface ServerLedgerEntry {id: string; kind: string; coins: number; desc: string; at: string; lots?: {id: string; used: number}[]}
 export interface ServerMandate {
-  id: string; purpose: string; amount: number; on: boolean; status: string; next_debit: string | null; history?: {at: string; amount: number; ok: boolean}[];
+  id: string; purpose: string; amount: number; on: boolean; status: string; next_debit: string | null; history?: {at: string; amount: number; ok: boolean; coins?: number; reason?: string; order_id?: string}[];
+  max_amount?: number; method?: string; biller?: string; biller_name?: string; ref?: string;
 }
 export interface ServerShop {
   name: string; category: string; city: string; upi: string; link?: string; views: number; orders: number; earnings: number;
