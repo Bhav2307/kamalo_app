@@ -17,7 +17,7 @@ export type RootParams = {
   OrderDetails: {id: string; /** Shows the payment of a trip, not the trip. */ plain?: boolean}; RefundStatus: {id: string};
   Hunt: undefined; HuntRewards: undefined; HuntLeaders: undefined;
   Help: undefined; Chat: undefined; TicketForm: undefined; Tickets: undefined;
-  Kyc: undefined; Wallet: undefined; Card: undefined; CardRegister: undefined; CardLoads: undefined; CardTransactions: undefined; Money: undefined; Loan: {offer: LoanOffer} | undefined; LoanOffer: {id: string}; MyLoans: undefined; LoanDetails: {id: string}; RaiseFunds: undefined; Business: undefined;
+  Kyc: undefined; Wallet: undefined; Card: undefined; CardRegister: undefined; CardLoads: undefined; CardTransactions: undefined; CardPhysical: undefined; CardUpi: {/** Opened by the Zokudo app. */ returned?: boolean; /** Zokudo's ID of the payment, from the return link. */ requestId?: string} | undefined; Money: undefined; Loan: {offer: LoanOffer} | undefined; LoanOffer: {id: string}; MyLoans: undefined; LoanDetails: {id: string}; RaiseFunds: undefined; Business: undefined;
   DigitalGold: undefined; GoldRegister: undefined; GoldInfo: {page: GoldPage};
   GoldTrade: {side: Side; metal?: Metal}; GoldReceipt: {id: string; trade?: Trade; message?: string}; GoldHistory: undefined;
   GoldCoins: undefined; CoinCheckout: {items: OrderItem[]}; CoinOrder: {id: string; order?: CoinOrder; message?: string}; CoinOrders: undefined; GoldAddresses: undefined; GoldAddressForm: undefined;
@@ -32,7 +32,7 @@ export type RootParams = {
   Scanner: undefined; ManualUpi: undefined; UpiPay: {pa: string; pn: string; am?: number | null; tn?: string; mc?: string; verified?: boolean; merchant?: boolean}; QrResult: {text: string};
   OfferSheet: {id: string; booster?: boolean; first?: boolean}; ProductSheet: {name: string}; MerchantSheet: {name: string};
   RedeemSheet: undefined; VoucherSheet: {brand: string}; Payment: {request: PayRequest};
-  AddMoney: undefined; SendMoney: undefined; SendCoins: undefined; CardLoad: undefined; CardPin: undefined; CardBlock: undefined; AutoAdd: undefined; ReferSheet: undefined; HuntCard: {id: string};
+  AddMoney: undefined; SendMoney: undefined; SendCoins: undefined; CardLoad: undefined; CardDetails: undefined; CardPin: undefined; CardBlock: undefined; AutoAdd: undefined; ReferSheet: undefined; HuntCard: {id: string};
 };
 export type ScreenProps<T extends keyof RootParams> = NativeStackScreenProps<RootParams, T>;
 

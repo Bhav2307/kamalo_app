@@ -17,6 +17,7 @@ import {loadHome} from '../features/home/thunks';
 import {useAppDispatch, useAppSelector} from '../hooks';
 import {LanguageContext} from '../hooks/language';
 import {usePush} from '../hooks/usePush';
+import {useUpiReturn} from '../hooks/useUpiReturn';
 import {flushPendingLink, PushData} from '../services/push';
 import {kycGate} from '../navigation/kycGate';
 import {openLink} from '../navigation/openLink';
@@ -82,6 +83,7 @@ const Boot = () => {
   const loggedIn = useAppSelector(st => st.auth.loggedIn);
   const onPush = React.useCallback((data: PushData) => {dispatch(refreshAfterPush(data)); dispatch(resumeMandates());}, [dispatch]);
   usePush(!!initial && loggedIn, onPush);
+  useUpiReturn(!!initial && loggedIn);
 
   // Coming back to the app is a good moment to finish a payment or trade that was left unconfirmed.
   useEffect(() => {

@@ -1,5 +1,6 @@
 /** The Zokudo card: which part is shown, registering, and loads that must never happen twice. */
 import React from 'react';
+import {AppState} from 'react-native';
 import TestRenderer, {act} from 'react-test-renderer';
 import {NavigationContainer} from '@react-navigation/native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
@@ -78,6 +79,20 @@ describe('card home', () => {
     await press(tree, 'Get card');
     expect(textOf(tree)).toContain('•••• •••• •••• 0001');
     expect(find(tree, 'Add money', 'onPress')).toBeDefined();
+  });
+
+  it('gives the card with minimum KYC, and offers full KYC afterwards', async () => {
+    const profile = server.answers['GET /v1/profile'];
+    server.answers['GET /v1/profile'] = b => {const [code, data] = profile(b); return [code, {...(data as any), user: {...(data as any).user, kyc: 'min'}}];};
+    home(true);
+    await open();
+    expect(store.getState().auth.kyc).toBe('min');
+    expect(find(tree, 'Complete full KYC', 'onPress')).toBeUndefined();
+    await press(tree, 'Get card');
+    expect(textOf(tree)).toContain('•••• •••• •••• 0001');
+    expect(find(tree, 'Add money', 'onPress')).toBeDefined();
+    expect(textOf(tree)).toContain('Removes the monthly limit on card loads');
+    expect(find(tree, 'Order a physical card', 'onPress')).toBeUndefined();
   });
 
   it('puts a server error next to its field', async () => {
@@ -257,6 +272,158 @@ describe('managing the card', () => {
     expect(calls(PIN)).toEqual([{device_id: expect.any(String), pin: '0826'}]);
     expect(textOf(tree)).toContain('Your card PIN is set');
     expect(JSON.stringify(store.getState())).not.toContain('0826');
+  });
+
+  describe('card details', () => {
+    const DETAILS = 'POST /v1/wallet/prepaid/card/details';
+    const SHOWN = '4111 2222 3333 0001';
+    let onAppState: ((s: string) => void)[];
+    beforeEach(() => {
+      onAppState = [];
+      jest.spyOn(AppState, 'addEventListener').mockImplementation((_, cb: any) => {onAppState.push(cb); return {remove: () => {onAppState = onAppState.filter(x => x !== cb);}} as any;});
+      server.answers[DETAILS] = () => [200, {number: '4111222233330001', expiry: '09/31', cvv: '739', type: 'VIRTUAL'}];
+    });
+    afterEach(() => {jest.restoreAllMocks();});
+    const leave = async () => {await act(async () => {onAppState.forEach(cb => cb('background'));}); await flush();};
+
+    it('shows them for a short time, asks the server again, and never keeps them', async () => {
+      await open();
+      await press(tree, 'View card details');
+      expect(calls(DETAILS)).toEqual([{device_id: expect.any(String)}]);
+      for (const part of [SHOWN, '09/31', '739']) {expect(textOf(tree)).toContain(part);}
+      for (const kept of [store.getState(), persisted(store.getState()), navigationRef.getRootState()]) {expect(JSON.stringify(kept)).not.toMatch(/411122223333|"739"/);}
+      for (let i = 0; i < 28; i++) {await flush(1000);}
+      expect(textOf(tree)).toContain(SHOWN);
+      for (let i = 0; i < 3; i++) {await flush(1000);}
+      expect(textOf(tree)).not.toContain(SHOWN);
+      expect(textOf(tree)).not.toContain('739');
+      await press(tree, 'Show again');
+      expect(textOf(tree)).toContain(SHOWN);
+      expect(calls(DETAILS)).toHaveLength(2);
+    });
+
+    it('hides them when the user leaves the app, also when the answer comes later', async () => {
+      await open();
+      await press(tree, 'View card details');
+      await leave();
+      expect(textOf(tree)).not.toContain(SHOWN);
+      const answer = server.fetch;
+      setFetch(async (url, init) => {if (url.includes('card/details')) {await new Promise<void>(r => setTimeout(() => r(), 5000));} return answer(url, init);});
+      await press(tree, 'Show again');
+      await leave();
+      await flush(6000);
+      expect(calls(DETAILS)).toHaveLength(2);
+      expect(textOf(tree)).not.toContain(SHOWN);
+      expect(find(tree, 'Show again', 'onPress')).toBeDefined();
+    });
+
+    it('says so when they are not available', async () => {
+      server.answers[DETAILS] = () => [503, {}, 'Partner is down'];
+      await open();
+      await press(tree, 'View card details');
+      expect(textOf(tree)).toContain('Partner is down');
+      server.answers[DETAILS] = () => [200, {number: '4111222233330001'}];
+      await press(tree, 'Try again');
+      expect(textOf(tree)).toContain('The card details are not available right now');
+    });
+
+    it('is not offered for a blocked card', async () => {
+      home(true, 'BLOCKED');
+      await open();
+      expect(find(tree, 'View card details', 'onPress')).toBeUndefined();
+    });
+  });
+
+  describe('physical card', () => {
+    const ORDER = 'POST /v1/wallet/prepaid/card/physical';
+    const withPhysical = (physical: object | null) => {server.answers[HOME] = () => [200, {registered: true, card: {status: 'ACTIVE', last4: '0001'}, physical_card: physical}];};
+    const fill = async () => {
+      await press(tree, 'Order a physical card');
+      for (const [label, v] of [['Address', ' 12 Park Road '], ['City', 'Greater Noida'], ['State', 'Uttar Pradesh'], ['PIN code', '201301']]) {await type(tree, label, v);}
+      await press(tree, 'Order card');
+    };
+
+    it('orders one with a full address, and shows the tracking number and fee', async () => {
+      server.answers[ORDER] = () => [201, {card_fee: 199, physical_card: {status: 'REQUESTED', order_no: 'PC1', tracking_number: 'TRK77'}}];
+      await open();
+      await press(tree, 'Order a physical card');
+      await type(tree, 'PIN code', '012');
+      await press(tree, 'Order card');
+      expect(calls(ORDER)).toHaveLength(0);
+      expect(tree.root.findAll(n => n.props.label === 'PIN code' && n.props.error === messages.pinCode).length).toBeGreaterThan(0);
+      await act(async () => {navigationRef.goBack();});
+      await flush(1000);
+      await fill();
+      expect(calls(ORDER)).toEqual([{address1: '12 Park Road', city: 'Greater Noida', state: 'Uttar Pradesh', zip_code: '201301'}]);
+      for (const part of ['Your physical card is ordered', 'PC1', 'TRK77', '₹199']) {expect(textOf(tree)).toContain(part);}
+      expect(find(tree, 'Check again', 'onPress')).toBeUndefined();
+      // Reading the card again must not lose the fee, which only the order's answer has.
+      withPhysical({status: 'REQUESTED', order_no: 'PC1', tracking_number: ''});
+      await act(async () => {navigationRef.goBack();});
+      await flush(1000);
+      await press(tree, 'Physical card');
+      expect(textOf(tree)).toContain('₹199');
+      expect(textOf(tree)).not.toContain('Tracking number');
+      expect(find(tree, 'Order card', 'onPress')).toBeUndefined();
+    });
+
+    it('never offers a second order while the first is not confirmed, also after a restart', async () => {
+      server.answers[ORDER] = () => [202, {physical_card: {status: 'REQUESTED'}}];
+      await open();
+      await fill();
+      expect(textOf(tree)).toContain('We are confirming your order');
+      expect(find(tree, 'Order card', 'onPress')).toBeUndefined();
+      const saved = JSON.parse(JSON.stringify(persisted(store.getState())));
+      act(() => {tree.unmount();});
+      store = makeStore();
+      store.dispatch(hydrate(saved));
+      await mount();
+      expect(find(tree, 'Order a physical card', 'onPress')).toBeUndefined();
+      await press(tree, 'Physical card');
+      expect(textOf(tree)).toContain('We are confirming your order');
+      withPhysical({status: 'REQUESTED', order_no: 'PC2', tracking_number: ''});
+      await press(tree, 'Check again');
+      expect(textOf(tree)).toContain('Your physical card is ordered');
+    });
+
+    it('asks the server when the answer to the order is lost', async () => {
+      withPhysical(null);
+      server.answers[ORDER] = () => {withPhysical({status: 'PENDING'}); return [503, {}, 'Down'];};
+      await open();
+      await fill();
+      expect(textOf(tree)).toContain('We are confirming your order');
+    });
+
+    it('lets the user send it again when the server knows of no order', async () => {
+      server.answers[ORDER] = () => [503, {}, 'Down'];
+      await open();
+      await fill();
+      expect(textOf(tree)).toContain(messages.physicalUnknown);
+      server.answers[ORDER] = () => [201, {}];
+      await press(tree, 'Order card');
+      expect(textOf(tree)).toContain('Your physical card is ordered');
+    });
+
+    it('offers the order again once it was settled as failed', async () => {
+      withPhysical({status: 'PENDING', order_no: 'PC3', tracking_number: ''});
+      await open();
+      await press(tree, 'Physical card');
+      expect(find(tree, 'Order card', 'onPress')).toBeUndefined();
+      withPhysical(null);
+      await press(tree, 'Check again');
+      expect(textOf(tree)).toContain(messages.physicalFailed);
+      expect(find(tree, 'Order card', 'onPress')).toBeDefined();
+      await act(async () => {navigationRef.goBack();});
+      await flush(1000);
+      expect(find(tree, 'Order a physical card', 'onPress')).toBeDefined();
+    });
+
+    it('puts a refusal next to its field', async () => {
+      server.answers[ORDER] = () => [422, {field: 'city'}, 'City is not valid'];
+      await open();
+      await fill();
+      expect(tree.root.findAll(n => n.props.label === 'City' && n.props.error === 'City is not valid').length).toBeGreaterThan(0);
+    });
   });
 
   it('shows the transactions page by page', async () => {

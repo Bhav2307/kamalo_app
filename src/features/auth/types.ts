@@ -15,6 +15,8 @@ export interface AuthState {
   prefs: {offers: boolean; coins: boolean; payments: boolean; auto: boolean};
   status: 'idle' | 'loading' | 'error'; error: string | null;
 }
+/** The one-time fee for full KYC. `due` is false once it is paid, and for users who never have to pay it. */
+export interface FullKycFee {amount: number; due: boolean}
 /** How the server says a HyperVerge check stands. `pending`: the user has not finished it. `review`: a person at HyperVerge or KAMALO checks it. */
 export type HyperKycStatus = 'approved' | 'pending' | 'review' | 'rejected';
 /** What the user does after a failed selfie: `photo` sends or takes it again, `aadhaar` offers the Aadhaar step, `restart` goes there at once. */

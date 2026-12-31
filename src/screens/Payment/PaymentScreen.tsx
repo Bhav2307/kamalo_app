@@ -73,6 +73,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   useEffect(() => {loadQuote();}, [loadQuote]);
 
   const topUp = request.kind === 'walletAdd';
+  const kycFee = request.kind === 'kycFee';
   const offered = quote?.methods
     ? quote.methods.flatMap(q => {const m = PAY_METHODS.find(x => x.id === q.id); return m ? [{...m, label: q.label}] : [];})
     : PAY_METHODS;
@@ -170,7 +171,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
         <View style={styles.centre}>
           <ActivityIndicator size="large" color={colors.copperHi} />
           <Text variant="h3">Processing</Text>
-          <Text color="muted">Contacting bank · Confirming · Adding Coins</Text>
+          <Text color="muted">{kycFee ? 'Contacting bank · Confirming' : 'Contacting bank · Confirming · Adding Coins'}</Text>
         </View>
       ) : result?.ok && result.provider === 'pending' ? (
         <View style={styles.centre}>
@@ -181,6 +182,16 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
           <View style={styles.wide}>
             <Button label={travel ? 'View trip' : 'View receipt'} onPress={() => receipt(result.txId)} />
             <Button variant="link" label="Done" onPress={() => navigation.goBack()} />
+          </View>
+        </View>
+      ) : result?.ok && kycFee ? (
+        <View style={styles.centre}>
+          <Icon name="check" color="good" size={size.coinXl} />
+          <Text variant="h2" center>Fee paid</Text>
+          <Text color="muted">{money(result.amount)} paid</Text>
+          <View style={styles.wide}>
+            <Button label="Continue KYC" onPress={() => navigation.goBack()} />
+            {result.txId ? <Button variant="ghost" label="View receipt" onPress={() => receipt(result.txId)} /> : null}
           </View>
         </View>
       ) : result?.ok ? (

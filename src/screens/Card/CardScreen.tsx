@@ -6,7 +6,7 @@ import {Band, Card, ChipRow, EmptyState, ErrorState, FormField, ListItem, Skelet
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {getCardBalance, getLoads} from '../../features/card/api';
-import {selectCard} from '../../features/card/selectors';
+import {physicalStatus, selectCard, selectPhysical} from '../../features/card/selectors';
 import {changeCard, getPrepaidCard, loadCard, LoadResult, loadPrepaid, registerCard} from '../../features/card/thunks';
 import type {CardLoad} from '../../features/card/types';
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
@@ -39,6 +39,7 @@ export const CardScreen = ({navigation}: ScreenProps<'Card'>) => {
   const kyc = useAppSelector(s => s.auth.kyc);
   const name = useAppSelector(s => s.auth.name);
   const {home, pendingLoad} = useAppSelector(selectCard);
+  const physical = useAppSelector(selectPhysical);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(async () => {
@@ -83,8 +84,8 @@ export const CardScreen = ({navigation}: ScreenProps<'Card'>) => {
             </>
           ) : !card ? (
             <>
-              <Band g="night" eyebrow="You are registered" title="Get your prepaid card" text={kyc === 'full' ? 'Your card is one tap away.' : 'The card needs full KYC (Aadhaar and a selfie).'} />
-              {kyc === 'full' ? <Button label="Get card" loading={busy} onPress={getCard} /> : <Button label="Complete full KYC" onPress={() => navigation.navigate('Kyc')} />}
+              <Band g="night" eyebrow="You are registered" title="Get your prepaid card" text="Your card is one tap away." />
+              <Button label="Get card" loading={busy} onPress={getCard} />
             </>
           ) : (
             <>
@@ -99,8 +100,13 @@ export const CardScreen = ({navigation}: ScreenProps<'Card'>) => {
               {card.status === 'LOCKED' ? <Button label="Unlock card" icon="snow" loading={busy} onPress={toggleLock} /> : null}
               {pendingLoad && card.status !== 'BLOCKED' ? <Card><ListItem icon="clock" tone="amber" title={`Confirming ${inr(pendingLoad.amount)}`} sub="Tap to check this load" onPress={() => navigation.navigate('CardLoad')} /></Card> : null}
               {card.status === 'ACTIVE' && !pendingLoad ? <Button label="Add money" icon="plus" onPress={() => navigation.navigate('CardLoad')} /> : null}
+              {usable && kyc === 'min' ? <Card><ListItem icon="shield" tone="good" title="Complete full KYC" sub="Removes the monthly limit on card loads and opens UPI and the physical card" onPress={() => navigation.navigate('Kyc')} /></Card> : null}
               {usable ? (
                 <Card>
+                  <ListItem icon="card" tone="amber" title="View card details" sub="Number, expiry and CVV" onPress={() => navigation.navigate('CardDetails')} />
+                  {kyc === 'full' && card.status === 'ACTIVE' ? <ListItem icon="bolt" tone="lime" title="Pay by UPI" sub="Opens the Zokudo app" onPress={() => navigation.navigate('CardUpi')} /> : null}
+                  {physical ? <ListItem icon="card" tone="copper" title="Physical card" sub={physicalStatus(physical)} onPress={() => navigation.navigate('CardPhysical')} />
+                    : kyc === 'full' && card.status === 'ACTIVE' ? <ListItem icon="card" tone="copper" title="Order a physical card" sub="Delivered to your address" onPress={() => navigation.navigate('CardPhysical')} /> : null}
                   <ListItem icon="receipt" tone="teal" title="Card transactions" onPress={() => navigation.navigate('CardTransactions')} />
                   <ListItem icon="clock" tone="violet" title="Load history" onPress={() => navigation.navigate('CardLoads')} />
                   {card.status === 'ACTIVE' ? <ListItem icon="shield" tone="lime" title="Set card PIN" onPress={() => navigation.navigate('CardPin')} /> : null}

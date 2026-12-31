@@ -18,7 +18,7 @@ export type RootState = ReturnType<typeof combined>;
 
 /** Slices that survive a restart. Only the last four digits of the card are ever known to the app. Temporary things (chat, banner, loading flags) start fresh. */
 export const persisted = (s: RootState) => ({
-  auth: {...s.auth, status: 'idle' as const, error: null}, auto: s.auto, business: s.business, card: {home: s.card.home, pendingLoad: s.card.pendingLoad},
+  auth: {...s.auth, status: 'idle' as const, error: null}, auto: s.auto, business: s.business, card: {home: s.card.home, pendingLoad: s.card.pendingLoad, physical: s.card.physical},
   // A saved price would be out of date.
   digitalGold: {home: s.digitalGold.home, openTrade: s.digitalGold.openTrade, openOrder: s.digitalGold.openOrder}, loans: s.loans,
   notifications: {...s.notifications, banner: null, toast: null}, orders: s.orders, rewards: s.rewards,

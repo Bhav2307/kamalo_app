@@ -115,15 +115,20 @@ const LogOut = memo(() => {
   );
 });
 
+/** The menu says whether the user has a card. A user needs at least minimum KYC to have one. Apart, so that a new KYC level does not redraw the whole screen. */
+const CardLoader = () => {
+  const dispatch = useAppDispatch();
+  const verified = useAppSelector(s => s.auth.kyc !== 'none');
+  useEffect(() => {if (verified) {dispatch(loadPrepaid());}}, [dispatch, verified]);
+  return null;
+};
+
 export const ProfileScreen = ({navigation}: ScreenProps<'Profile'>) => {
   const t = useT();
   const all = useDeferredValue(true, false);
-  const dispatch = useAppDispatch();
-  const full = useAppSelector(s => s.auth.kyc === 'full');
-  // The menu says whether the user has a card. Only a user with full KYC can have one.
-  useEffect(() => {if (full) {dispatch(loadPrepaid());}}, [dispatch, full]);
   return (
     <ScreenLayout motion title={t('Profile')} onBack={() => navigation.goBack()}>
+      <CardLoader />
       <Head />
       <Numbers />
       {TOP.map(g => <LinkGroup key={g[0]} group={g} />)}

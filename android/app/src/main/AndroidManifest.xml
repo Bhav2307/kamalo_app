@@ -34,6 +34,13 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <!-- The Zokudo app sends the user back here: kamalo://upi/callback -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="kamalo" android:host="upi" android:path="/callback" />
+        </intent-filter>
       </activity>
     </application>
 </manifest>

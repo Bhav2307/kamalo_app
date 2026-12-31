@@ -10,6 +10,8 @@ import * as Auto from '../screens/Auto/AutoScreens';
 import * as B from '../screens/Bills/BillScreens';
 import {BusinessScreen} from '../screens/Business/BusinessScreen';
 import * as Cm from '../screens/Card/CardManageScreens';
+import * as Cp from '../screens/Card/CardPhysicalScreen';
+import * as Cu from '../screens/Card/CardUpiScreen';
 import * as Cd from '../screens/Card/CardScreen';
 import * as C from '../screens/Coins/CoinScreens';
 import * as T from '../screens/Coins/TransferScreens';
@@ -82,7 +84,7 @@ const screens = {
   Orders: Or.OrdersScreen, Transactions: Or.TransactionsScreen, OrderDetails: Or.OrderDetailsScreen, RefundStatus: Or.RefundStatusScreen,
   Hunt: HuntScreen, HuntRewards: HuntRewardsScreen, HuntLeaders: HuntLeadersScreen,
   Help: Su.HelpScreen, Chat: Su.ChatScreen, TicketForm: Su.TicketFormScreen, Tickets: Su.TicketsScreen,
-  Kyc: KycScreen, Wallet: W.WalletScreen, Card: Cd.CardScreen, CardRegister: Cd.CardRegisterScreen, CardLoads: Cd.CardLoadsScreen, CardTransactions: Cm.CardTransactionsScreen, Money: M.MoneyScreen, Loan: L.LoanScreen, LoanOffer: Lo.LoanOfferScreen, MyLoans: L.MyLoansScreen, LoanDetails: L.LoanDetailsScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
+  Kyc: KycScreen, Wallet: W.WalletScreen, Card: Cd.CardScreen, CardRegister: Cd.CardRegisterScreen, CardLoads: Cd.CardLoadsScreen, CardTransactions: Cm.CardTransactionsScreen, CardPhysical: Cp.CardPhysicalScreen, CardUpi: Cu.CardUpiScreen, Money: M.MoneyScreen, Loan: L.LoanScreen, LoanOffer: Lo.LoanOfferScreen, MyLoans: L.MyLoansScreen, LoanDetails: L.LoanDetailsScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
   DigitalGold: G.DigitalGoldScreen, GoldRegister: G.GoldRegisterScreen, GoldInfo: GoldInfoScreen, GoldTrade: Gt.GoldTradeScreen, GoldReceipt: Gt.GoldReceiptScreen, GoldHistory: Gt.GoldHistoryScreen,
   GoldCoins: Gd.GoldCoinsScreen, CoinCheckout: Gd.CoinCheckoutScreen, CoinOrder: Gd.CoinOrderScreen, CoinOrders: Gd.CoinOrdersScreen, GoldAddresses: Ga.GoldAddressesScreen, GoldAddressForm: Ga.GoldAddressFormScreen,
   Bills: B.BillsScreen, BillPay: B.BillPayScreen, AutoSetup: Auto.AutoSetupScreen, AutoApprove: Auto.AutoApproveScreen, AutoWaiting: Auto.AutoWaitingScreen, MandateDetails: Auto.MandateDetailsScreen,
@@ -94,7 +96,7 @@ const screens = {
 };
 const sheets = {
   OfferSheet: O.OfferSheet, ProductSheet: O.ProductSheet, MerchantSheet: O.MerchantSheet, RedeemSheet: O.RedeemSheet, VoucherSheet: C.VoucherSheet,
-  Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, CardLoad: Cd.CardLoadSheet, CardPin: Cm.CardPinSheet, CardBlock: Cm.CardBlockSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet, HuntCard: HuntCardSheet, CancelTrip: Tr.CancelTripSheet,
+  Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, CardLoad: Cd.CardLoadSheet, CardDetails: Cm.CardDetailsSheet, CardPin: Cm.CardPinSheet, CardBlock: Cm.CardBlockSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet, HuntCard: HuntCardSheet, CancelTrip: Tr.CancelTripSheet,
 };
 
 export const isSheet = (name: string): boolean => name in sheets;

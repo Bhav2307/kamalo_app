@@ -7,12 +7,14 @@ import {SelfieCapture} from '../../components/organisms/SelfieCapture';
 import type {SelfiePhoto} from '../../components/organisms/SelfieCapture';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {LIMITS} from '../../data/catalog';
-import {sendAadhaarOtp, startDigilocker, startHyperkyc} from '../../features/auth/api';
+import {getFullKycFee, isKycFeeDue, sendAadhaarOtp, startDigilocker, startHyperkyc} from '../../features/auth/api';
 import {digilockerTxn, hyperkycFinished, hyperkycTxn} from '../../features/auth/kycTxn';
 import {confirmAadhaarOtp, confirmDigilocker, confirmHyperkyc, submitPan, submitSelfie} from '../../features/auth/thunks';
+import type {FullKycFee} from '../../features/auth/types';
 import {selectHasCard} from '../../features/card/selectors';
 import {loadPrepaid} from '../../features/card/thunks';
 import {notify} from '../../features/notifications/thunks';
+import {resumePayments} from '../../features/orders/thunks';
 import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {ApiError} from '../../services/apiClient';
@@ -21,8 +23,8 @@ import {size, space} from '../../theme';
 import {inr, isoDate} from '../../utils/format';
 import {isAadhaar, isDob, isEmail, isPan, messages} from '../../utils/validators';
 
-/** `verify`, `register` (the card registration it needs first) and `checking` are the HyperVerge check. `aadhaar` to `selfie` are the older steps, for a server without it. */
-type Step = 'intro' | 'pan' | 'min' | 'verify' | 'register' | 'checking' | 'aadhaar' | 'number' | 'code' | 'waiting' | 'selfie' | 'done';
+/** `fee` is the one-time payment before full KYC, when the server asks for it. `verify`, `register` (the card registration it needs first) and `checking` are the HyperVerge check. `aadhaar` to `selfie` are the older steps, for a server without it. */
+type Step = 'intro' | 'pan' | 'min' | 'fee' | 'verify' | 'register' | 'checking' | 'aadhaar' | 'number' | 'code' | 'waiting' | 'selfie' | 'done';
 
 const RESEND_SECONDS = 30;
 /** Where the date of birth calendar opens, so that most people do not have to scroll far. */
@@ -59,7 +61,10 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   useEffect(() => {if (step === 'done') {dispatch(loadPrepaid());}}, [dispatch, step]);
   // The profile can become full while this screen is open, for example when HyperVerge tells the server later.
   useEffect(() => {if (kyc === 'full' && step !== 'done') {setError(null); setStep('done');}}, [kyc, step]);
-  const progress = {intro: 0, pan: 25, min: 50, verify: 60, register: 60, checking: 90, aadhaar: 60, number: 65, code: 75, waiting: 75, selfie: 90, done: 100}[step];
+  const [fee, setFee] = useState<FullKycFee | null>(null);
+  /** The fee was taken, but the server has not confirmed it. It must not be paid again. */
+  const feeConfirming = useAppSelector(s => !!s.orders.pending?.some(p => p.kycFee));
+  const progress = {intro: 0, pan: 25, min: 50, fee: 55, verify: 60, register: 60, checking: 90, aadhaar: 60, number: 65, code: 75, waiting: 75, selfie: 90, done: 100}[step];
 
   const verifyPan = async () => {
     if (!isPan(pan)) {setError(messages.pan); return;}
@@ -74,7 +79,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   };
   const fullKycDone = useCallback(() => {
     setStep('done');
-    dispatch(notify({cat: 'payments', title: 'Full KYC complete', body: 'Card, transfers and loans are unlocked.', link: {screen: 'Card'}}));
+    dispatch(notify({cat: 'payments', title: 'Full KYC complete', body: 'Transfers and loans are unlocked, and card loads have no monthly limit.', link: {screen: 'Card'}}));
   }, [dispatch]);
 
   /** `quiet` is a check the user did not ask for: it says nothing unless there is an answer. `problem` is why the SDK stopped. */
@@ -93,8 +98,51 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
       if (!quiet) {setError((e as Error).message);}
     }
   }, [dispatch, fullKycDone, userId]);
+  /** Opens the step that comes next on the way to full KYC. The registration comes before the fee, so that nobody pays and is then stopped. */
+  const openFullKyc = useCallback(async (): Promise<Step | null> => {
+    try {
+      const now = await getFullKycFee();
+      let next: Step = 'verify';
+      if (now?.due) {next = registered || (await dispatch(loadPrepaid()).unwrap()).registered ? 'fee' : 'register';}
+      setFee(now); setError(null); setStep(next);
+      return next;
+    } catch (e) {setError((e as Error).message ?? messages.unknown); return null;}
+  }, [dispatch, registered]);
+  const continueFullKyc = async () => {
+    if (inFlight.current) {return;}
+    inFlight.current = true; setWorking(true);
+    await openFullKyc();
+    inFlight.current = false; setWorking(false);
+  };
+  /** Asks once more whether the fee is due, because it may have been paid since this screen was opened. */
+  const payFee = async () => {
+    if (inFlight.current) {return;}
+    inFlight.current = true; setWorking(true); setError(null);
+    try {
+      const now = await getFullKycFee();
+      setFee(now);
+      if (now?.due) {
+        navigation.navigate('Payment', {request: {kind: 'kycFee', title: 'Full KYC fee', brand: null, amount: now.amount, coins: 0, noCoins: true, server: {purpose: 'full_kyc'}}});
+      } else {setStep('verify');}
+    } catch (e) {setError((e as Error).message);}
+    inFlight.current = false; setWorking(false);
+  };
+  const recheckFee = async () => {
+    if (inFlight.current) {return;}
+    inFlight.current = true; setWorking(true);
+    await dispatch(resumePayments());
+    await openFullKyc();
+    inFlight.current = false; setWorking(false);
+  };
+  /** True when the server refused because of the fee. The fee step is then open, or the reason is shown. */
+  const feeRefused = async (e: unknown): Promise<boolean> => {
+    if (!isKycFeeDue(e)) {return false;}
+    if ((await openFullKyc()) === 'verify') {setError((e as Error).message);}
+    return true;
+  };
   /** The server refused to start. The card registration may be missing, which the card's own answer shows. */
   const startRefused = async (e: unknown) => {
+    if (await feeRefused(e)) {return;}
     if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) {
       const card = await dispatch(loadPrepaid());
       if (loadPrepaid.fulfilled.match(card) && !card.payload.registered) {setStep('register'); return;}
@@ -144,9 +192,14 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   // Back from the registration form. The server is asked too, because the form may not have heard its answer.
   useEffect(() => {
     if (step !== 'register') {return;}
-    if (registered) {setError(null); setStep('verify'); return;}
+    if (registered) {openFullKyc(); return;}
     return navigation.addListener('focus', () => {dispatch(loadPrepaid());});
-  }, [dispatch, navigation, registered, step]);
+  }, [dispatch, navigation, openFullKyc, registered, step]);
+  // Back from the payment.
+  useEffect(() => {
+    if (step !== 'fee') {return;}
+    return navigation.addListener('focus', () => {openFullKyc();});
+  }, [navigation, openFullKyc, step]);
 
   const openDigilocker = async () => {
     if (!consent) {setError(messages.consent); return;}
@@ -158,7 +211,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
       await digilockerTxn.save(userId, txn_id);
       await Linking.openURL(url);
       setStep('waiting');
-    } catch (e) {setError((e as Error).message);}
+    } catch (e) {if (!(await feeRefused(e))) {setError((e as Error).message);}}
     inFlight.current = false; setWorking(false);
   };
 
@@ -178,7 +231,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
     try {
       setOtpTxn(await sendAadhaarOtp(aadhaar));
       setOtp(''); setLeft(RESEND_SECONDS); setStep('code');
-    } catch (e) {setError((e as Error).message);}
+    } catch (e) {if (!(await feeRefused(e))) {setError((e as Error).message);}}
     inFlight.current = false; setWorking(false);
   };
   const checkCode = async () => {
@@ -235,7 +288,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
       {error ? <Text color="bad">{error}</Text> : null}
       {step === 'intro' ? (
         <>
-          <Card><ListItem icon="wallet" tone="violet" title="Minimum KYC" sub={`PAN · Wallet up to ${inr(LIMITS.walletMonthly)} a month`} /><ListItem icon="shield" tone="good" title="Full KYC" sub="Aadhaar and selfie · Card, transfers, loans" /></Card>
+          <Card><ListItem icon="wallet" tone="violet" title="Minimum KYC" sub={`PAN · Prepaid card · Wallet up to ${inr(LIMITS.walletMonthly)} a month`} /><ListItem icon="shield" tone="good" title="Full KYC" sub="Aadhaar and selfie · Transfers, loans, no monthly limit" /></Card>
           <Button label="Start with PAN" onPress={() => setStep('pan')} />
           <Button variant="link" label="Maybe later" onPress={() => navigation.goBack()} />
         </>
@@ -249,9 +302,27 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
       ) : step === 'min' ? (
         <>
           <Card><Text variant="h3" color="good">Minimum KYC done</Text><Text color="muted">Your wallet is active.</Text></Card>
-          <Button label="Upgrade to full KYC" onPress={() => setStep('verify')} />
+          <Button label="Upgrade to full KYC" loading={working} onPress={continueFullKyc} />
           <Button variant="ghost" label="Open wallet" onPress={() => navigation.replace('Wallet')} />
         </>
+      ) : step === 'fee' ? (
+        feeConfirming ? (
+          <>
+            <Card><Text variant="h3">We are confirming your payment</Text><Text color="muted">Please do not pay again. This can take a few minutes.</Text></Card>
+            <Button label="Check again" loading={working} onPress={recheckFee} />
+          </>
+        ) : (
+          <>
+            <Card>
+              <Text variant="h3">One-time fee for full KYC</Text>
+              <Text variant="big">{inr(fee?.amount ?? 0)}</Text>
+              <Text color="muted">You pay this once. If the check fails, you can try again without paying again.</Text>
+              <Text color="muted">The fee is not refunded automatically and earns no Coins.</Text>
+            </Card>
+            <Button label={`Pay ${inr(fee?.amount ?? 0)}`} loading={working} onPress={payFee} />
+            <Button variant="link" label="Maybe later" onPress={() => navigation.goBack()} />
+          </>
+        )
       ) : step === 'verify' ? (
         <>
           <Card><Text variant="h3">Verify your Aadhaar and take a selfie</Text><Text color="muted">Our partner HyperVerge does this check. Keep your Aadhaar and the mobile number linked to it ready.</Text></Card>
@@ -262,7 +333,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
       ) : step === 'register' ? (
         <>
           <Card><Text variant="h3">Register for the card first</Text><Text color="muted">Full KYC needs your card registration. Fill in the form, then come back here to continue.</Text></Card>
-          <Button label="Register for the card" onPress={() => navigation.navigate('CardRegister')} />
+          {registered ? <Button label="Continue" loading={working} onPress={continueFullKyc} /> : <Button label="Register for the card" onPress={() => navigation.navigate('CardRegister')} />}
           <Button variant="link" label="Maybe later" onPress={() => navigation.goBack()} />
         </>
       ) : step === 'checking' ? (

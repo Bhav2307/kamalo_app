@@ -3,7 +3,7 @@ import {endpoints} from '../../services/endpoints';
 import {deletePhoto, shrinkPhoto} from '../../services/image';
 import type {HyperKycSession} from '../../services/hyperkyc';
 import type {ServerUser} from '../sync/types';
-import type {AuthUser, HyperKycStatus, LoginResult} from './types';
+import type {AuthUser, FullKycFee, HyperKycStatus, LoginResult} from './types';
 
 /** The Aadhaar check (OTP or DigiLocker) hands this to the selfie step. It is short-lived and need not survive a restart. */
 const kycSession: {livenessToken: string | null} = {livenessToken: null};
@@ -43,6 +43,20 @@ export const verifyDigilocker = async (txnId: string) => {
   kycSession.livenessToken = res?.liveness_token ?? null;
   return res;
 };
+/** Null when this server has no fee for full KYC. */
+export const getFullKycFee = async (): Promise<FullKycFee | null> => {
+  let fee: {amount?: number; due?: boolean} | null | undefined;
+  try {fee = (await api.get<{full_kyc_fee?: {amount?: number; due?: boolean} | null} | null>(endpoints.kyc))?.full_kyc_fee;} catch (e) {
+    if (e instanceof ApiError && e.status === 404) {return null;}
+    throw e;
+  }
+  if (!fee) {return null;}
+  const amount = fee.amount ?? 0;
+  if (fee.due && !(amount > 0)) {throw new Error('Verification is not available right now. Try again.');}
+  return {amount, due: !!fee.due};
+};
+/** The server refuses to start full KYC while the fee is not paid. */
+export const isKycFeeDue = (e: unknown): boolean => e instanceof ApiError && e.status === 403 && !!(e.data as {fee?: unknown} | null | undefined)?.fee;
 /** Null when this server has no HyperVerge check yet. The older Aadhaar steps are used then. `email` is for a profile without one. */
 export const startHyperkyc = async (email?: string): Promise<HyperKycSession | null> => {
   let res: {access_token?: string; workflow_id?: string; transaction_id?: string} | null;

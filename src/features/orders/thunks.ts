@@ -27,6 +27,8 @@ const RETRY_MS = 1000;
 const named = (name: 'PayCancelled' | 'PayPending' | 'TripClosed', message: string) => Object.assign(new Error(message), {name});
 /** Before any money moves: the fare has expired (410), or the trip is already paid (409). */
 const isTripClosed = (e: unknown): e is ApiError => e instanceof ApiError && (e.status === 409 || e.status === 410);
+/** The fee for full KYC may come back without an order. */
+const isPaid = (res: Confirmed) => res.status === 'SUCCESS';
 const isLost = (e: ApiError) => e.status === 0 || e.status >= 500;
 
 /** Confirms, waiting and asking again while the server says the payment is not complete yet (409). A refused payment (402) with its order is an answer, not an error. */
@@ -59,6 +61,7 @@ export const pay = createAsyncThunk<PayResult | PayReview, PayInput, {state: Roo
     if (inFlight) {throw new Error('A payment is already in progress');}
     inFlight = true;
     const travel = request.kind === 'travel';
+    const kycFee = request.kind === 'kycFee';
     try {
       const intent = await createIntent(request.server, method, withCoins, requestId ?? uuid())
         .catch(e => {throw travel && isTripClosed(e) ? named('TripClosed', e.message) : e;});
@@ -78,7 +81,7 @@ export const pay = createAsyncThunk<PayResult | PayReview, PayInput, {state: Roo
           throw named('PayCancelled', 'Payment was not completed');
         }
         // Money has moved. Remember the proof until the server has answered, even if the app closes.
-        dispatch(ordersActions.addPending({intentId: intent.intent_id, razorpay_payment_id: proof.razorpay_payment_id, razorpay_signature: proof.razorpay_signature, ...(travel ? {travel} : {})}));
+        dispatch(ordersActions.addPending({intentId: intent.intent_id, razorpay_payment_id: proof.razorpay_payment_id, razorpay_signature: proof.razorpay_signature, ...(travel ? {travel} : {}), ...(kycFee ? {kycFee} : {})}));
       }
 
       let done: Awaited<ReturnType<typeof settle>>;
@@ -96,6 +99,10 @@ export const pay = createAsyncThunk<PayResult | PayReview, PayInput, {state: Roo
       }
       const {ok, res, message} = done;
       dispatch(syncAfterPayment({confirmed: ok && !!res.order}));
+      if (kycFee && ok && !res.order && isPaid(res)) {
+        dispatch(ordersActions.removePending(intent.intent_id));
+        return {txId: '', ok: true, amount: total, coins: 0};
+      }
       if (!res.order) {throw named('PayPending', messages.payUnknown);}
       dispatch(ordersActions.removePending(intent.intent_id));
       const mapped = toTransaction(res.order);
@@ -120,11 +127,11 @@ export const resumePayments = createAsyncThunk<void, void, {state: RootState}>('
   resuming = true;
   try {
     let settled = false;
-    for (const {intentId, travel, ...proof} of pending) {
+    for (const {intentId, travel, kycFee, ...proof} of pending) {
       try {
         const {res} = await settle(intentId, proof, travel);
-        if (!res.order) {continue;}
-        dispatch(ordersActions.upsert(toTransaction(res.order)));
+        if (!res.order && !(kycFee && isPaid(res))) {continue;}
+        if (res.order) {dispatch(ordersActions.upsert(toTransaction(res.order)));}
       } catch (error) {
         // Only a wrong or unknown payment can never succeed. Anything else is tried again later.
         if (!(error instanceof ApiError) || (error.status !== 404 && error.status !== 422)) {continue;}

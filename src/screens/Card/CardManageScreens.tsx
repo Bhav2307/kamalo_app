@@ -1,11 +1,12 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {AppState} from 'react-native';
 import {Button, Text} from '../../components/atoms';
-import {Card, EmptyState, ErrorState, ListItem, PinPad, Skeleton} from '../../components/molecules';
+import {Card, EmptyState, ErrorState, ListItem, PinPad, Row, Skeleton} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
-import {getCardTransactions, setCardPin, TRANSACTIONS_PAGE} from '../../features/card/api';
+import {getCardDetails, getCardTransactions, setCardPin, TRANSACTIONS_PAGE} from '../../features/card/api';
 import {changeCard} from '../../features/card/thunks';
-import type {CardTransaction} from '../../features/card/types';
+import type {CardDetails, CardTransaction} from '../../features/card/types';
 import {useAppDispatch, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {fmtDateTime, money} from '../../utils/format';
@@ -40,6 +41,65 @@ export const CardTransactionsScreen = ({navigation}: ScreenProps<'CardTransactio
       {error ? <ErrorState title="Could not load the transactions" text={error} onRetry={() => load(items ? page + 1 : 1)} />
         : more ? <Button variant="link" label="Show more" loading={busy} onPress={() => load(page + 1)} /> : null}
     </ScreenLayout>
+  );
+};
+
+const SHOW_SECONDS = 30;
+/** The number and CVV live in this sheet only. They go after a short time, and as soon as the user leaves the app. */
+export const CardDetailsSheet = ({navigation}: ScreenProps<'CardDetails'>) => {
+  const [details, setDetails] = useState<CardDetails | null>(null);
+  const [left, setLeft] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** Goes up when the details are hidden, so that an answer that comes later is thrown away. */
+  const turn = useRef(0);
+  const hide = useCallback(() => {turn.current++; setDetails(null); setBusy(false);}, []);
+  const show = useCallback(async () => {
+    const mine = ++turn.current;
+    setBusy(true);
+    setError(null);
+    try {
+      const got = await getCardDetails();
+      if (mine !== turn.current) {return;}
+      setDetails(got);
+      setLeft(SHOW_SECONDS);
+    } catch (e) {
+      if (mine !== turn.current) {return;}
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  }, []);
+  useEffect(() => {show(); return hide;}, [show, hide]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {if (state !== 'active') {hide();}});
+    return () => sub.remove();
+  }, [hide]);
+  useEffect(() => {
+    if (!details) {return;}
+    if (left <= 0) {hide(); return;}
+    const timer = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [details, hide, left]);
+  return (
+    <SheetLayout onClose={() => navigation.goBack()}>
+      <Text variant="h3">Card details</Text>
+      {details ? (
+        <>
+          <Text variant="h2" raw>{details.number.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ')}</Text>
+          <Row label="Expiry" value={details.expiry} />
+          <Row label="CVV" value={details.cvv} />
+          {details.type ? <Row label="Card type" value={details.type} /> : null}
+          <Text color="muted">Hidden in {left} s. Never share these details with anyone.</Text>
+          <Button label="Hide now" onPress={() => navigation.goBack()} />
+        </>
+      ) : busy ? <Skeleton /> : (
+        <>
+          {error ? <Text color="bad">{error}</Text> : <Text color="muted">Your card details are hidden to keep them safe.</Text>}
+          <Button label={error ? 'Try again' : 'Show again'} onPress={show} />
+          <Button variant="link" label="Close" onPress={() => navigation.goBack()} />
+        </>
+      )}
+    </SheetLayout>
   );
 };
 

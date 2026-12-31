@@ -25,7 +25,7 @@ export const linkFromData = (data: PushData): LinkTarget | undefined => {
 
 // A tap can arrive before the navigator is mounted (app started from a notification). Hold it until it is ready.
 let pending: LinkTarget | undefined;
-const go = (link?: LinkTarget) => {
+export const openWhenReady = (link?: LinkTarget) => {
   if (!link) {return;}
   if (navigationRef.isReady()) {openLink(link);} else {pending = link;}
 };
@@ -77,7 +77,7 @@ const showLocal = async (msg: RemoteMessage) => {
 export const registerBackgroundHandlers = () => {
   // A message with a notification payload is shown by the system. Data-only messages are shown here.
   setBackgroundMessageHandler(getMessaging(), async (msg: RemoteMessage) => {if (!msg.notification) {await showLocal(msg);}});
-  notifee.onBackgroundEvent(async (e: Event) => {if (e.type === EventType.PRESS) {go(linkFromData(e.detail.notification?.data as PushData));}});
+  notifee.onBackgroundEvent(async (e: Event) => {if (e.type === EventType.PRESS) {openWhenReady(linkFromData(e.detail.notification?.data as PushData));}});
 };
 
 /** Starts listening once the user is signed in. Returns a function that stops. */
@@ -90,13 +90,13 @@ export const startPush = async (onReceive?: (data: PushData) => void): Promise<(
   const subs = [
     onTokenRefresh(getMessaging(), register),
     onMessage(getMessaging(), async (msg: RemoteMessage) => {await showLocal(msg); onReceive?.(msg.data);}),
-    onNotificationOpenedApp(getMessaging(), (msg: RemoteMessage) => go(linkFromData(msg.data))),
-    notifee.onForegroundEvent(e => {if (e.type === EventType.PRESS) {go(linkFromData(e.detail.notification?.data as PushData));}}),
+    onNotificationOpenedApp(getMessaging(), (msg: RemoteMessage) => openWhenReady(linkFromData(msg.data))),
+    notifee.onForegroundEvent(e => {if (e.type === EventType.PRESS) {openWhenReady(linkFromData(e.detail.notification?.data as PushData));}}),
   ];
   // The app was opened from a tap while it was not running.
   const first = await getInitialNotification(getMessaging());
-  if (first) {go(linkFromData(first.data));}
+  if (first) {openWhenReady(linkFromData(first.data));}
   const started = await notifee.getInitialNotification();
-  if (started) {go(linkFromData(started.notification.data as PushData));}
+  if (started) {openWhenReady(linkFromData(started.notification.data as PushData));}
   return () => subs.forEach(s => s());
 };

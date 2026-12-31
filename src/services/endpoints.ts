@@ -23,6 +23,11 @@ export const endpoints = {
   prepaid: '/v1/wallet/prepaid',
   prepaidRegister: '/v1/wallet/prepaid/register',
   prepaidCard: '/v1/wallet/prepaid/card',
+  /** UPI payments are made in the Zokudo app. */
+  prepaidUpiLaunch: '/v1/wallet/prepaid/upi/launch',
+  prepaidUpiStatus: (requestId: string) => `/v1/wallet/prepaid/upi/status?request_id=${encodeURIComponent(requestId)}`,
+  prepaidPhysical: '/v1/wallet/prepaid/card/physical',
+  prepaidDetails: '/v1/wallet/prepaid/card/details',
   prepaidLoad: '/v1/wallet/prepaid/load',
   prepaidLoads: '/v1/wallet/prepaid/loads?page=1&limit=100',
   prepaidBalance: '/v1/wallet/prepaid/balance',

@@ -63,7 +63,9 @@ const refreshSession = (): Promise<boolean> => {
   return refreshing;
 };
 
-const request = async <T>(method: Method, path: string, body?: unknown, noRefresh = false, minTimeoutMs = 0): Promise<T> => {
+const request = async <T>(...call: Parameters<typeof requestFull>): Promise<T> => (await requestFull<T>(...call)).data;
+
+const requestFull = async <T>(method: Method, path: string, body?: unknown, noRefresh = false, minTimeoutMs = 0): Promise<{status: number; data: T}> => {
   const form = body instanceof FormData;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.max(env.timeoutMs, form ? UPLOAD_TIMEOUT_MS : minTimeoutMs));
@@ -86,11 +88,11 @@ const request = async <T>(method: Method, path: string, body?: unknown, noRefres
       if (response.status === 403 && startedByUser(method, path)) {onKycNeeded?.(e.message ?? 'Complete your KYC to continue');}
       throw new ApiError(response.status, e.error ?? e.reason ?? (typeof e.info === 'string' ? e.info : undefined) ?? 'HTTP_ERROR', e.message ?? `Request failed (${response.status})`, retryable, data);
     }
-    return payload as T;
+    return {status: response.status, data: payload as T};
   } catch (error) {
     if (error instanceof ApiError) {
       // An expired access token: renew once and repeat the call. Login and refresh calls are never retried.
-      if (error.status === 401 && !noRefresh && !path.includes('/auth/') && (await refreshSession())) {return request<T>(method, path, body, true, minTimeoutMs);}
+      if (error.status === 401 && !noRefresh && !path.includes('/auth/') && (await refreshSession())) {return requestFull<T>(method, path, body, true, minTimeoutMs);}
       throw error;
     }
     const timedOut = (error as Error).name === 'AbortError';
@@ -104,6 +106,8 @@ export const api = {
   /** `minTimeoutMs` is for calls that are known to be slow. */
   get: <T>(path: string, minTimeoutMs?: number) => request<T>('GET', path, undefined, false, minTimeoutMs),
   post: <T>(path: string, body?: unknown, minTimeoutMs?: number) => request<T>('POST', path, body ?? {}, false, minTimeoutMs),
+  /** For a call where the HTTP status is part of the answer, such as 202 for "not confirmed yet". */
+  postFull: <T>(path: string, body?: unknown) => requestFull<T>('POST', path, body ?? {}),
   upload: <T>(path: string, form: FormData) => request<T>('POST', path, form),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}),
   del: <T>(path: string) => request<T>('DELETE', path),

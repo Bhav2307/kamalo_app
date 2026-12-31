@@ -45,7 +45,7 @@ export interface Merchant { n: string; c: string; d: string; save: number; coins
 
 /** What a checkout screen is asked to charge. */
 export interface PayRequest {
-  kind: TxKind | 'voucher' | 'walletAdd';
+  kind: TxKind | 'voucher' | 'walletAdd' | 'kycFee';
   title: string; brand: string | null; amount: number; coins: number;
   noCoins?: boolean; payee?: Payee;
   /** What the server should sell. It works out the price from this. */

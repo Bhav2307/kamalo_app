@@ -4,9 +4,10 @@ import {ApiError, isUnclear} from '../../services/apiClient';
 import {uuid} from '../../utils/format';
 import {messages} from '../../utils/validators';
 import {loadWallet} from '../wallet/thunks';
-import {createPrepaidCard, getPrepaid, postCardAction, postLoad, registerPrepaid} from './api';
+import {createPrepaidCard, getPrepaid, orderPhysical, postCardAction, postLoad, registerPrepaid} from './api';
+import {selectPhysical} from './selectors';
 import {cardActions} from './slice';
-import type {CardAction, PrepaidHome, Registration} from './types';
+import type {CardAction, DeliveryAddress, PrepaidHome, Registration} from './types';
 
 export const loadPrepaid = createAsyncThunk<PrepaidHome, void, {state: RootState}>('card/home', async (_, {dispatch, getState}) => {
   const home = await getPrepaid();
@@ -35,6 +36,22 @@ export const registerCard = createAsyncThunk<void, Registration, {state: RootSta
     return rejectWithValue({message: (e as Error).message, known: e instanceof ApiError && e.status === 409, ...(typeof field === 'string' ? {field} : {})});
   }
   await dispatch(loadPrepaid());
+});
+
+export const orderPhysicalCard = createAsyncThunk<void, DeliveryAddress, {state: RootState; rejectValue: {message: string; field?: string}}>('card/physical', async (address, {dispatch, getState, rejectWithValue}) => {
+  try {
+    const card = await orderPhysical(address);
+    if (getState().auth.token) {dispatch(cardActions.setPhysical(card));}
+  } catch (e) {
+    const unclear = isUnclear(e);
+    // The order may have arrived although the answer did not, or it was placed before. The server knows.
+    if (unclear || (e as ApiError).status === 409) {
+      await dispatch(loadPrepaid());
+      if (selectPhysical(getState())) {return;}
+    }
+    const field = e instanceof ApiError ? (e.data as {field?: unknown} | null | undefined)?.field : undefined;
+    return rejectWithValue({message: unclear ? messages.physicalUnknown : (e as Error).message, ...(typeof field === 'string' ? {field} : {})});
+  }
 });
 
 export interface LoadResult {status: 'SUCCESS' | 'PENDING' | 'FAILED'; message?: string}
