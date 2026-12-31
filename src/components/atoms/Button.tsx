@@ -39,7 +39,8 @@ const styles = StyleSheet.create({
   link: {minHeight: size.buttonSm, paddingHorizontal: space.sm},
   wide: {flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingLeft: space.xxl, paddingRight: space.xs + space.xxs},
   row: {flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1},
-  label: {flexShrink: 1},
+  // The space on the right: iOS measures spaced capitals a little too narrow and would cut the last letter off.
+  label: {flexShrink: 1, paddingRight: space.xs},
   caps: {textTransform: 'uppercase'},
   orb: {width: size.orb, height: size.orb, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center'},
   dim: {opacity: 0.6},
