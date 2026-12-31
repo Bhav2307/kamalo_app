@@ -69,7 +69,42 @@ You set a monthly auto-payment (fuel, electricity, OTT). You approve with a 6-di
 - Scan bill: for billers with `pay_by: bill`, the user takes a photo or chooses one, or chooses a PDF (up to 5 MB). `POST /v1/bbps/bills/scan` reads the customer number and returns the bill. The server sends the file to Google Gemini. Its switches (`BILL_OCR_LIVE`, `GEMINI_API_KEY`) belong in the backend's `.env`, never in the app's.
 - A recharge or bill is only done when the operator says so (`provider_status`). Until then the order shows "Confirming". A refused one is refunded by the server. The app does not poll: a push, or opening the order, brings the result.
 
-### 2.9 Other
+### 2.9 Travel (flights, buses, hotels)
+The provider is Pay2All, but the app only talks to our server (`/v1/travel/...`). Open it from **Home → Travel**.
+
+```
+Search → pick (bus: seats and stops, hotel: room) → passenger form → Review (price fixed) → Pay → Trip
+```
+
+- **Booking comes before paying.** The `book` call fixes the price and returns a `travel_id`. Nothing is charged yet. The user must pay within **10 minutes** (flight, bus) or **3 minutes** (hotel).
+- A search lasts 15 minutes. After that the server answers `410` and the user searches again.
+- Review and Pay show the `amount` of the booking, never the price from the search.
+- Payment is the usual flow of 2.5, with `purpose: "travel"`. Coins cannot be used, but the trip earns them.
+
+| Trip status | What the user sees |
+|---|---|
+| `draft` | Not paid. **Pay** while the price is held |
+| `queued`, `pending` | Confirming. The Trip screen asks the server again every 2 minutes. No Pay button |
+| `confirmed` | Booked, with the PNR or confirmation number. Hotels also have a voucher and, when `can_cancel` is true, **Cancel** |
+| `failed` | Not booked. The money goes back in full, the way it was paid |
+| `cancelling`, `cancelled` | Hotels only in the app. A full refund goes back the way it was paid, a part refund goes to the KAMALO Wallet |
+
+**Never offer to pay twice.** Keep these rules when you change this code:
+- If payment is refused because the fare expired or the trip is already paid (`402`, `409`, `410`), the app reads the trip first. It offers **Search again** only when the trip is unpaid.
+- A status the app does not know is shown as "Checking" or "Confirming", never as booked or as free to pay again.
+- After payment, `openTrip` ([src/navigation/openTrip.ts](src/navigation/openTrip.ts)) removes the booking screens, so Back cannot return to a Pay button. Add every new booking screen to its list.
+
+Other rules: flights are one way, within India and for adults only. A bus booking has at most 6 seats, and a ladies' seat is always booked for a woman. In a hotel booking the adults come first.
+
+| Code | Job |
+|---|---|
+| [src/features/travel/](src/features/travel/) | `api.ts` (server calls), `rules.ts` (statuses, timers, refunds), `details.ts` (turns the provider's data into text), and one file of rules each for flights, buses and hotels |
+| [src/screens/Travel/](src/screens/Travel/) | The screens. `TravelReviewScreen` and `TripScreens` are shared by all three types |
+| [src/data/airports.ts](src/data/airports.ts) | The list of airports. The server has none |
+
+Travel has no Redux slice: a search is short-lived, so it is passed from screen to screen. Paid trips are also in `orders`, with `kind: "travel"`.
+
+### 2.10 Other
 KYC (PAN → Aadhaar and selfie with HyperVerge), Notifications (4 categories, deep links), Help/Support (FAQ, chat, tickets), Refer & Earn, Language (English and Hindi work).
 
 ---
@@ -89,7 +124,7 @@ Screen  →  dispatch(thunk)  →  api function  →  apiClient  →  server
 | `src/components` | atoms → molecules → organisms → templates |
 | `src/features/<name>` | One folder per area: `slice` (state), `thunks` (actions), `api` (server calls), `selectors`, `types` |
 | `src/services` | `apiClient` (fetch wrapper), `endpoints` (all URLs), `env`, `storage` |
-| `src/data` | `catalog.ts` (empty lists the server fills, plus default settings) |
+| `src/data` | `catalog.ts` (empty lists the server fills, plus default settings), `airports.ts` |
 | `src/utils` | `rules.ts` (pure business logic), `format`, `validators`, `i18n` |
 | `src/__tests__` | Jest tests |
 
@@ -148,6 +183,11 @@ The server is the boss for money: it works out prices and Coins, and the app onl
   - A `rejected` transaction is kept and asked about again, because it can be approved by hand later. A new check replaces it.
   - While `start` answers 404, the app uses the older steps (DigiLocker or Aadhaar OTP, then the selfie below).
 - The older KYC selfie step takes a photo with the front camera and uploads it to `/v1/kyc/liveness`. The photo files are deleted from the phone afterwards. The server does not check it yet: test mode always passes, and live mode always answers 503.
+- Travel has been tested only against a mock server, not yet with the real API or on a device. Still open:
+  - **Is the flight search price per traveller or the total?** The server multiplies it by the number of passengers. If Pay2All's price is already the total, customers pay too much. Settle this before release.
+  - The seat map and the city searches were built without a real sample answer. If no cities appear, compare the field names in `toCities` ([api.ts](src/features/travel/api.ts)).
+  - Flights and buses can be cancelled only through support. A flight that stays `pending` also has to be settled by support.
+  - The limits of 6 adults and 4 children in a hotel search are the app's own guess.
 - Sliders are +/- buttons; some animations are missing (see PARITY_REPORT.md).
 - `.env` is bundled into the app: no secrets.
 - Package id: `com.kamalo.loyaltics`.
