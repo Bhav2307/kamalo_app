@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "665292881168",
-    "project_id": "kamalo-e6d5f",
-    "storage_bucket": "kamalo-e6d5f.firebasestorage.app"
+    "project_number": "703032184378",
+    "project_id": "kamalo-c3a9a",
+    "storage_bucket": "kamalo-c3a9a.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:665292881168:android:bf0f1974b5082965f5b995",
+        "mobilesdk_app_id": "1:703032184378:android:a420df4e874dc9ee11ef03",
         "android_client_info": {
           "package_name": "com.kamalo.loyaltics"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyArrGrbCLzfjWx_wV5kkGtCCmpzYHyyL3E"
+          "current_key": "AIzaSyBdZu0YGEUPb7_f1P8Ui0UjEGU-GyMMtQQ"
         }
       ],
       "services": {

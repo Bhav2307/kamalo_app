@@ -15,6 +15,8 @@ const place = (v: Vendor) => [v.category, v.city, v.state].filter(Boolean).join(
 export const VendorsScreen = ({navigation}: ScreenProps<'Vendors'>) => {
   const [city, setCity] = useState('');
   const [category, setCategory] = useState(ALL);
+  /** Shops can have categories that the app's own list lacks. They come first, because shops are known to use them. */
+  const [used, setUsed] = useState<string[]>([]);
   const [list, setList] = useState<Vendor[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The server refuses a payment to the user's own shop. */
@@ -28,14 +30,16 @@ export const VendorsScreen = ({navigation}: ScreenProps<'Vendors'>) => {
     setError(null);
     try {
       const found = await findVendors(inCity, of === ALL ? '' : of);
-      if (mine === latest.current) {setList(found);}
+      if (mine !== latest.current) {return;}
+      setList(found);
+      setUsed(old => [...new Set([...old, ...found.map(v => v.category).filter(Boolean)])]);
     } catch (e) {if (mine === latest.current) {setError((e as Error).message);}}
   }, []);
   useEffect(() => {search('', ALL);}, [search]);
   return (
     <ScreenLayout title="KAMALO shops" onBack={() => navigation.goBack()}>
       <FormField label="City" value={city} onChangeText={setCity} returnKeyType="search" onSubmitEditing={() => search(city, category)} />
-      <ChipRow options={[ALL, ...APP_SETTINGS.businessCategories]} value={category} onChange={v => {setCategory(v); search(city, v);}} />
+      <ChipRow options={[...new Set([ALL, ...used, ...APP_SETTINGS.businessCategories])]} value={category} onChange={v => {setCategory(v); search(city, v);}} />
       <Button label="Search" icon="search" onPress={() => search(city, category)} />
       {error ? <ErrorState title="Couldn't load shops" text={error} onRetry={() => search(city, category)} />
         : !list ? <Skeleton height={120} />

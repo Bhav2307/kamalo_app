@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>API_KEY</key>
-	<string>AIzaSyDnv4lL_0Oldczco6z611PIS3n2LwAEnpM</string>
+	<string>AIzaSyDxNcIVfZdaBWEAF0i-GqjoK1gDc29ijIc</string>
 	<key>GCM_SENDER_ID</key>
-	<string>665292881168</string>
+	<string>703032184378</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
 	<string>com.kamalo.loyaltics</string>
 	<key>PROJECT_ID</key>
-	<string>kamalo-e6d5f</string>
+	<string>kamalo-c3a9a</string>
 	<key>STORAGE_BUCKET</key>
-	<string>kamalo-e6d5f.firebasestorage.app</string>
+	<string>kamalo-c3a9a.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:665292881168:ios:3bdd8eaa854019c3f5b995</string>
+	<string>1:703032184378:ios:f2dd515b5f0c635411ef03</string>
 </dict>
 </plist>

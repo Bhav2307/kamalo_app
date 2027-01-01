@@ -243,6 +243,14 @@ describe('paying a shop', () => {
     setFetch((url, init) => (url.includes('city=') ? Promise.resolve({ok: true, status: 200, json: async () => []}) : server.fetch(url, init)));
     expect((await findVendors('indore', '')).map(v => v.id)).toEqual(['A', 'B']);
   });
+  it('can filter by a category that only the shops have', async () => {
+    const urls: string[] = [];
+    setFetch((url, init) => {urls.push(url); return server.fetch(url, init);});
+    server.answers['GET /v1/vendors'] = () => [200, [mine({category: 'Kirana'})]];
+    await mount(); await go('Vendors');
+    await act(async () => {tree!.root.findAll(n => n.props.label === 'Kirana' && typeof n.props.onPress === 'function').pop()!.props.onPress();}); await flush();
+    expect(urls.pop()).toMatch(/\/v1\/vendors\?category=Kirana$/);
+  });
   it('does not offer to pay the own shop', async () => {
     server.answers['GET /v1/vendors'] = () => [200, [mine()]];
     server.answers['GET /v1/vendors/me'] = () => [200, mine()];
