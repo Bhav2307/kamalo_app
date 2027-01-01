@@ -40,14 +40,14 @@ export interface Payee { pa: string; pn: string; mc?: string }
 
 export interface Offer { id: string; spend: number; save: number; coins: number; cta: string; gc?: boolean; partner?: boolean; /** ISO date. */ validTill?: string }
 export interface Booster { id: string; mult: string; title: string; spend: number; coins: number; save: number; cta: string; ends: number; /** The server's own id, sent back at payment. */ sid?: string }
-export interface Product { n: string; p: number; m: number; c: number; cat: string; /** Server text, e.g. "In 2 days · free". Empty = not shown. */ delivery?: string }
+export interface Product { /** The server's code. */ id?: string; /** A signed link, which expires after an hour. */ image?: string | null; /** The name of a drawing, for a product without a photo. */ art?: string; sub?: string; n: string; p: number; m: number; c: number; cat: string; /** Server text, e.g. "In 2 days · free". Empty = not shown. */ delivery?: string }
 export interface Merchant { n: string; c: string; d: string; save: number; coins: number; /** Spend the saving is quoted on. */ minSpend?: number }
 
 /** What a checkout screen is asked to charge. */
 export interface PayRequest {
   kind: TxKind | 'voucher' | 'walletAdd' | 'kycFee';
   title: string; brand: string | null; amount: number; coins: number;
-  noCoins?: boolean; payee?: Payee;
+  noCoins?: boolean; payee?: Payee; /** Shown next to the title. */ picture?: {image?: string | null; art?: string};
   /** What the server should sell. It works out the price from this. */
   server: {purpose: string; [key: string]: unknown};
 }

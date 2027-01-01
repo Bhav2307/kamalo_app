@@ -3,9 +3,11 @@ import {Animated, Easing, StyleSheet, useWindowDimensions, View} from 'react-nat
 import Svg, {Circle, G, Path, Text as SvgText} from 'react-native-svg';
 import {useT} from '../../hooks';
 import {useStill} from '../../hooks/useStill';
-import type {SpinSlice} from '../../features/hunt/types';
 import {colors, families, font, size, space} from '../../theme';
 import {fmt} from '../../utils/format';
+
+/** `text` is for a wheel that does not pay Coins. */
+export interface WheelSlice {coins: number; color: string | null; text?: string}
 
 const R = size.wheel / 2;
 const RIM = space.xs;
@@ -35,7 +37,7 @@ export const inkOn = (fill: string): string => {
 /** The page and the card around the wheel. */
 const AROUND = 2 * (space.lg + space.lg + size.border);
 
-const Face = memo(({slices, width}: {slices: SpinSlice[]; width: number}) => {
+const Face = memo(({slices, width}: {slices: WheelSlice[]; width: number}) => {
   const t = useT();
   const step = 360 / slices.length;
   return (
@@ -47,7 +49,7 @@ const Face = memo(({slices, width}: {slices: SpinSlice[]; width: number}) => {
       })}
       {slices.map((s, i) => (
         <G key={i} rotation={(i + 0.5) * step} origin={`${R}, ${R}`}>
-          <SvgText x={R} y={R * 0.32} textAnchor="middle" fill={inkOn(s.color ?? PALETTE[i % PALETTE.length])} fontFamily={families.bold} fontSize={s.coins ? font.h3 : font.small}>{s.coins ? fmt(s.coins) : t('No Coins')}</SvgText>
+          <SvgText x={R} y={R * 0.32} textAnchor="middle" fill={inkOn(s.color ?? PALETTE[i % PALETTE.length])} fontFamily={families.bold} fontSize={s.coins || s.text ? font.h3 : font.small}>{s.text ?? (s.coins ? fmt(s.coins) : t('No Coins'))}</SvgText>
         </G>
       ))}
       <Circle cx={R} cy={R} r={space.xl} fill={colors.copper} /><Circle cx={R} cy={R} r={space.md} fill={colors.bg} />
@@ -56,7 +58,7 @@ const Face = memo(({slices, width}: {slices: SpinSlice[]; width: number}) => {
 });
 
 /** Turns to `stop.slice` each time `stop` changes, and then calls `onStop`. The server has picked the slice before. */
-export const SpinWheel = ({slices, stop, onStop}: {slices: SpinSlice[]; stop: {slice: number} | null; onStop: () => void}) => {
+export const SpinWheel = ({slices, stop, onStop}: {slices: WheelSlice[]; stop: {slice: number} | null; onStop: () => void}) => {
   const still = useStill();
   const width = Math.min(size.wheel, useWindowDimensions().width - AROUND);
   const angle = useRef(0);

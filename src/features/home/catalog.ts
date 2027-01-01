@@ -6,12 +6,13 @@ import {APP_SETTINGS, HeroSlide, PAY_LIMITS, VOUCHERS_BY_BRAND, AUTO_CATEGORIES,
 import {gradients} from '../../theme';
 import type {GradientName} from '../../theme';
 import {applyRules, RULES, RulesPayload} from '../../utils/rules';
+import {keepLink} from '../../utils/picture';
 
 export interface ServerOffer {id: string; brand: string; category: string; spend: number; save: number; coins: number; giftcard: boolean; sponsored: boolean; letter: string; cta: string; valid_till?: string | null}
 interface ServerBooster {id: string; title: string; multiplier: string; spend: number; save: number; coins: number; ends_in_days: number; cta: string; offer: ServerOffer}
-interface ServerBanner {id: string; kicker?: string; title: string; text?: string; tag?: string; cta?: string; color?: string; action?: string}
+interface ServerBanner {id: string; image?: string | null; art?: string; kicker?: string; title: string; text?: string; tag?: string; cta?: string; color?: string; action?: string}
 interface ServerGiftCard {id: string; offer_id: string; denominations: number[]; name?: string; brand?: string; category?: string; letter?: string}
-interface ServerProduct {name: string; category: string; price: number; old_price: number; coins: number; delivery_text?: string}
+interface ServerProduct {id?: string; image?: string | null; art?: string; subtitle?: string; name: string; category: string; price: number; old_price: number; coins: number; delivery_text?: string}
 interface ServerMerchant {name: string; category: string; distance_km: number; save: number; coins: number; min_spend?: number}
 interface ServerBiller {code: string; name: string; category: string; pay_by?: 'recharge' | 'bill'; /** False when it cannot be paid yet. */ available?: boolean}
 interface ServerPlan {price: number; days: number; data: string; popular: boolean; coins?: number; benefits?: string}
@@ -114,7 +115,8 @@ export const applyCatalog = (c: CatalogPayload): void => {
   replace(OFFERS, c.offers && offers.map(o => ({id: o.id, spend: o.spend, save: o.save, coins: o.coins, cta: o.cta, ...(o.giftcard ? {gc: true} : {}), ...(o.sponsored ? {partner: true} : {}), ...(o.valid_till ? {validTill: o.valid_till} : {})})));
   // The app names a booster by the offer it sells (blk), the server by its theme (grocery).
   replace(BOOSTERS, c.boosters?.filter(b => b.offer && b.offer.id in BRANDS).map(b => ({id: b.offer.id, sid: b.id, mult: b.multiplier, title: b.title, spend: b.spend, coins: b.coins, save: b.save, cta: b.cta, ends: b.ends_in_days})));
-  replace(PRODUCTS, c.products?.map(p => ({n: p.name, p: p.price, m: p.old_price, c: p.coins, cat: p.category, ...(p.delivery_text ? {delivery: p.delivery_text} : {})})));
+  const links = new Map(PRODUCTS.map(p => [p.id, p.image]));
+  replace(PRODUCTS, c.products?.map(p => ({id: p.id, image: keepLink(links.get(p.id), p.image || null), art: p.art, sub: p.subtitle, n: p.name, p: p.price, m: p.old_price, c: p.coins, cat: p.category, ...(p.delivery_text ? {delivery: p.delivery_text} : {})})));
   replace(MERCHANTS, c.merchants?.map(m => ({n: m.name, c: m.category, d: `${m.distance_km} km`, save: m.save, coins: m.coins, ...(positive(m.min_spend) ? {minSpend: m.min_spend} : {})})));
   const cards = (c.giftcards ?? []).filter(g => !!g.offer_id && g.denominations?.length > 0);
   // A gift card may be of a brand that has no offer right now.
@@ -165,9 +167,12 @@ export const applyCatalog = (c: CatalogPayload): void => {
   }
   // Any number of slides, in the server's order.
   const colours = Object.keys(gradients) as GradientName[];
-  const slides = c.banners?.filter(b => b.title && b.kicker).map((b, i): HeroSlide => {
+  const images = new Map(HERO.map(h => [h.k, h.image]));
+  // A banner needs a title or an image. All its other texts may be empty.
+  const slides = c.banners?.filter(b => b.title || b.image).map((b, i): HeroSlide => {
     const colour = b.color && b.color in gradients ? (b.color as GradientName) : colours[i % colours.length];
-    return {k: b.id, eb: b.kicker ?? '', h: b.title.replace(/\s*\n\s*/g, ' '), p: b.text ?? '', cta: b.cta ?? 'SEE MORE', tag: b.tag ?? '', g: colour, ...(b.action ? {a: b.action} : {})};
+    const title = b.title ?? '';
+    return {k: b.id, image: keepLink(images.get(b.id), b.image || null), art: b.art, lines: title.trim().replace(/[^\S\n]*\n\s*/g, '\n'), eb: b.kicker ?? '', h: title.replace(/\s*\n\s*/g, ' '), p: b.text ?? '', cta: b.cta || 'SEE MORE', tag: b.tag ?? '', g: colour, ...(b.action ? {a: b.action} : {})};
   });
   replace(HERO, slides);
 };

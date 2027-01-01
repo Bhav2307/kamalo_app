@@ -34,15 +34,15 @@ afterAll(() => {setFetch(null); setTokenProvider(() => null);});
 
 const buy = () => store.dispatch(pay({request: {kind: 'giftcard', title: 'Amazon', brand: 'amz', amount: 975, coins: 1500, server: {purpose: 'offer', offer: 'amz'}}, method: 'UPI', useCoins: false}));
 
-it('asks for 8 parts after a payment, and for all 17 on a full sync', async () => {
+it('asks for 9 parts after a payment, and for all 18 on a full sync', async () => {
   server.seen.length = 0;
   await buy();
   await tick();
   const reads = server.seen.filter(c => c.method === 'GET').map(c => c.path).sort();
-  expect(reads).toEqual(['/v1/hunt', '/v1/orders/transactions', '/v1/profile', '/v1/rewards/balance', '/v1/rewards/ledger', '/v1/rewards/lots', '/v1/wallet', '/v1/wallet/passbook']);
+  expect(reads).toEqual(['/v1/hunt', '/v1/launches', '/v1/orders/transactions', '/v1/profile', '/v1/rewards/balance', '/v1/rewards/ledger', '/v1/rewards/lots', '/v1/wallet', '/v1/wallet/passbook']);
   server.seen.length = 0;
   await store.dispatch(syncFromServer());
-  expect(server.seen).toHaveLength(17);
+  expect(server.seen).toHaveLength(18);
 });
 
 it('keeps the new balance and order when a sync from before the payment answers last', async () => {

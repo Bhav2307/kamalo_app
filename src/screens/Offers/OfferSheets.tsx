@@ -1,14 +1,15 @@
 import React, {useState} from 'react';
-import {StyleSheet} from 'react-native';
-import {BrandTile, Button, Coin, Gradient, ProgressBar, Text} from '../../components/atoms';
+import {StyleSheet, View} from 'react-native';
+import {BrandTile, Button, Coin, glassStyles, Gradient, ProgressBar, Text} from '../../components/atoms';
 import {EmptyState, FormField, ListItem, Row} from '../../components/molecules';
+import {PhotoTag, PriceLine, ProductPhoto} from '../../components/molecules/ProductPhoto';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import {APP_SETTINGS, BOOSTERS, BRANDS, MERCHANTS, OFFERS, PRODUCTS, VOUCHER_BRANDS} from '../../data/catalog';
 import {selectCoins, selectExpiry} from '../../features/rewards/selectors';
 import {useAppSelector} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {radius, size, space} from '../../theme';
-import {coinValue, fmt, fmtDate, inr} from '../../utils/format';
+import {coinValue, fmt, fmtDate, inr, percentOff} from '../../utils/format';
 import {RULES, SILVER, silverPct} from '../../utils/rules';
 import {messages} from '../../utils/validators';
 
@@ -58,13 +59,23 @@ export const ProductSheet = ({navigation, route}: ScreenProps<'ProductSheet'>) =
   const coins = useAppSelector(selectCoins);
   const p = PRODUCTS.find(x => x.n === route.params.name);
   if (!p) {return <Gone onClose={() => navigation.goBack()} />;}
+  const off = percentOff(p);
+  const buy = () => navigation.replace('Payment', {request: {kind: 'product', title: p.n, brand: null, amount: p.p, coins: p.c, picture: {image: p.image, art: p.art}, server: {purpose: 'product', ...(p.id ? {product: p.id} : {productName: p.n})}}});
   return (
     <SheetLayout onClose={() => navigation.goBack()}>
-      <Text variant="h3">{p.n}</Text>
-      <Text variant="h2">{inr(p.p)} <Text color="faint">{inr(p.m)}</Text></Text>
-      <Row label="You save" value={inr(p.m - p.p)} tone="good" /><Row label="Coins you earn" value={fmt(p.c)} tone="copperHi" />{p.delivery ? <Row label="Delivery" value={p.delivery} /> : null}
+      <ProductPhoto image={p.image} art={p.art} name={p.n} height={size.productHero} style={styles.hero}>{off ? <PhotoTag gold label={`${off}% off`} /> : null}</ProductPhoto>
+      <View>
+        <Text variant="h2">{p.n}</Text>
+        {p.sub ? <Text color="muted">{p.sub}</Text> : null}
+      </View>
+      <PriceLine price={p.p} was={p.m} variant="h2" />
+      <View style={styles.facts}>
+        {p.m > p.p ? <View style={[styles.fact, glassStyles.surface]}><Text variant="small" color="muted">You save</Text><Text variant="stat" color="good">{inr(p.m - p.p)}</Text></View> : null}
+        <View style={[styles.fact, glassStyles.surface]}><Text variant="small" color="muted">Coins you earn</Text><View style={styles.coins}><Coin s={size.icon} /><Text variant="stat" color="copperHi">{fmt(p.c)}</Text></View></View>
+      </View>
+      {p.delivery ? <Row label="Delivery" value={p.delivery} /> : null}
+      <Button label={`BUY NOW · ${inr(p.p)}`} onPress={buy} />
       <Journey coins={coins} add={p.c} />
-      <Button label={`BUY NOW · ${inr(p.p)}`} onPress={() => navigation.replace('Payment', {request: {kind: 'product', title: p.n, brand: null, amount: p.p, coins: p.c, server: {purpose: 'product', productName: p.n}}})} />
     </SheetLayout>
   );
 };
@@ -102,4 +113,10 @@ export const RedeemSheet = ({navigation}: ScreenProps<'RedeemSheet'>) => {
     </SheetLayout>
   );
 };
-const styles = StyleSheet.create({gift: {borderRadius: radius.lg, padding: space.lg}});
+const styles = StyleSheet.create({
+  gift: {borderRadius: radius.lg, padding: space.lg},
+  hero: {borderRadius: radius.lg},
+  facts: {flexDirection: 'row', gap: space.md},
+  fact: {flex: 1, borderRadius: radius.md, padding: space.md},
+  coins: {flexDirection: 'row', alignItems: 'center', gap: space.xs},
+});

@@ -11,6 +11,7 @@ export const glassStyles = StyleSheet.create({
   splash: {backgroundColor: colors.bg, experimental_backgroundImage: glass.splash},
   /** Cards, icon tiles, chips, inputs. */
   surface: {...line, experimental_backgroundImage: glass.fill, borderColor: glass.border},
+  photo: {backgroundColor: colors.white, experimental_backgroundImage: glass.photo},
   row: {backgroundColor: glass.row, borderColor: glass.border},
   tile: {boxShadow: glass.tileShadow},
   banner: {...line, borderColor: glass.bannerBorder, boxShadow: glass.bannerShadow},

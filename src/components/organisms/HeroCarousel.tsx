@@ -1,12 +1,71 @@
-import React, {memo, useCallback, useEffect, useMemo, useRef} from 'react';
-import {Animated, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native';
+import React, {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {Animated, Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {HeroSlide} from '../../data/catalog';
 import {colors, radius, size, space} from '../../theme';
 import {useStill} from '../../hooks/useStill';
+import {useTranslate} from '../../hooks/language';
 import {Button, glassStyles, Gradient, Text} from '../atoms';
+import {BannerArt, hasBannerArt} from '../atoms/ProductArt';
 
 const STAY = 4200;
 export interface Props {slides: HeroSlide[]; onPress: (s: HeroSlide) => void; /** False while another screen covers the banner. */ visible: boolean}
+
+/** The shape of the banners that are made for the app: 1024 by 500. Such an image is shown whole. */
+const IMAGE_SHAPE = 1024 / 500;
+/** The strip below an image: a small button and the space around it. */
+const STRIP = size.buttonSm + 2 * space.md;
+export const bannerWidth = (screen: number): number => Math.min(screen, size.maxWidth) - 2 * space.lg;
+export const bannerHeight = (width: number): number => Math.round(width / IMAGE_SHAPE) + STRIP;
+
+type Move = Animated.AnimatedInterpolation<number>;
+/** An image mostly has its own words in it, so nothing is written over it but the tag. Without an image, or when it does not load, the banner is a text with a drawing. */
+const Slide = memo(({slide: h, width, onPress, move}: {slide: HeroSlide; width: number; onPress: (s: HeroSlide) => void; /** The depth effect while swiping. */ move?: Move}) => {
+  const t = useTranslate();
+  const [broken, setBroken] = useState<string | null>(null);
+  const open = () => onPress(h);
+  const tag = h.tag ? <View style={styles.tag}><Text variant="dock" color="white">{h.tag}</Text></View> : null;
+  const shift = move && {transform: [{translateX: move}]};
+  if (h.image && h.image !== broken) {
+    const image = h.image;
+    return (
+      <Pressable accessible={false} onPress={open} style={[styles.card, glassStyles.surface, glassStyles.solid, {minHeight: bannerHeight(width)}]}>
+        <View style={{height: Math.round(width / IMAGE_SHAPE)}}>
+          <Image source={{uri: image}} style={styles.image} resizeMode="cover" accessibilityLabel={h.h} onError={() => setBroken(image)} />
+          {tag ? <View style={[styles.corner, styles.dark]}>{tag}</View> : null}
+        </View>
+        <View style={styles.footer}>
+          <View style={styles.grow}>
+            {h.eb ? <Text variant="tiny" color="copperHi" numberOfLines={1}>{h.eb.toUpperCase()}</Text> : null}
+            {h.h ? <Text variant="label" numberOfLines={1}>{h.h}</Text> : null}
+            {h.p ? <Text variant="small" color="muted" numberOfLines={2}>{h.p}</Text> : null}
+          </View>
+          <Button small label={h.cta} onPress={open} />
+        </View>
+      </Pressable>
+    );
+  }
+  const title = t(h.h);
+  const art = hasBannerArt(h.art);
+  return (
+    <Pressable accessible={false} onPress={open} style={styles.fill}>
+      <Gradient name={h.g} decorated style={[styles.hero, {minHeight: bannerHeight(width)}]}>
+        {art ? (
+          <>
+            <View style={styles.glow} />
+            <Animated.View pointerEvents="none" style={[styles.art, shift]}><BannerArt art={h.art!} s={size.bannerArt} /></Animated.View>
+          </>
+        ) : null}
+        <View style={styles.between}><Text variant="eyebrow" color="white" style={styles.grow}>{h.eb.toUpperCase()}</Text>{tag}</View>
+        <View style={[styles.words, art && styles.beside]}>
+          {/* A translation has its own line breaks. */}
+          <Text raw variant="h2" color="white">{title === h.h ? h.lines ?? h.h : title}</Text>
+          {h.p ? <Text color="white">{h.p}</Text> : null}
+        </View>
+        <Button small label={h.cta} onPress={open} style={styles.start} />
+      </Gradient>
+    </Pressable>
+  );
+});
 
 /**
  * Banners to swipe through, which also move by themselves. The slides, their depth effect and the dots follow the scroll
@@ -15,7 +74,7 @@ export interface Props {slides: HeroSlide[]; onPress: (s: HeroSlide) => void; /*
 export const HeroCarousel = memo(({slides, onPress, visible}: Props) => {
   const win = useWindowDimensions();
   const still = useStill();
-  const width = Math.min(win.width, size.maxWidth) - 2 * space.lg;
+  const width = bannerWidth(win.width);
   const step = width + space.md;
   const n = slides.length;
   const x = useRef(new Animated.Value(0)).current;
@@ -55,14 +114,7 @@ export const HeroCarousel = memo(({slides, onPress, visible}: Props) => {
           return (
             <Animated.View key={copy ? 'copy' : h.k} accessibilityElementsHidden={copy} importantForAccessibility={copy ? 'no-hide-descendants' : 'auto'}
               style={[{width}, !still && {transform: [{scale: near(i, 0.93, 1)}]}]}>
-              <Gradient name={h.g} decorated style={styles.hero}>
-                <View style={styles.between}><Text variant="eyebrow" color="white">{h.eb.toUpperCase()}</Text>{h.tag ? <View style={styles.tag}><Text variant="dock" color="white">{h.tag}</Text></View> : null}</View>
-                <Animated.View style={[styles.gap, !still && {transform: [{translateX: near(i, space.xxxl * 2, 0, -space.xxxl * 2)}]}]}>
-                  <Text variant="h2" color="white">{h.h}</Text>
-                  <Text color="white">{h.p}</Text>
-                </Animated.View>
-                <Button small label={`${h.cta} →`} onPress={() => onPress(h)} style={styles.start} />
-              </Gradient>
+              <Slide slide={h} width={width} onPress={onPress} move={still ? undefined : near(i, space.xxxl * 2, 0, -space.xxxl * 2)} />
             </Animated.View>
           );
         })}
@@ -82,8 +134,21 @@ const styles = StyleSheet.create({
   gap: {gap: space.sm},
   bleed: {marginHorizontal: -space.lg, overflow: 'visible'},
   strip: {gap: space.md, paddingHorizontal: space.lg},
-  hero: {flex: 1, borderRadius: radius.lg, padding: space.lg, gap: space.sm, minHeight: size.hero, overflow: 'hidden'},
-  between: {flexDirection: 'row', justifyContent: 'space-between'},
+  fill: {flex: 1},
+  grow: {flex: 1},
+  card: {flex: 1, borderRadius: radius.lg, overflow: 'hidden'},
+  image: {width: '100%', height: '100%'},
+  corner: {position: 'absolute', top: space.md, right: space.md, borderRadius: radius.pill},
+  dark: {backgroundColor: colors.overlay},
+  footer: {flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm},
+  hero: {flex: 1, borderRadius: radius.lg, padding: space.lg, gap: space.sm, overflow: 'hidden'},
+  between: {flexDirection: 'row', justifyContent: 'space-between', gap: space.sm},
+  words: {flexGrow: 1, gap: space.xs},
+  /** Leaves room for the drawing. */
+  beside: {paddingRight: size.bannerArt - space.lg},
+  art: {position: 'absolute', right: space.sm, bottom: space.sm},
+  /** A soft light behind the drawing. */
+  glow: {position: 'absolute', right: -space.xxxl, bottom: -space.xxxl, width: size.bannerArt + 2 * space.xxxl, height: size.bannerArt + 2 * space.xxxl, borderRadius: radius.pill, backgroundColor: colors.tag},
   start: {alignSelf: 'flex-start'},
   tag: {backgroundColor: colors.tag, borderRadius: radius.pill, paddingHorizontal: space.sm + space.xxs, justifyContent: 'center'},
   dots: {flexDirection: 'row', justifyContent: 'center', gap: space.xs},

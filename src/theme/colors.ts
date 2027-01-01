@@ -20,6 +20,13 @@ export const brandColors: Record<string, string> = {
   ele: '#6D3BF0', jio: '#0B2A8F', myn: '#E11D63', cro: '#0F9D8A', htl: '#876822', zom: '#CB202D', bb: '#84C225', nyk: '#E80071',
 };
 
+/** The drawings of products without a photo (components/atoms/ProductArt.tsx). */
+export const artColors = {
+  white: '#FFFFFF', shadow: 'rgba(17,28,53,0.12)', dark: '#1F2937', darkHi: '#3B475A', steel: '#B8C4D6', steelHi: '#E3EAF4', steelLo: '#8593AA',
+  cream: '#FFF1D6', creamLo: '#EBCF9C', wood: '#A8703F', gold: '#E9B452', orange: '#F08A4B', red: '#D9485F', maroon: '#8E2A3F', leaf: '#2FA36B',
+  denim: '#3F659F', denimHi: '#7596C9', denimLo: '#2B4777', sky: '#6DB4F7', lilac: '#B9A6F2', lilacLo: '#937DDB',
+} as const;
+
 export type Tone = 'teal' | 'violet' | 'pink' | 'amber' | 'sky' | 'lime' | 'rose' | 'copper' | 'good' | 'warn' | 'bad' | 'muted';
 export type GradientName = keyof typeof gradients;
 
@@ -38,6 +45,8 @@ export const glass = {
    * icon: the four shadows of the design on each of them made scrolling stutter.
    */
   fill: 'linear-gradient(180deg, rgba(255,255,255,0.30), rgba(255,255,255,0) 2.5px), linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03))',
+  /** Behind the photo of a product. */
+  photo: 'linear-gradient(180deg, #FFFFFF 55%, #E9EEF7)',
   border: 'rgba(255,255,255,0.18)',
   /** One row of a card that is drawn row by row. A flat tone, so that no seams show between the rows. */
   row: 'rgba(255,255,255,0.075)',

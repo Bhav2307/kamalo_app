@@ -15,6 +15,8 @@ export const money = (n: number): string => {
   const rest = paise % 100;
   return `${n < 0 && paise ? '-' : ''}₹${group(Math.floor(paise / 100))}${rest ? `.${String(rest).padStart(2, '0')}` : ''}`;
 };
+/** How much lower the price is than the old one, in whole percent. */
+export const percentOff = ({p, m}: {p: number; m: number}): number => (m > p ? Math.floor(((m - p) / m) * 100) : 0);
 /** What the customer paid for an order: the bill, the platform fee and its GST. */
 export const paidTotal = (o: {amount: number; platformFee?: number; feeGst?: number}): number =>
   Math.round((o.amount + (o.platformFee ?? 0) + (o.feeGst ?? 0)) * 100) / 100;

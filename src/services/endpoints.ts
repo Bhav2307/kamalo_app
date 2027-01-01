@@ -60,6 +60,9 @@ export const endpoints = {
   profile: '/v1/profile',
   onboarding: '/v1/profile/onboarding',
   referral: '/v1/profile/referral',
+  /** Delivery addresses for products. Gold and silver coins use `goldAddresses`. */
+  addresses: '/v1/profile/addresses',
+  address: (id: string) => `/v1/profile/addresses/${encodeURIComponent(id)}`,
   /** The whole treasure hunt screen in one answer. */
   hunt: '/v1/hunt',
   huntSpin: '/v1/hunt/spin',
@@ -67,6 +70,10 @@ export const endpoints = {
   huntOpen: (id: string) => `/v1/hunt/rewards/${encodeURIComponent(id)}/open`,
   huntLeaderboard: (scope: string) => `/v1/hunt/leaderboard?scope=${scope}`,
   huntPaths: '/v1/hunt/paths',
+  /** One product for a fixed time, with a discount wheel and a lucky draw. */
+  launches: '/v1/launches',
+  launch: (id: string) => `/v1/launches/${encodeURIComponent(id)}`,
+  launchSpin: (id: string) => `/v1/launches/${encodeURIComponent(id)}/spin`,
   offers: '/v1/offers',
   products: '/v1/catalog/products',
   catalogMerchants: '/v1/catalog/merchants',

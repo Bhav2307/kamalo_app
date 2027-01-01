@@ -49,30 +49,30 @@ it('does the same after a checkout', async () => {
 });
 it('also loads the balance for money that this phone did not send', async () => {
   const paths = await push({screen: 'Wallet'});
-  expect(paths).toHaveLength(9);
+  expect(paths).toHaveLength(10);
   expect(paths).toEqual(expect.arrayContaining([INBOX, '/v1/wallet', '/v1/orders/transactions']));
   // A push does not count as a payment of this phone, so the next one is followed up too.
-  expect(await push({screen: 'Wallet'})).toHaveLength(9);
+  expect(await push({screen: 'Wallet'})).toHaveLength(10);
 });
 it('loads the balance again when the payment is long past, or its data did not load', async () => {
   await send();
   now += 31_000;
-  expect(await push({screen: 'Orders'})).toHaveLength(9);
+  expect(await push({screen: 'Orders'})).toHaveLength(10);
   server.answers['GET /v1/wallet'] = () => [500, {}];
   await send();
-  expect(await push({screen: 'Orders'})).toHaveLength(9);
+  expect(await push({screen: 'Orders'})).toHaveLength(10);
 });
 it('loads the balance for the push that confirms a payment without a clear answer', async () => {
   server.answers['POST /v1/payments/confirm'] = () => [500, {}];
   const res = await store.dispatch(pay({request: {kind: 'giftcard', title: 'Amazon', brand: 'amz', amount: 975, coins: 1500, server: {purpose: 'offer', offer: 'amz'}}, method: 'UPI', useCoins: false}));
   expect(pay.rejected.match(res)).toBe(true);
   await settle();
-  expect(await push({screen: 'OrderDetails'})).toHaveLength(9);
+  expect(await push({screen: 'OrderDetails'})).toHaveLength(10);
 });
 it('loads everything for any other push', async () => {
   await send();
-  expect(await push({screen: 'Kyc'})).toHaveLength(17);
-  expect(await push(undefined)).toHaveLength(17);
+  expect(await push({screen: 'Kyc'})).toHaveLength(18);
+  expect(await push(undefined)).toHaveLength(18);
 });
 it('hands the data of the push over', async () => {
   const got = jest.fn();

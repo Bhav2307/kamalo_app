@@ -69,5 +69,5 @@ export const PLANS: {price: number; text: string; popular?: boolean; coins?: num
 export const BANKS: string[] = [];
 export const FAQ: [string, string, string][] = [];
 
-export interface HeroSlide {k: string; eb: string; h: string; p: string; cta: string; tag: string; g: GradientName; /** Button target: offer:<id>, booster:<id>, tab:<Shop|Auto|Fincado> or screen:<name>. */ a?: string}
+export interface HeroSlide {/** A signed link, which expires after an hour. */ image?: string | null; /** The name of a drawing. */ art?: string; /** The title with the line breaks of the server. */ lines?: string; k: string; eb: string; h: string; p: string; cta: string; tag: string; g: GradientName; /** Button target: offer:<id>, booster:<id>, tab:<Shop|Auto|Fincado> or screen:<name>. */ a?: string}
 export const HERO: HeroSlide[] = [];

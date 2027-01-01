@@ -5,6 +5,7 @@ import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {BottomTabBar, TabItem} from '../components/organisms/BottomTabBar';
 import {useT} from '../hooks';
+import * as Ad from '../screens/Address/AddressSheets';
 import * as A from '../screens/Auth/AuthScreens';
 import * as Auto from '../screens/Auto/AutoScreens';
 import * as B from '../screens/Bills/BillScreens';
@@ -25,6 +26,7 @@ import {HomeScreen} from '../screens/Home/HomeScreen';
 import {HuntCardSheet} from '../screens/Hunt/HuntCardSheet';
 import {HuntLeadersScreen, HuntRewardsScreen} from '../screens/Hunt/HuntLists';
 import {HuntScreen} from '../screens/Hunt/HuntScreen';
+import {LaunchScreen} from '../screens/Launch/LaunchScreen';
 import {KycScreen} from '../screens/Kyc/KycScreen';
 import * as Lo from '../screens/Money/LoanOfferScreens';
 import * as L from '../screens/Money/LoanScreens';
@@ -84,6 +86,7 @@ const screens = {
   NotificationSettings: N.NotificationSettingsScreen, Notifications: N.NotificationsScreen,
   Ledger: C.LedgerScreen, HowCoins: C.HowCoinsScreen, Vouchers: C.VouchersScreen, CoinTransfers: T.CoinTransfersScreen,
   Orders: Or.OrdersScreen, Transactions: Or.TransactionsScreen, OrderDetails: Or.OrderDetailsScreen, RefundStatus: Or.RefundStatusScreen,
+  Launch: LaunchScreen,
   Hunt: HuntScreen, HuntRewards: HuntRewardsScreen, HuntLeaders: HuntLeadersScreen,
   Help: Su.HelpScreen, Chat: Su.ChatScreen, TicketForm: Su.TicketFormScreen, Tickets: Su.TicketsScreen,
   Kyc: KycScreen, Wallet: W.WalletScreen, Card: Cd.CardScreen, CardRegister: Cd.CardRegisterScreen, CardLoads: Cd.CardLoadsScreen, CardTransactions: Cm.CardTransactionsScreen, CardPhysical: Cp.CardPhysicalScreen, CardUpi: Cu.CardUpiScreen, Money: M.MoneyScreen, Loan: L.LoanScreen, LoanOffer: Lo.LoanOfferScreen, MyLoans: L.MyLoansScreen, LoanDetails: L.LoanDetailsScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
@@ -99,7 +102,7 @@ const screens = {
 };
 const sheets = {
   OfferSheet: O.OfferSheet, ProductSheet: O.ProductSheet, MerchantSheet: O.MerchantSheet, RedeemSheet: O.RedeemSheet, VoucherSheet: C.VoucherSheet,
-  Payment: PaymentSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, CardLoad: Cd.CardLoadSheet, CardDetails: Cm.CardDetailsSheet, CardPin: Cm.CardPinSheet, CardBlock: Cm.CardBlockSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet, HuntCard: HuntCardSheet, CancelTrip: Tr.CancelTripSheet,
+  Payment: PaymentSheet, Addresses: Ad.AddressesSheet, AddressForm: Ad.AddressFormSheet, AddMoney: W.AddMoneySheet, SendMoney: W.SendMoneySheet, SendCoins: T.SendCoinsSheet, CardLoad: Cd.CardLoadSheet, CardDetails: Cm.CardDetailsSheet, CardPin: Cm.CardPinSheet, CardBlock: Cm.CardBlockSheet, AutoAdd: Auto.AutoAddSheet, ReferSheet: P.ReferSheet, HuntCard: HuntCardSheet, CancelTrip: Tr.CancelTripSheet,
 };
 
 export const isSheet = (name: string): boolean => name in sheets;

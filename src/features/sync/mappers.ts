@@ -56,13 +56,14 @@ export const toBusiness = (s: ServerShop): Business => ({
 
 const CATS: NotifCat[] = ['offers', 'coins', 'payments', 'auto'];
 const SCREENS: Record<string, string> = {
-  business: 'Business', orders: 'Orders', order: 'Orders', ledger: 'Ledger', wallet: 'Wallet', card: 'Card', kyc: 'Kyc', auto: 'Tabs', support: 'Help', tickets: 'Tickets', notifications: 'Notifications', hunt: 'Hunt',
+  business: 'Business', orders: 'Orders', order: 'Orders', ledger: 'Ledger', wallet: 'Wallet', card: 'Card', kyc: 'Kyc', auto: 'Tabs', support: 'Help', tickets: 'Tickets', notifications: 'Notifications', hunt: 'Hunt', launch: 'Launch',
 };
 export const toNotice = (n: ServerNotice): Notice => {
   const t = n.target;
   const screen = t?.screen ? SCREENS[t.screen] ?? undefined : undefined;
   const link = !screen ? undefined
     : screen === 'Tabs' ? {screen, params: {screen: 'Auto'}}
+    : screen === 'Launch' ? (t?.ref ? {screen, params: {id: t.ref}} : undefined)
     : t?.ref && (t.screen === 'orders' || t.screen === 'order') ? {screen: 'OrderDetails', params: {id: t.ref}} : {screen};
   return {id: n.id, ts: ts(n.at), cat: CATS.includes(n.cat as NotifCat) ? (n.cat as NotifCat) : 'offers', title: n.title, body: n.body, read: n.read, ...(link ? {link} : {})};
 };

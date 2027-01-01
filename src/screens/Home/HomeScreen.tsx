@@ -1,12 +1,13 @@
 import React, {memo, useCallback, useDeferredValue, useMemo} from 'react';
-import {ScrollView, StyleSheet, View} from 'react-native';
+import {ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {useIsFocused, useNavigation} from '@react-navigation/native';
-import {BrandTile, Button, CoinFlip, CountUp, Gradient, IconBox, IconName, Pop, ProgressBar, Reveal, Text, Touch} from '../../components/atoms';
+import {BrandTile, Button, CoinFlip, CountUp, Gradient, Icon, IconBox, IconName, Pop, ProgressBar, Reveal, Text, Touch} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, ErrorState, ListItem, SearchBar, Section, Skeleton, Ticker} from '../../components/molecules';
-import {HeroCarousel} from '../../components/organisms/HeroCarousel';
+import {bannerHeight, bannerWidth, HeroCarousel} from '../../components/organisms/HeroCarousel';
 import {BoosterCarousel, OfferList, ProductList} from '../../components/organisms/OfferList';
 import {APP_SETTINGS, BOOSTERS, BRANDS, HERO, HeroSlide, HOME_CONTENT, MART_CATEGORIES, MERCHANTS, OFFERS, PRODUCTS, SYNONYMS} from '../../data/catalog';
 import {selectHunt} from '../../features/hunt/selectors';
+import type {Launch} from '../../features/launch/types';
 import {homeActions} from '../../features/home/slice';
 import {loadHome} from '../../features/home/thunks';
 import {syncFromServer} from '../../features/sync/thunks';
@@ -15,14 +16,15 @@ import {useAppDispatch, useAppSelector, useT} from '../../hooks';
 import {colors, radius, size, space, Tone} from '../../theme';
 import {coinValue, days, fmt, inr} from '../../utils/format';
 import {GOLD, hasSilver, SILVER, silverPct, toSilver} from '../../utils/rules';
+import {LaunchPhoto, LaunchPrice, timeTag} from '../Launch/parts';
 import {TabShell} from '../shared/TabShell';
 
 const ORDER: Record<string, string[]> = {
-  new: ['welcome', 'hot', 'search', 'boosters', 'money', 'biz', 'work', 'auto', 'mart', 'hunt', 'streak', 'gold', 'final'],
-  active: ['hot', 'search', 'recent', 'boosters', 'close', 'money', 'biz', 'work', 'auto', 'mart', 'hunt', 'streak', 'gold', 'expiry', 'final'],
-  near: ['close', 'boosters', 'hot', 'search', 'recent', 'auto', 'money', 'biz', 'work', 'mart', 'hunt', 'streak', 'gold', 'final'],
-  silver: ['gold', 'boosters', 'auto', 'hot', 'search', 'recent', 'money', 'biz', 'work', 'mart', 'hunt', 'streak', 'final'],
-  expiring: ['expiry', 'boosters', 'hot', 'search', 'recent', 'close', 'money', 'biz', 'work', 'auto', 'mart', 'hunt', 'streak', 'gold', 'final'],
+  new: ['welcome', 'hot', 'search', 'boosters', 'money', 'biz', 'work', 'auto', 'mart', 'launch', 'hunt', 'streak', 'gold', 'final'],
+  active: ['hot', 'search', 'recent', 'boosters', 'close', 'money', 'biz', 'work', 'auto', 'mart', 'launch', 'hunt', 'streak', 'gold', 'expiry', 'final'],
+  near: ['close', 'boosters', 'hot', 'search', 'recent', 'auto', 'money', 'biz', 'work', 'mart', 'launch', 'hunt', 'streak', 'gold', 'final'],
+  silver: ['gold', 'boosters', 'auto', 'hot', 'search', 'recent', 'money', 'biz', 'work', 'mart', 'launch', 'hunt', 'streak', 'final'],
+  expiring: ['expiry', 'boosters', 'hot', 'search', 'recent', 'close', 'money', 'biz', 'work', 'auto', 'mart', 'launch', 'hunt', 'streak', 'gold', 'final'],
 };
 
 /**
@@ -51,6 +53,7 @@ const Hero = memo(() => {
   const status = useCatalog();
   const catalogAt = useAppSelector(s => s.home.catalogAt);
   const visible = useIsFocused();
+  const screen = useWindowDimensions().width;
   // The catalog is filled in place, so a new list tells the carousel about new banners.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const slides = useMemo(() => [...HERO], [catalogAt]);
@@ -63,7 +66,7 @@ const Hero = memo(() => {
     if (kind === 'screen' && (arg === 'Bills' || arg === 'Wallet' || arg === 'Vouchers' || arg === 'Card' || arg === 'Money' || arg === 'Ledger' || arg === 'Orders')) {return go.to(arg);}
     return go.tab('Shop');
   }, [go]);
-  if (status === 'loading') {return <Skeleton height={size.hero} />;}
+  if (status === 'loading') {return <Skeleton height={bannerHeight(bannerWidth(screen))} />;}
   if (status === 'error') {return <ErrorState title="Couldn't load offers" text="Check your connection and try again." onRetry={() => dispatch(loadHome())} />;}
   return slides.length ? <Reveal><HeroCarousel slides={slides} onPress={run} visible={visible} /></Reveal> : null;
 });
@@ -326,6 +329,46 @@ const Mart = memo(() => {
   );
 });
 
+const LaunchCard = ({launch: l, width}: {launch: Launch; /** Full width without it. */ width?: number}) => {
+  const go = useGo();
+  const skew = useAppSelector(s => s.launch.skew);
+  const open = () => go.to('Launch', {id: l.id});
+  return (
+    <Card style={[styles.launch, width !== undefined && {width}]}>
+      <Touch to={0.98} accessibilityLabel={l.product.name} onPress={open}><LaunchPhoto launch={l} height={size.launchPhoto} time={timeTag(l, Date.now() + skew)} /></Touch>
+      <View style={styles.launchBody}>
+        <Text variant="title" numberOfLines={2}>{l.product.name}</Text>
+        {l.status === 'live' || l.status === 'upcoming' ? <LaunchPrice launch={l} /> : null}
+        {l.me.won ? <Text variant="bodyBold" color="good">You won the lucky draw!</Text>
+          : l.draw ? <View style={styles.launchDraw}><Icon name="gift" color="amber" size={size.iconSm} /><Text variant="small" color="soft" numberOfLines={1} style={styles.launchPrize}>Lucky draw · {l.draw.prize}</Text></View> : null}
+        <Button style={styles.launchGo} label={l.me.canSpin ? 'SPIN THE WHEEL' : 'VIEW LAUNCH'} onPress={open} />
+      </View>
+    </Card>
+  );
+};
+const Launches = ({live}: {live: boolean}) => {
+  const items = useAppSelector(s => s.launch.items);
+  // Without a lucky draw there is nothing to tell once it is over.
+  const shown = items.filter(l => l.status !== 'off' && (l.status === 'live') === live && (live || l.status === 'upcoming' || l.draw));
+  // The next card shows at the edge, so that the user sees there is more.
+  const width = Math.min(useWindowDimensions().width, size.maxWidth) - 2 * space.lg - space.xxxl;
+  if (!shown.length) {return null;}
+  return (
+    <Reveal>
+      <Section title={live ? 'Product launch' : 'Launches and results'}>
+        {shown.length === 1 ? <LaunchCard launch={shown[0]} /> : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={width + space.md} decelerationRate="fast" style={styles.bleed} contentContainerStyle={styles.launches}>
+            {shown.map(l => <LaunchCard key={l.id} launch={l} width={width} />)}
+          </ScrollView>
+        )}
+      </Section>
+    </Reveal>
+  );
+};
+/** A running launch is at the top of the page. Coming and finished ones are further down. */
+const LiveLaunch = memo(() => <Launches live />);
+const OtherLaunches = memo(() => <Launches live={false} />);
+
 /** A short view of the treasure hunt. The whole of it is on its own screen. */
 const Hunt = memo(() => {
   const go = useGo();
@@ -396,7 +439,7 @@ const Final = memo(() => {
 
 const SECTIONS: Record<string, React.ComponentType> = {
   welcome: Welcome, hot: HotOffers, search: Search, recent: Recent, boosters: Boosters, close: CloseToSilver, money: Money, biz: Business,
-  work: Work, auto: Auto, mart: Mart, hunt: Hunt, streak: Streak, gold: Gold, expiry: Expiry, final: Final,
+  work: Work, auto: Auto, mart: Mart, launch: OtherLaunches, hunt: Hunt, streak: Streak, gold: Gold, expiry: Expiry, final: Final,
 };
 /** Sections drawn with the first frame. The rest follows right after it, so the screen opens faster. */
 const FIRST = 1;
@@ -411,6 +454,7 @@ export const HomeScreen = () => {
   return (
     <TabShell motion onRefresh={refresh} refreshing={refreshing}>
       <Hero />
+      <LiveLaunch />
       <Coins />
       <News />
       <QuickActions />
@@ -426,6 +470,14 @@ const styles = StyleSheet.create({
   gap: {gap: space.sm},
   bleed: {marginHorizontal: -space.lg, overflow: 'visible'},
   strip: {gap: space.md, alignItems: 'center', paddingHorizontal: space.lg},
+  /** All cards are as high as the highest one. */
+  launches: {gap: space.md, paddingHorizontal: space.lg},
+  launch: {padding: space.none, gap: space.none, overflow: 'hidden'},
+  launchBody: {flexGrow: 1, padding: space.lg, gap: space.xs},
+  launchDraw: {flexDirection: 'row', alignItems: 'center', gap: space.xs},
+  launchPrize: {flex: 1},
+  /** At the bottom of every card, however much text is above it. */
+  launchGo: {marginTop: 'auto', paddingTop: space.sm},
   goal: {flexDirection: 'row', alignItems: 'center', gap: space.md},
   quick: {flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md},
   action: {width: '25%', alignItems: 'center', gap: space.xs},

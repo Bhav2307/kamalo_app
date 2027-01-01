@@ -5,6 +5,8 @@ import {autoActions} from '../auto/slice';
 import {businessActions} from '../business/slice';
 import {getHunt} from '../hunt/api';
 import {huntActions} from '../hunt/slice';
+import {getLaunches} from '../launch/api';
+import {launchActions} from '../launch/slice';
 import {loanActions} from '../loans/slice';
 import {noticeActions} from '../notifications/slice';
 import {isOrder} from '../orders/selectors';
@@ -21,12 +23,12 @@ import {toBreakdown, toJourney, toSegment, toBusiness, toCommunity, toLedger, to
 const done = (r: PromiseSettledResult<unknown>): boolean => r.status === 'fulfilled';
 
 type Store = {dispatch: Dispatch; getState: () => RootState};
-const PAID_PARTS = ['profile', 'rewards', 'orders', 'wallet', 'hunt'] as const;
+const PAID_PARTS = ['profile', 'rewards', 'orders', 'wallet', 'hunt', 'launches', 'launch'] as const;
 
 /** The parts that a payment, a refund or a Coin transfer can change. Returns how many calls worked. */
 const syncPaid = async (read: number, {dispatch, getState}: Store): Promise<number> => {
-  const [profile, balance, lots, ledger, hunt, orders, wallet, passbook] = await Promise.allSettled([
-    server.getProfile(), server.getBalance(), server.getLots(), server.getLedger(), getHunt(), server.getTransactions(), server.getWallet(), server.getPassbook(),
+  const [profile, balance, lots, ledger, hunt, orders, wallet, passbook, launches] = await Promise.allSettled([
+    server.getProfile(), server.getBalance(), server.getLots(), server.getLedger(), getHunt(), server.getTransactions(), server.getWallet(), server.getPassbook(), getLaunches(),
   ]);
   // The user may have logged out while the calls were running. Their data must not come back.
   if (!getState().auth.token) {return 0;}
@@ -40,6 +42,7 @@ const syncPaid = async (read: number, {dispatch, getState}: Store): Promise<numb
     dispatch(rewardsActions.applyServer(patch));
   }
   if (hunt.status === 'fulfilled' && isNewest('hunt', read)) {dispatch(huntActions.applyServer(hunt.value));}
+  if (launches.status === 'fulfilled' && isNewest('launches', read)) {dispatch(launchActions.applyServer(launches.value));}
   if (orders.status === 'fulfilled' && isNewest('orders', read)) {dispatch(ordersActions.applyServer(orders.value.map(toTransaction)));}
   if (wallet.status === 'fulfilled' && isNewest('wallet', read)) {
     dispatch(walletActions.applyServer(toWallet(wallet.value, passbook.status === 'fulfilled' ? passbook.value.map(toWalletTxn) : getState().wallet.txns)));

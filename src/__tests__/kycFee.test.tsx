@@ -68,7 +68,7 @@ it.each([
   await press('Pay ₹250');
   expect(calls('POST /v1/payments/quote')).toEqual([{purpose: 'full_kyc'}]);
   await press('PAY ₹250');
-  expect(calls('POST /v1/payments/intents')).toEqual([{purpose: 'full_kyc', method: 'upi', use_coins: false, request_id: expect.any(String)}]);
+  expect(calls('POST /v1/payments/intents')).toEqual([{name: 'Test User', purpose: 'full_kyc', method: 'upi', use_coins: false, request_id: expect.any(String)}]);
   expect(textOf()).toContain('Fee paid');
   expect(textOf()).not.toContain('You earned');
   expect(!!find('View receipt')).toBe(receipt);

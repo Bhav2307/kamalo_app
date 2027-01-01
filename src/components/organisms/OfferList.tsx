@@ -3,9 +3,10 @@ import {ScrollView, StyleSheet, View} from 'react-native';
 import {BRANDS} from '../../data/catalog';
 import {Booster, Offer, Product} from '../../types/models';
 import {radius, size, space} from '../../theme';
-import {fmt, inr} from '../../utils/format';
-import {BrandTile, Button, glassStyles, Gradient, Icon, Text, Touch} from '../atoms';
+import {fmt, inr, percentOff} from '../../utils/format';
+import {BrandTile, Button, Coin, Gradient, Text, Touch} from '../atoms';
 import {Card} from '../molecules';
+import {PhotoTag, PriceLine, ProductPhoto} from '../molecules/ProductPhoto';
 
 export const OfferRow = memo(({offer: o, onPress}: {offer: Offer; onPress: (o: Offer) => void}) => (
   <Card style={styles.row}>
@@ -38,15 +39,22 @@ export const BoosterCarousel = ({items, onPress}: {items: Booster[]; onPress: (b
 );
 export const ProductList = ({products, onPress}: {products: Product[]; onPress: (p: Product) => void}) => (
   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.strip}>
-    {products.map(p => (
-      <Card key={p.n} style={styles.product}>
-        <View style={[styles.art, glassStyles.surface]}><Icon name="box" color="copper" size={size.coinLg} /></View>
-        <Text variant="bodyBold" numberOfLines={2}>{p.n}</Text>
-        <Text variant="title">{inr(p.p)} <Text variant="small" color="faint">{inr(p.m)}</Text></Text>
-        <Text variant="small" color="copper">+{fmt(p.c)} Coins</Text>
-        <Button small label="BUY NOW" onPress={() => onPress(p)} />
-      </Card>
-    ))}
+    {products.map(p => {
+      const off = percentOff(p);
+      return (
+        <Card key={p.id ?? p.n} style={styles.product}>
+          <Touch to={0.97} accessibilityLabel={p.n} onPress={() => onPress(p)}>
+            <ProductPhoto image={p.image} art={p.art} name={p.n} height={size.productPhoto} tight={off > 0}>{off ? <PhotoTag gold label={`${off}% off`} /> : null}</ProductPhoto>
+          </Touch>
+          <View style={styles.info}>
+            <Text variant="label" numberOfLines={2}>{p.n}</Text>
+            <PriceLine price={p.p} was={p.m} />
+            <View style={styles.coins}><Coin s={size.iconSm} /><Text variant="small" color="copper">+{fmt(p.c)} Coins</Text></View>
+            <Button small style={styles.buy} label="BUY NOW" onPress={() => onPress(p)} />
+          </View>
+        </Card>
+      );
+    })}
   </ScrollView>
 );
 const styles = StyleSheet.create({
@@ -56,6 +64,9 @@ const styles = StyleSheet.create({
   bleed: {marginHorizontal: -space.lg, overflow: 'visible'},
   strip: {gap: space.md, paddingHorizontal: space.lg},
   booster: {width: size.offerCard, borderRadius: radius.lg, padding: space.lg, gap: space.xs},
-  product: {width: size.productCard, padding: space.md, borderRadius: radius.lg},
-  art: {height: size.scratch, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center'},
+  product: {width: size.productCard, padding: space.none, gap: space.none, borderRadius: radius.lg, overflow: 'hidden'},
+  info: {flexGrow: 1, padding: space.md, gap: space.xs},
+  coins: {flexDirection: 'row', alignItems: 'center', gap: space.xs},
+  /** At the bottom of every card, however long its name is. */
+  buy: {marginTop: 'auto', paddingTop: space.xs},
 });

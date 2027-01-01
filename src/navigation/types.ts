@@ -1,5 +1,6 @@
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {GoldPage} from '../data/augmont';
+import type {Delivery, SavedAddress} from '../features/address/types';
 import type {MandateDraft} from '../features/auto/types';
 import type {CoinOrder, Metal, OrderItem, Side, Trade} from '../features/digitalGold/types';
 import type {LoanOffer} from '../features/loans/types';
@@ -15,6 +16,7 @@ export type RootParams = {
   Profile: undefined; PersonalDetails: undefined; Language: undefined; NotificationSettings: undefined; Notifications: undefined;
   Ledger: undefined; HowCoins: undefined; CoinTransfers: undefined; Vouchers: undefined; Orders: undefined; Transactions: undefined;
   OrderDetails: {id: string; /** Shows the payment of a trip, not the trip. */ plain?: boolean}; RefundStatus: {id: string};
+  Launch: {id: string};
   Hunt: undefined; HuntRewards: undefined; HuntLeaders: undefined;
   Help: undefined; Chat: undefined; TicketForm: undefined; Tickets: undefined;
   Kyc: undefined; Wallet: undefined; Card: undefined; CardRegister: undefined; CardLoads: undefined; CardTransactions: undefined; CardPhysical: undefined; CardUpi: {/** Opened by the Zokudo app. */ returned?: boolean; /** Zokudo's ID of the payment, from the return link. */ requestId?: string} | undefined; Money: undefined; Loan: {/** The user applies through this offer. */ offer?: LoanOffer; /** Chosen on the way, in the form itself. */ picked?: LoanOffer} | undefined; LoanOffer: {id: string; /** Opened from the form, which gets the offer back. */ choosing?: boolean}; MyLoans: undefined; LoanDetails: {id: string}; RaiseFunds: undefined; Business: undefined;
@@ -32,7 +34,8 @@ export type RootParams = {
   TravelReview: {trip: Trip}; Trip: {/** The travel_id or the order ID. */ id: string; trip?: Trip; orderId?: string}; MyTrips: undefined; CancelTrip: {trip: Trip};
   Scanner: undefined; ManualUpi: undefined; UpiPay: {pa: string; pn: string; am?: number | null; tn?: string; mc?: string; verified?: boolean; merchant?: boolean}; QrResult: {text: string; /** Why a KAMALO code cannot be paid. */ problem?: string};
   OfferSheet: {id: string; booster?: boolean; first?: boolean}; ProductSheet: {name: string}; MerchantSheet: {name: string};
-  RedeemSheet: undefined; VoucherSheet: {brand: string}; Payment: {request: PayRequest};
+  RedeemSheet: undefined; VoucherSheet: {brand: string}; Payment: {request: PayRequest; /** Chosen or added on the way. */ address?: SavedAddress};
+  Addresses: {/** Opened from a payment, which gets the address. */ pick?: boolean} | undefined; AddressForm: {/** The one to change. */ address?: SavedAddress; /** Fills a new one. */ prefill?: Delivery; pick?: boolean} | undefined;
   AddMoney: undefined; SendMoney: undefined; SendCoins: undefined; CardLoad: undefined; CardDetails: undefined; CardPin: undefined; CardBlock: undefined; AutoAdd: undefined; ReferSheet: undefined; HuntCard: {id: string};
 };
 export type ScreenProps<T extends keyof RootParams> = NativeStackScreenProps<RootParams, T>;

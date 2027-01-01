@@ -1,6 +1,7 @@
 import {api} from '../../services/apiClient';
 import {endpoints} from '../../services/endpoints';
 import type {CheckoutProof, RazorpayOrder} from '../../services/razorpay';
+import type {ServerDelivery} from '../address/api';
 import {planCode} from '../bills/api';
 import type {ServerOrder} from '../sync/types';
 
@@ -29,6 +30,8 @@ export interface Quote {
   amount: number; platform_fee?: number; fee_gst?: number; total: number; coins_to_earn?: number;
   coin_offer?: {coins: number; discount: number} | null; methods?: {id: string; label: string}[];
   wallet?: {active: boolean; balance: number};
+  /** A discount won on the wheel of a product launch. `amount` is the price after it. */ launch?: {id: string; percent: number; discount: number} | null;
+  /** Products only. False for one that is not sent by post. */ needs_address?: boolean; /** Without an id it comes from the last order and is not in the address book. */ saved_address?: ServerDelivery | null;
 }
 export interface Intent {
   intent_id: string; amount?: number; payable?: number; platform_fee?: number; fee_gst?: number; total?: number; coins_used?: number; coins_to_earn?: number;
@@ -40,9 +43,9 @@ export interface Confirmed {status?: string; /** Recharges, bills and travel onl
 /** The price with the platform fee and GST. Saves nothing on the server. */
 export const getQuote = async (purchase: Purchase) => api.post<Quote>(endpoints.paymentQuote, await resolve(purchase));
 
-/** The same requestId returns the same payment, so a repeated tap never starts a second one. */
-export const createIntent = async (purchase: Purchase, method: string, useCoins: boolean, requestId: string) =>
-  api.post<Intent>(endpoints.paymentIntent, {...(await resolve(purchase)), method: METHOD_ID[method] ?? 'upi', use_coins: useCoins, request_id: requestId});
+/** The same requestId returns the same payment, so a repeated tap never starts a second one. `name` is the user's, unless the purchase has its own. */
+export const createIntent = async (purchase: Purchase, method: string, useCoins: boolean, requestId: string, name: string) =>
+  api.post<Intent>(endpoints.paymentIntent, {...(name.trim() ? {name: name.trim()} : {}), ...(await resolve(purchase)), method: METHOD_ID[method] ?? 'upi', use_coins: useCoins, request_id: requestId});
 
 /** The server books the trip while it confirms the payment. */
 const TRAVEL_CONFIRM_MS = 60000;

@@ -24,9 +24,11 @@ const CONFIRM_TRIES = 3;
 const RETRY_MS = 1000;
 
 /** The name survives into the rejected action, so the screen can tell these apart from a failed payment. */
-const named = (name: 'PayCancelled' | 'PayPending' | 'TripClosed', message: string) => Object.assign(new Error(message), {name});
+const named = (name: 'PayCancelled' | 'PayPending' | 'TripClosed' | 'AddressGone', message: string) => Object.assign(new Error(message), {name});
 /** Before any money moves: the fare has expired (410), or the trip is already paid (409). */
 const isTripClosed = (e: unknown): e is ApiError => e instanceof ApiError && (e.status === 409 || e.status === 410);
+/** The chosen delivery address is not in the address book any more. */
+const isAddressGone = (e: unknown) => e instanceof ApiError && e.status === 404 && (e.data as {field?: string} | null | undefined)?.field === 'address_id';
 /** The fee for full KYC may come back without an order. */
 const isPaid = (res: Confirmed) => res.status === 'SUCCESS';
 const isLost = (e: ApiError) => e.status === 0 || e.status >= 500;
@@ -63,8 +65,8 @@ export const pay = createAsyncThunk<PayResult | PayReview, PayInput, {state: Roo
     const travel = request.kind === 'travel';
     const kycFee = request.kind === 'kycFee';
     try {
-      const intent = await createIntent(request.server, method, withCoins, requestId ?? uuid())
-        .catch(e => {throw travel && isTripClosed(e) ? named('TripClosed', e.message) : e;});
+      const intent = await createIntent(request.server, method, withCoins, requestId ?? uuid(), state.auth.name)
+        .catch(e => {throw travel && isTripClosed(e) ? named('TripClosed', e.message) : isAddressGone(e) ? named('AddressGone', messages.addressGone) : e;});
       const total = intent.total ?? intent.payable ?? due;
       if (approvedTotal !== undefined && (approvedTotal === null || Math.abs(total - approvedTotal) > 0.005)) {
         return {review: {amount: intent.amount ?? request.amount, payable: intent.payable ?? due, platformFee: intent.platform_fee ?? 0, feeGst: intent.fee_gst ?? 0, total}};

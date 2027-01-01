@@ -25,13 +25,13 @@ import {fmt, fromIsoDate, isoDate} from '../../utils/format';
 import {hasSilver, silverPct} from '../../utils/rules';
 import {Lang} from '../../types/models';
 
-type Link = 'Travel' | 'Bills' | 'DigitalGold' | 'Vouchers' | 'Hunt' | 'ReferSheet' | 'MyTrips' | 'PersonalDetails' | 'Kyc' | 'Language' | 'NotificationSettings' | 'Orders' | 'Transactions' | 'Ledger' | 'Tickets' | 'Wallet' | 'Card' | 'Money' | 'Business' | 'MyShop' | 'Help' | 'HowCoins';
+type Link = 'Travel' | 'Bills' | 'DigitalGold' | 'Vouchers' | 'Hunt' | 'ReferSheet' | 'MyTrips' | 'PersonalDetails' | 'Addresses' | 'Kyc' | 'Language' | 'NotificationSettings' | 'Orders' | 'Transactions' | 'Ledger' | 'Tickets' | 'Wallet' | 'Card' | 'Money' | 'Business' | 'MyShop' | 'Help' | 'HowCoins';
 type Sub = string | ((auth: AuthState, state: RootState) => string);
 type Group = [string, [Link & keyof RootParams, string, Sub][]];
 
 /** On the first page. They are drawn at once. */
 const TOP: Group[] = [
-  ['Account', [['PersonalDetails', 'Personal details', 'Name, email, date of birth'], ['Kyc', 'KYC', a => (a.kyc === 'none' ? 'Not started' : a.kyc === 'min' ? 'Minimum done' : 'Full')], ['Language', 'Language', a => (a.lang === 'hi' ? 'हिन्दी' : 'English')], ['NotificationSettings', 'Notifications', 'Choose what we send you']]],
+  ['Account', [['PersonalDetails', 'Personal details', 'Name, email, date of birth'], ['Addresses', 'Delivery addresses', 'Where we send your products'], ['Kyc', 'KYC', a => (a.kyc === 'none' ? 'Not started' : a.kyc === 'min' ? 'Minimum done' : 'Full')], ['Language', 'Language', a => (a.lang === 'hi' ? 'हिन्दी' : 'English')], ['NotificationSettings', 'Notifications', 'Choose what we send you']]],
 ];
 /** Further down. They are drawn right after the first page, so that the screen opens sooner. */
 const REST: Group[] = [
