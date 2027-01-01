@@ -29,5 +29,5 @@ export interface ServerCommunity {
 export interface ServerUser {
   id: string; phone: string; name: string; email: string; onboarded: boolean; lang: string; interests: string[];
   prefs: {offers: boolean; coins: boolean; payments: boolean; auto: boolean}; kyc: string; pan_masked: string; referral_code: string;
-  recent_brands: string[]; segment?: string; test_mode: boolean;
+  recent_brands: string[]; segment?: string; test_mode: boolean; gender?: string | null; dob?: string | null;
 }

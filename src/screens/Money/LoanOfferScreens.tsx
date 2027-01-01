@@ -2,7 +2,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Linking, StyleSheet, View} from 'react-native';
 import {Badge, Button, Text} from '../../components/atoms';
-import {Card, ErrorState, ListItem, Row, Section, Skeleton} from '../../components/molecules';
+import {Card, ErrorState, ListItem, Section, Skeleton} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {getLoanOffer, getLoanOffers, tapLoanOffer} from '../../features/loans/api';
 import {LoanOffer} from '../../features/loans/types';
@@ -10,36 +10,11 @@ import {useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {ApiError} from '../../services/apiClient';
 import {size, space} from '../../theme';
-import {inr, money, months} from '../../utils/format';
+import {inr, loanTypeName, money, months} from '../../utils/format';
 import {messages} from '../../utils/validators';
+import {cost, has, isComplete, kfsOf, listed, MAX_FEATURES, pct, processingFee, Rows, span} from './offerText';
 
 const PAGE = 10;
-const MAX_FEATURES = 4;
-
-type Num = number | null | undefined;
-const has = (n: Num): n is number => typeof n === 'number';
-/** "a to b", or the one side that is given. Null when there is nothing to show. */
-const span = (from: Num, to: Num, write: (n: number) => string, unit = ''): string | null =>
-  has(from) && has(to) ? (from === to ? `${write(from)}${unit}` : `${write(from)} to ${write(to)}${unit}`)
-    : has(from) ? `From ${write(from)}${unit}` : has(to) ? `Up to ${write(to)}${unit}` : null;
-const pct = (n: number) => `${n}%`;
-const cost = (type: string | null | undefined, value: Num, ofPercent = ''): string | null =>
-  !has(value) ? null : type === 'percent' ? `${pct(value)}${ofPercent}` : money(value);
-const processingFee = (o: LoanOffer): string | null => {
-  const fee = cost(o.fee_type, o.fee_value);
-  const limits = o.fee_type === 'percent' ? span(o.fee_min, o.fee_max, inr) : null;
-  return fee && limits ? `${fee} · ${limits}` : fee;
-};
-/** Each part between the dots is translated by itself. */
-const listed = (list: string[] | null | undefined) => list?.join(' · ');
-
-/** A live offer always has these. One without them is a mistake in the data, and nobody could apply through it. */
-const isComplete = (o: LoanOffer): boolean =>
-  !!o.lender?.name && !!o.occupations?.length && !!o.states?.length && !!o.tenures?.length && has(o.amount_min) && has(o.amount_max);
-const kfsOf = (o: LoanOffer): string | null => (o.kfs_url?.startsWith('https://') ? o.kfs_url : null);
-
-/** Leaves out what the lender did not fill in. */
-const Rows = ({items}: {items: [string, string | null | undefined][]}) => <>{items.map(([label, value]) => (value ? <Row key={label} label={label} value={value} /> : null))}</>;
 
 const OfferCard = ({o, onPress}: {o: LoanOffer; onPress: () => void}) => (
   <Card onPress={onPress}>
@@ -85,7 +60,7 @@ export const LoanOffers = ({onOpen}: {onOpen: (id: string) => void}) => {
 };
 
 export const LoanOfferScreen = ({navigation, route}: ScreenProps<'LoanOffer'>) => {
-  const {id} = route.params;
+  const {id, choosing} = route.params;
   const toast = useToast();
   const [o, setOffer] = useState<LoanOffer | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -122,7 +97,7 @@ export const LoanOfferScreen = ({navigation, route}: ScreenProps<'LoanOffer'>) =
     <ScreenLayout title="Loan offer" onBack={() => navigation.goBack()}>
       <Card>
         <Text variant="h3">{o.title}</Text>
-        <Rows items={[['Lender', o.lender?.name], ['RBI registration number', o.lender?.rbi_registration], ['Loan type', o.loan_type],
+        <Rows items={[['Lender', o.lender?.name], ['RBI registration number', o.lender?.rbi_registration], ['Loan type', loanTypeName(o.loan_type)],
           ['Loan amount', span(o.amount_min, o.amount_max, inr)], ['Tenure', listed(o.tenures?.map(months))]]} />
       </Card>
       <Card>
@@ -156,7 +131,7 @@ export const LoanOfferScreen = ({navigation, route}: ScreenProps<'LoanOffer'>) =
         <Rows items={[['Cooling-off period', has(o.cooling_days) ? `${o.cooling_days} day${o.cooling_days === 1 ? '' : 's'}` : null]]} />
         {ready ? null : <Text color="warn">{kfs ? 'Some details of this offer are missing, so you cannot apply right now.' : 'The Key Fact Statement is missing, so you cannot apply right now.'}</Text>}
       </Card>
-      <Button label="Apply" disabled={!ready} onPress={() => navigation.navigate('Loan', {offer: o})} />
+      <Button label="Apply" disabled={!ready} onPress={() => (choosing ? navigation.popTo('Loan', {picked: o}) : navigation.navigate('Loan', {offer: o}))} />
     </ScreenLayout>
   );
 };

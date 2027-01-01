@@ -3,7 +3,7 @@ import {endpoints} from '../../services/endpoints';
 import {deletePhoto, shrinkPhoto} from '../../services/image';
 import type {HyperKycSession} from '../../services/hyperkyc';
 import type {ServerUser} from '../sync/types';
-import type {AuthUser, FullKycFee, HyperKycStatus, LoginResult} from './types';
+import type {AuthUser, FullKycFee, HyperKycStatus, LoginResult, ProfilePatch} from './types';
 
 /** The Aadhaar check (OTP or DigiLocker) hands this to the selfie step. It is short-lived and need not survive a restart. */
 const kycSession: {livenessToken: string | null} = {livenessToken: null};
@@ -12,20 +12,21 @@ export const sendOtp = (phone: string) => api.post<{request_id: string; expires_
 interface ApiUser {
   id?: string; phone?: string; name?: string; email?: string; onboarded?: boolean; lang?: string; interests?: string[];
   prefs?: Partial<AuthUser['prefs']>; kyc?: string; pan_masked?: string; referral_code?: string; recent_brands?: string[];
-  test_mode?: boolean;
+  test_mode?: boolean; gender?: string | null; dob?: string | null;
 }
 interface VerifyResult {access_token?: string; refresh_token?: string; token?: string; is_new?: boolean; user?: ApiUser}
 const toUser = (u: ApiUser): AuthUser => ({
   id: u.id ?? '', phone: u.phone ?? '', name: u.name ?? '', email: u.email ?? '', onboarded: !!u.onboarded, lang: u.lang === 'hi' ? 'hi' : 'en',
   interests: u.interests ?? [], prefs: {offers: true, coins: true, payments: true, auto: true, ...u.prefs},
   kyc: u.kyc === 'full' || u.kyc === 'min' ? u.kyc : 'none', panMasked: u.pan_masked ?? '', referralCode: u.referral_code ?? '',
-  recentBrands: u.recent_brands ?? [], testMode: !!u.test_mode,
+  recentBrands: u.recent_brands ?? [], testMode: !!u.test_mode, gender: u.gender ?? '', dob: (u.dob ?? '').slice(0, 10),
 });
 export const verifyOtp = async (phone: string, code: string, requestId: string | null, referral?: string): Promise<LoginResult> => {
   const res = await api.post<VerifyResult>(endpoints.otpVerify, {phone, otp: code, request_id: requestId, ...(referral ? {referral_code: referral} : {})});
   return {token: res.access_token ?? res.token ?? '', refreshToken: res.refresh_token ?? null, isNew: !!res.is_new, user: res.user ? toUser(res.user) : null};
 };
-export const verifyPan = (pan: string, dob: string) => api.post(endpoints.panVerify, {pan: pan.toUpperCase(), dob, consent: true});
+/** `gender` is for a profile without one. */
+export const verifyPan = (pan: string, dob: string, gender?: string) => api.post(endpoints.panVerify, {pan: pan.toUpperCase(), dob, ...(gender ? {gender} : {}), consent: true});
 /** Called straight from the screen, never through the store, so that the Aadhaar number is not kept or logged anywhere. */
 export const sendAadhaarOtp = async (aadhaar: string): Promise<string> => {
   const res = await api.post<{txn_id?: string} | null>(endpoints.aadhaarOtp, {aadhaar, consent: true});
@@ -93,7 +94,7 @@ export const sendSelfie = async (photoUri: string): Promise<boolean> => {
 };
 
 interface OnboardingResult {user: ServerUser}
-export const updateProfile = (patch: {name?: string; email?: string; lang?: string; prefs?: Partial<AuthUser['prefs']>}) => api.put(endpoints.profile, patch);
+export const updateProfile = (patch: ProfilePatch & {lang?: string; prefs?: Partial<AuthUser['prefs']>}) => api.put(endpoints.profile, patch);
 export const finishOnboardingRemote = (b: {name: string; lang: string; interests: string[]}) => api.post<OnboardingResult>(endpoints.onboarding, b);
 export const logoutRemote = () => api.post(endpoints.logout);
 export const getReferral = () => api.get<{code: string; joined: number; url?: string; share_text?: string; links?: {title: string; url: string}[]}>(endpoints.referral);

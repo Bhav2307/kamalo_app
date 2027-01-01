@@ -97,7 +97,10 @@ it('sends the date of birth picked in the calendar', async () => {
   expect(calls('/v1/kyc/pan/verify')).toHaveLength(0);
   for (const label of ['Date of birth', '1990', 'Jan 1990', '15 Jan 1990', 'Done']) {await tap(label);}
   await press(tree, 'Verify PAN');
-  expect(calls('/v1/kyc/pan/verify')[0].body).toEqual({pan: 'ABCDE1234F', dob: '1990-01-15', consent: true});
+  expect(JSON.stringify(tree.toJSON())).toContain('Choose your gender');
+  await act(async () => {tree.root.findAll(n => n.props.label === 'Female' && typeof n.props.onPress === 'function')[0].props.onPress();});
+  await press(tree, 'Verify PAN');
+  expect(calls('/v1/kyc/pan/verify')[0].body).toEqual({pan: 'ABCDE1234F', dob: '1990-01-15', gender: 'Female', consent: true});
   act(() => tree.unmount());
 });
 

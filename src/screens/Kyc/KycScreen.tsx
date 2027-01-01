@@ -1,12 +1,12 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState, Linking, StyleSheet, View} from 'react-native';
 import {Button, Icon, ProgressBar, Text, Toggle} from '../../components/atoms';
-import {Card, FormField, ListItem, OtpBoxes} from '../../components/molecules';
+import {Card, ChipRow, FormField, ListItem, OtpBoxes} from '../../components/molecules';
 import {DateTimeField} from '../../components/organisms/DateTimePicker';
 import {SelfieCapture} from '../../components/organisms/SelfieCapture';
 import type {SelfiePhoto} from '../../components/organisms/SelfieCapture';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {LIMITS} from '../../data/catalog';
+import {DOB_START, GENDERS, LIMITS} from '../../data/catalog';
 import {getFullKycFee, isKycFeeDue, sendAadhaarOtp, startDigilocker, startHyperkyc} from '../../features/auth/api';
 import {digilockerTxn, hyperkycFinished, hyperkycTxn} from '../../features/auth/kycTxn';
 import {confirmAadhaarOtp, confirmDigilocker, confirmHyperkyc, submitPan, submitSelfie} from '../../features/auth/thunks';
@@ -20,23 +20,23 @@ import type {ScreenProps} from '../../navigation/types';
 import {ApiError} from '../../services/apiClient';
 import {openHyperKyc} from '../../services/hyperkyc';
 import {size, space} from '../../theme';
-import {inr, isoDate} from '../../utils/format';
+import {fromIsoDate, inr, isoDate} from '../../utils/format';
 import {isAadhaar, isDob, isEmail, isPan, messages} from '../../utils/validators';
 
 /** `fee` is the one-time payment before full KYC, when the server asks for it. `verify`, `register` (the card registration it needs first) and `checking` are the HyperVerge check. `aadhaar` to `selfie` are the older steps, for a server without it. */
 type Step = 'intro' | 'pan' | 'min' | 'fee' | 'verify' | 'register' | 'checking' | 'aadhaar' | 'number' | 'code' | 'waiting' | 'selfie' | 'done';
 
 const RESEND_SECONDS = 30;
-/** Where the date of birth calendar opens, so that most people do not have to scroll far. */
-const DOB_START = new Date(2000, 0, 1);
 
 export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
   const t = useT();
   const dispatch = useAppDispatch();
-  const {kyc, status, userId, testMode, lang, email: savedEmail} = useAppSelector(s => s.auth);
+  const {kyc, status, userId, testMode, lang, email: savedEmail, gender: savedGender, dob: savedDob} = useAppSelector(s => s.auth);
   const [step, setStep] = useState<Step>(kyc === 'full' ? 'done' : kyc === 'min' ? 'min' : 'intro');
   const [pan, setPan] = useState('');
-  const [dob, setDob] = useState<Date | null>(null);
+  const [dob, setDob] = useState<Date | null>(() => fromIsoDate(savedDob));
+  /** Asked for only when the profile has none. */
+  const [gender, setGender] = useState('');
   const [panConsent, setPanConsent] = useState(false);
   const [consent, setConsent] = useState(false);
   const [working, setWorking] = useState(false);
@@ -70,8 +70,9 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
     if (!isPan(pan)) {setError(messages.pan); return;}
     const born = dob ? isoDate(dob) : '';
     if (!isDob(born)) {setError(messages.dob); return;}
+    if (!savedGender && !gender) {setError(messages.gender); return;}
     if (!panConsent) {setError(messages.consent); return;}
-    const res = await dispatch(submitPan({pan, dob: born}));
+    const res = await dispatch(submitPan({pan, dob: born, ...(savedGender ? {} : {gender})}));
     if (submitPan.fulfilled.match(res)) {
       setStep('min'); setError(null);
       dispatch(notify({cat: 'payments', title: 'Minimum KYC done', body: 'Your KAMALO Wallet is active.', link: {screen: 'Wallet'}}));
@@ -296,6 +297,7 @@ export const KycScreen = ({navigation}: ScreenProps<'Kyc'>) => {
         <>
           <FormField label="PAN" autoCapitalize="characters" maxLength={10} value={pan} onChangeText={v => {setPan(v.toUpperCase()); setError(null);}} />
           <DateTimeField label="Date of birth" placeholder="Choose your date of birth" value={dob} onChange={d => {setDob(d); setError(null);}} maximumDate={new Date()} initialDate={DOB_START} startView="year" />
+          {savedGender ? null : <><Text variant="small" color="muted">Gender</Text><ChipRow scroll={false} options={GENDERS} value={gender} onChange={v => {setGender(v); setError(null);}} /></>}
           <ListItem title="I give consent to verify my PAN" right={<Toggle label="PAN consent" on={panConsent} onPress={() => {setPanConsent(!panConsent); setError(null);}} />} />
           <Button label="Verify PAN" loading={busy} onPress={verifyPan} />
         </>

@@ -2,14 +2,15 @@ import React, {memo, useDeferredValue, useEffect, useState} from 'react';
 import {useNavigation} from '@react-navigation/native';
 import {Share, StyleSheet, View} from 'react-native';
 import {Avatar, Badge, Button, IconBox, Pop, Reveal, Text} from '../../components/atoms';
-import {Card, FormField, ListItem, Row, Stat, StatRow} from '../../components/molecules';
+import {Card, ChipRow, FormField, ListItem, Row, Stat, StatRow} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {SheetLayout} from '../../components/templates/SheetLayout';
 import type {RootState} from '../../app/store';
-import {APP_SETTINGS, LANGUAGES} from '../../data/catalog';
+import {DateTimeField} from '../../components/organisms/DateTimePicker';
+import {APP_SETTINGS, DOB_START, GENDERS, LANGUAGES} from '../../data/catalog';
 import {getReferral} from '../../features/auth/api';
-import type {AuthState} from '../../features/auth/types';
-import {changeLang, logoutUser, saveDetails} from '../../features/auth/thunks';
+import type {AuthState, ProfilePatch} from '../../features/auth/types';
+import {changeLang, logoutUser, saveProfileFields} from '../../features/auth/thunks';
 import {selectCardLine} from '../../features/card/selectors';
 import {loadPrepaid} from '../../features/card/thunks';
 import {isOrder} from '../../features/orders/selectors';
@@ -19,7 +20,7 @@ import {useAppDispatch, useAppSelector, useT, useToast} from '../../hooks';
 import type {RootParams, ScreenProps} from '../../navigation/types';
 import {space} from '../../theme';
 import {copy} from '../../utils/clipboard';
-import {fmt} from '../../utils/format';
+import {fmt, fromIsoDate, isoDate} from '../../utils/format';
 import {hasSilver, silverPct} from '../../utils/rules';
 import {Lang} from '../../types/models';
 
@@ -29,7 +30,7 @@ type Group = [string, [Link & keyof RootParams, string, Sub][]];
 
 /** On the first page. They are drawn at once. */
 const TOP: Group[] = [
-  ['Account', [['PersonalDetails', 'Personal details', 'Name, email'], ['Kyc', 'KYC', a => (a.kyc === 'none' ? 'Not started' : a.kyc === 'min' ? 'Minimum done' : 'Full')], ['Language', 'Language', a => (a.lang === 'hi' ? 'हिन्दी' : 'English')], ['NotificationSettings', 'Notifications', 'Choose what we send you']]],
+  ['Account', [['PersonalDetails', 'Personal details', 'Name, email, date of birth'], ['Kyc', 'KYC', a => (a.kyc === 'none' ? 'Not started' : a.kyc === 'min' ? 'Minimum done' : 'Full')], ['Language', 'Language', a => (a.lang === 'hi' ? 'हिन्दी' : 'English')], ['NotificationSettings', 'Notifications', 'Choose what we send you']]],
 ];
 /** Further down. They are drawn right after the first page, so that the screen opens sooner. */
 const REST: Group[] = [
@@ -144,13 +145,31 @@ export const PersonalDetailsScreen = ({navigation}: ScreenProps<'PersonalDetails
   const auth = useAppSelector(s => s.auth);
   const [name, setName] = useState(auth.name);
   const [email, setEmail] = useState(auth.email);
+  const [dob, setDob] = useState(auth.dob ?? '');
+  const [gender, setGender] = useState(auth.gender ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    const now: ProfilePatch = {name: name.trim(), email: email.trim(), dob, gender};
+    // Only what changed. An empty name, date or gender is not sent, because none of them can be taken back.
+    const patch = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== (auth[k as keyof ProfilePatch] ?? '') && (v || k === 'email'))) as ProfilePatch;
+    setBusy(true); setError(null);
+    try {
+      if (Object.keys(patch).length) {await dispatch(saveProfileFields(patch));}
+      toast('Details saved'); navigation.goBack();
+    } catch (e) {setError((e as Error).message || 'Could not save this change');} finally {setBusy(false);}
+  };
   return (
     <ScreenLayout title={t('Personal details')} onBack={() => navigation.goBack()}>
       <FormField label="Full name" value={name} onChangeText={setName} />
       <FormField label="Email" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
+      <DateTimeField label="Date of birth" placeholder="Choose your date of birth" disabled={auth.kyc !== 'none' && !!auth.dob} value={fromIsoDate(dob)} onChange={d => setDob(isoDate(d))} maximumDate={new Date()} initialDate={DOB_START} startView="year" />
+      <Text variant="small" color="muted">Gender</Text>
+      <ChipRow scroll={false} options={GENDERS} value={gender} onChange={setGender} />
       <FormField label="Mobile" editable={false} value={`+91 ${auth.phone}`} />
       {auth.panMasked ? <FormField label="PAN" editable={false} value={auth.panMasked} /> : null}
-      <Button label="Save" onPress={() => {dispatch(saveDetails({name, email})); toast('Details saved'); navigation.goBack();}} />
+      {error ? <Text color="bad">{error}</Text> : null}
+      <Button label="Save" loading={busy} onPress={save} />
     </ScreenLayout>
   );
 };

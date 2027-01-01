@@ -4,12 +4,13 @@ import {unregisterDevice} from '../../services/push';
 import type {AppDispatch, RootState} from '../../app/store';
 import {getProfile} from '../sync/api';
 import {toUser} from '../sync/mappers';
+import {outdate, startRead} from '../sync/order';
 import {pushToServer} from '../sync/push';
 import {syncFromServer} from '../sync/thunks';
 import {authActions} from './slice';
 import * as authApi from './api';
 import {digilockerTxn, hyperkycTxn} from './kycTxn';
-import type {HyperKycStatus, LoginResult, SelfieFailure} from './types';
+import type {HyperKycStatus, LoginResult, ProfilePatch, SelfieFailure} from './types';
 
 export const requestOtp = createAsyncThunk('auth/requestOtp', async (phone: string) => {
   const res = await authApi.sendOtp(phone);
@@ -17,8 +18,9 @@ export const requestOtp = createAsyncThunk('auth/requestOtp', async (phone: stri
 });
 export const confirmOtp = createAsyncThunk<LoginResult, {phone: string; code: string; referral?: string}, {state: RootState}>(
   'auth/confirmOtp', async ({phone, code, referral}, {getState}) => authApi.verifyOtp(phone, code, getState().auth.requestId, referral));
-export const submitPan = createAsyncThunk('auth/submitPan', async ({pan, dob}: {pan: string; dob: string}) => {
-  await authApi.verifyPan(pan, dob);
+export const submitPan = createAsyncThunk('auth/submitPan', async ({pan, dob, gender}: {pan: string; dob: string; gender?: string}, {dispatch}) => {
+  await authApi.verifyPan(pan, dob, gender);
+  dispatch(authActions.patchProfile({dob, ...(gender ? {gender} : {})}));
   return pan.toUpperCase();
 });
 /** Returns the KYC level afterwards: the server may grant full KYC here, or still want the selfie. */
@@ -80,10 +82,12 @@ export const completeOnboarding = createAsyncThunk<void, void, {state: RootState
   await dispatch(syncFromServer());
 });
 
-export const saveDetails = (d: {name: string; email: string}) => (dispatch: AppDispatch) => {
-  dispatch(authActions.saveDetails(d));
-  const name = d.name.trim();
-  dispatch(pushToServer(() => authApi.updateProfile({...(name ? {name} : {}), email: d.email.trim()})));
+/** Waits for the server, which can refuse a date of birth. It rejects with the server's message. */
+export const saveProfileFields = (patch: ProfilePatch) => async (dispatch: AppDispatch): Promise<void> => {
+  await authApi.updateProfile(patch);
+  // A profile that was asked for before this does not contain it.
+  outdate(['profile'], startRead());
+  dispatch(authActions.patchProfile(patch));
 };
 /** Waits for the server, for a step that needs the email there. */
 export const saveEmail = createAsyncThunk<void, string, {state: RootState}>('auth/saveEmail', async (email, {dispatch, getState}) => {

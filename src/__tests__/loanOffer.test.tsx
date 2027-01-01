@@ -32,7 +32,7 @@ const type = async (tree: Tree, label: string, value: string) => {
 
 const server = createBackend();
 const PATH = '/v1/lending/loan-applications';
-const base = {id: 'LN-1', loan_type: 'Home loan', occupation: 'Salaried', amount: 300000, tenure: 60, emi: 6227, rate: 9, approved_amount: null as number | null, status: 'Applied', verification: 'unpaid', applied_at: '2026-12-29T09:15:22.010Z', note: 'n'};
+const base = {id: 'LN-1', loan_type: 'Home loan', occupation: 'Service', amount: 300000, tenure: 60, emi: 6227, rate: 9, approved_amount: null as number | null, status: 'Applied', verification: 'unpaid', applied_at: '2026-12-29T09:15:22.010Z', note: 'n'};
 let mine: object[] = [];
 let submitReply: [number, unknown, string?] = [201, {}];
 server.answers[`POST ${PATH}`] = () => {if (submitReply[0] < 300) {mine = [submitReply[1] as object];} return submitReply;};
@@ -54,9 +54,7 @@ const pick = async (tree: Tree, label: string) => {
   await act(async () => {hits[hits.length - 1].props.onPress();});
   await flush();
 };
-const fillPerson = async (tree: Tree) => {
-  await type(tree, 'Full name', 'Test User'); await type(tree, 'Email', 'test@example.com'); await type(tree, 'Monthly income', '45000'); await type(tree, 'Purpose of the loan', 'Repairs');
-};
+const slide = async (tree: Tree, value: number) => {await act(async () => {tree.root.findAll(n => n.props.label === 'Loan amount' && typeof n.props.onChange === 'function').pop()!.props.onChange(value);}); await flush();};
 const posts = () => server.seen.filter(c => c.method === 'POST' && c.path === PATH);
 const route = () => navigationRef.getCurrentRoute()?.name;
 
@@ -66,7 +64,7 @@ const offer = {
   interest_type: 'Fixed', benchmark: '', method: 'Reducing balance', rate_min: 11.5, rate_max: 18, apr_from: 12.4, apr_to: 24.1,
   example: {amount: 100000, tenure: 12, rate: 11.5, emi: 8862, fee: 1500, apr: 15.2}, amount_min: 25000, amount_max: 400000, tenures: [12, 24],
   fee_type: 'percent', fee_value: 1.5, fee_min: 999, fee_max: 10000, doc_charge: null, prepay_after: 6, prepay_charge: 2, penal_type: 'percent', penal_value: 2, bounce_charge: null,
-  age_min: 21, age_max: 58, min_income: 25000, min_cibil: 700, occupations: ['Salaried'], states: ['Maharashtra', 'Goa'], collateral: '', documents: [],
+  age_min: 21, age_max: 58, min_income: 25000, min_cibil: 700, occupations: ['Service'], states: ['Maharashtra', 'Goa'], collateral: '', documents: [],
   features: ['f1', 'f2', 'f3', 'f4', 'f5'], cooling_days: 3, kfs_url: 'https://example.com/kfs.pdf',
 };
 let offers: object[] = [];
@@ -83,8 +81,8 @@ const tapCard = async (tree: Tree, times = 1) => {
 };
 const toForm = async (tree: Tree) => {await open('Money'); await tapCard(tree); await press(tree, 'Apply');};
 const fillOffer = async (tree: Tree) => {
-  await type(tree, 'Loan amount', '200000'); await pick(tree, '12 months'); await press(tree, 'Continue');
-  await fillPerson(tree); await press(tree, 'Goa'); await press(tree, 'I agree to share my application.');
+  await type(tree, 'Monthly income', '45000'); await press(tree, 'Goa'); await slide(tree, 200000); await pick(tree, '12 months'); await press(tree, 'Continue');
+  await press(tree, 'I agree to share my application.');
 };
 
 beforeAll(() => {jest.useFakeTimers(); setTokenProvider(() => store.getState().auth.token); setFetch(server.fetch);});
@@ -153,25 +151,28 @@ it('applies with the limits of the offer and needs a state', async () => {
   submitReply = [201, {...base, loan_type: 'Personal loan', lender: 'Portal Finance', offer_id: 'OF1', terms: null}];
   const tree = await mount();
   await toForm(tree);
-  expect(tree.root.findAll(n => ['Home loan', 'Student'].includes(n.props.label))).toHaveLength(0);
-  await type(tree, 'Loan amount', '450000'); await pick(tree, '12 months'); await press(tree, 'Continue');
+  expect(tree.root.findAll(n => ['Home loan', 'Self-employed'].includes(n.props.label))).toHaveLength(0);
   // The form itself allows ₹5,00,000 for this loan type.
-  expect(textOf(tree)).toContain('Enter an amount from ₹25,000 to ₹4,00,000');
-  await type(tree, 'Loan amount', '200000'); await press(tree, 'Continue');
-  expect(textOf(tree)).toContain("Portal Finance first. If they can't take it, KAMALO may send it to another partner lender.");
-  await fillPerson(tree); await press(tree, 'I agree to share my application.');
-  await press(tree, 'Submit application');
+  expect(textOf(tree)).toContain('From ₹25,000 to ₹4,00,000');
+  await slide(tree, 200000); await press(tree, 'Continue');
+  expect(textOf(tree)).toContain('Enter your monthly income');
+  await type(tree, 'Monthly income', '45000'); await press(tree, 'Continue');
   expect(textOf(tree)).toContain('Choose a state from the list');
   // The form offers Kerala, this lender does not.
-  await type(tree, 'State', 'Kerala'); await press(tree, 'Submit application');
-  expect(posts()).toHaveLength(0);
-  await type(tree, 'State', ''); await press(tree, 'Goa'); await press(tree, 'Submit application');
+  await type(tree, 'State', 'Kerala'); await press(tree, 'Continue');
+  expect(textOf(tree)).toContain('Choose a state from the list');
+  await type(tree, 'State', ''); await press(tree, 'Goa'); await press(tree, 'Continue');
+  expect(textOf(tree)).toContain('Choose a tenure');
+  // The lender is known already, so there is no step to choose one.
+  await pick(tree, '12 months'); await press(tree, 'Continue');
+  expect(textOf(tree)).toContain('Your application goes only to Portal Finance.');
+  await press(tree, 'I agree to share my application.');
+  await press(tree, 'Submit application');
   expect(posts().map(c => c.body)).toEqual([{
-    offer_id: 'OF1', loan_type: 'Personal loan', occupation: 'Salaried', amount: 200000, tenure: 12, name: 'Test User', email: 'test@example.com',
-    monthly_income: 45000, purpose: 'Repairs', consent: true, state: 'Goa',
+    offer_id: 'OF1', loan_type: 'Personal loan', occupation: 'Service', amount: 200000, tenure: 12, monthly_income: 45000, consent: true, state: 'Goa',
   }]);
   expect(route()).toBe('LoanDetails');
-  ['Portal Finance', 'EMI (indicative)', 'Interest rate (indicative)'].forEach(x => expect(textOf(tree)).toContain(x));
+  ['Sent to Portal Finance', 'EMI (indicative)', 'Interest rate (indicative)'].forEach(x => expect(textOf(tree)).toContain(x));
   act(() => {tree.unmount();});
 });
 

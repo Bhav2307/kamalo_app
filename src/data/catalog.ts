@@ -11,6 +11,11 @@ export const HOME_CONTENT: {
   ticker: string[]; deal: DealOfTheDay | null; welcomeBonus: number;
 } = {ticker: [], deal: null, welcomeBonus: 0};
 
+/** What the server accepts as a gender. */
+export const GENDERS = ['Male', 'Female', 'Other'];
+/** Where the date of birth calendar opens, so that most people do not have to scroll far. */
+export const DOB_START = new Date(2000, 0, 1);
+
 /** Payment methods (GET /v1/payments/methods). The order is the display order. */
 export type PayMethodId = 'upi' | 'wallet' | 'card' | 'netbanking';
 export interface PayMethodInfo {id: PayMethodId; label: string; enabled: boolean; note?: string}

@@ -5,7 +5,10 @@ export interface AuthUser {
   id: string; phone: string; name: string; email: string; onboarded: boolean; lang: Lang; interests: string[];
   prefs: {offers: boolean; coins: boolean; payments: boolean; auto: boolean};
   kyc: KycLevel; panMasked: string; referralCode: string; recentBrands: string[]; testMode: boolean;
+  /** Empty when the profile has none. */ gender?: string; /** YYYY-MM-DD, or empty. */ dob?: string;
 }
+/** What the user can change about themselves. */
+export type ProfilePatch = Partial<Record<'name' | 'email' | 'dob' | 'gender', string>>;
 export interface LoginResult {token: string; refreshToken: string | null; isNew: boolean; user: AuthUser | null}
 
 export interface AuthState {
@@ -13,6 +16,7 @@ export interface AuthState {
   loggedIn: boolean; onboarded: boolean; token: string | null; refreshToken: string | null; requestId: string | null; phone: string; name: string; email: string;
   kyc: KycLevel; lang: Lang; interests: string[];
   prefs: {offers: boolean; coins: boolean; payments: boolean; auto: boolean};
+  /** State saved by an older version of the app has neither. */ gender?: string; dob?: string;
   status: 'idle' | 'loading' | 'error'; error: string | null;
 }
 /** The one-time fee for full KYC. `due` is false once it is paid, and for users who never have to pay it. */

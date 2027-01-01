@@ -13,7 +13,7 @@ export const toProvider = (v?: string | null): ProviderStatus | undefined => PRO
 export const toUser = (u: ServerUser): AuthUser => ({
   id: u.id, phone: u.phone, name: u.name ?? '', email: u.email ?? '', onboarded: u.onboarded, lang: u.lang === 'hi' ? 'hi' : 'en', interests: u.interests ?? [],
   prefs: u.prefs, kyc: u.kyc === 'full' || u.kyc === 'min' ? u.kyc : 'none', panMasked: u.pan_masked ?? '', referralCode: u.referral_code ?? '',
-  recentBrands: u.recent_brands ?? [], testMode: !!u.test_mode,
+  recentBrands: u.recent_brands ?? [], testMode: !!u.test_mode, gender: u.gender ?? '', dob: (u.dob ?? '').slice(0, 10),
 });
 
 export const toTransaction = (o: ServerOrder): Transaction => {

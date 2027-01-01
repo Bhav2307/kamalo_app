@@ -1,97 +1,128 @@
 import {useFocusEffect, usePreventRemove} from '@react-navigation/native';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
-import {Badge, Button, Icon, ProgressBar, Text} from '../../components/atoms';
+import {Badge, Button, Icon, ProgressBar, Slider, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, ErrorState, FormField, ListItem, Row, Skeleton} from '../../components/molecules';
 import {ScreenLayout} from '../../components/templates/ScreenLayout';
-import {getLoanForm, getLoanOffer, submitLoan} from '../../features/loans/api';
+import {getLoanForm, getLoanLenders, getLoanOffer, submitLoan, tapLoanOffer} from '../../features/loans/api';
 import {selectApplications} from '../../features/loans/selectors';
 import {addApplication, loadApplication, loadApplications} from '../../features/loans/thunks';
 import {LoanApplication, LoanForm, LoanFormProduct, LoanOffer, LoanTerms} from '../../features/loans/types';
 import {useAppDispatch, useAppSelector, useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {size, space, Tone} from '../../theme';
-import {digits, fmtDate, inr, money, months} from '../../utils/format';
+import {digits, fmtDate, inr, loanTypeName, money, months} from '../../utils/format';
 import {ApiError} from '../../services/apiClient';
-import {isAadhaar, isAccountNumber, isEmail, isIfsc, isPan, messages} from '../../utils/validators';
+import {isAadhaar, isAccountNumber, isIfsc, isPan, messages} from '../../utils/validators';
+import {ANY, Choice, fitsOffer, LoanChoices, useChoices} from './LoanChoice';
+import {LoanProfileBox, profileBlocks} from './LoanProfileBox';
 
 const MAX_STATES = 6;
 
+/** PAN, Aadhaar and bank details live only in the screen and are gone when it closes. */
 const EMPTY = {
-  loanType: '', occupation: '', amount: '', tenure: 0,
-  name: '', email: '', income: '', purpose: '', city: '', state: '',
-  pan: '', aadhaar: '', bankName: '', account: '', ifsc: '',
+  loanType: '', occupation: '', amount: 0, tenure: 0, income: '', state: '',
+  purpose: '', city: '', pan: '', aadhaar: '', bankName: '', account: '', ifsc: '',
 };
 type Fields = typeof EMPTY;
 type Problem = {field: keyof Fields | 'consent' | null; message: string};
+type Step = 'loan' | 'lender' | 'other';
 
 /** What can be chosen. An offer brings its own limits and lists, which replace those of the form. */
-interface Choices {products: LoanFormProduct[]; occupations: string[]; states: string[]; stateNeeded: boolean}
+interface Choices {products: LoanFormProduct[]; occupations: string[]; states: string[]}
 const choicesOf = (form: LoanForm, offer?: LoanOffer): Choices => (offer
-  ? {products: [{loan_type: offer.loan_type, min_amount: offer.amount_min, max_amount: offer.amount_max, tenures: offer.tenures}], occupations: offer.occupations, states: offer.states, stateNeeded: true}
-  : {products: form.products, occupations: form.occupations, states: form.states, stateNeeded: false});
+  ? {products: [{loan_type: offer.loan_type, min_amount: offer.amount_min, max_amount: offer.amount_max, tenures: offer.tenures}], occupations: offer.occupations, states: offer.states}
+  : form);
 const only = (list: string[]) => (list.length === 1 ? list[0] : '');
-const offerFields = (o: LoanOffer): Partial<Fields> => ({loanType: o.loan_type, occupation: only(o.occupations), state: only(o.states)});
+const offerFields = (o: LoanOffer): Partial<Fields> => ({loanType: o.loan_type, amount: o.amount_min, occupation: only(o.occupations), state: only(o.states)});
 
-const loanProblem = (f: Fields, can: Choices): Problem | null => {
+const limitProblem = (f: Fields, can: Choices): Problem | null => {
   const p = can.products.find(x => x.loan_type === f.loanType);
-  if (!p) {return {field: 'loanType', message: messages.loanType};}
-  if (!f.occupation) {return {field: 'occupation', message: messages.occupation};}
-  const amount = Number(f.amount);
-  if (!(amount >= p.min_amount && amount <= p.max_amount)) {return {field: 'amount', message: `Enter an amount from ${inr(p.min_amount)} to ${inr(p.max_amount)}`};}
-  return p.tenures.includes(f.tenure) ? null : {field: 'tenure', message: messages.tenure};
+  return !p ? {field: 'loanType', message: messages.loanType}
+    : !(f.amount >= p.min_amount && f.amount <= p.max_amount) ? {field: 'amount', message: `Enter an amount from ${inr(p.min_amount)} to ${inr(p.max_amount)}`}
+    : !p.tenures.includes(f.tenure) ? {field: 'tenure', message: messages.tenure} : null;
 };
-/** PAN, Aadhaar and bank details may be left out, and so may the state unless an offer asks for it. What is given must be right. */
-const personProblem = (f: Fields, can: Choices, consent: boolean): Problem | null => {
-  const bank = !!f.account || !!f.ifsc;
-  return !f.name.trim() ? {field: 'name', message: messages.name}
-    : !isEmail(f.email.trim()) ? {field: 'email', message: messages.email}
+const loanProblem = (f: Fields, can: Choices): Problem | null =>
+  !f.occupation ? {field: 'occupation', message: messages.occupation}
     : !(Number(f.income) > 0) ? {field: 'income', message: messages.income}
-    : !f.purpose.trim() ? {field: 'purpose', message: messages.purpose}
-    : (f.state || can.stateNeeded) && !can.states.includes(f.state) ? {field: 'state', message: messages.state}
-    : f.pan && !isPan(f.pan) ? {field: 'pan', message: messages.pan}
+    : !can.states.includes(f.state) ? {field: 'state', message: messages.state} : limitProblem(f, can);
+/** All of these may be left out. What is given must be right. */
+const otherProblem = (f: Fields, consent: boolean): Problem | null => {
+  const bank = !!f.account || !!f.ifsc;
+  return f.pan && !isPan(f.pan) ? {field: 'pan', message: messages.pan}
     : f.aadhaar && !isAadhaar(f.aadhaar) ? {field: 'aadhaar', message: messages.aadhaar}
     : bank && !isAccountNumber(f.account) ? {field: 'account', message: messages.account}
     : bank && !isIfsc(f.ifsc) ? {field: 'ifsc', message: messages.ifsc}
     : !consent ? {field: 'consent', message: messages.consent} : null;
 };
 
-/** Null when the server could not say. */
-const hasEnded = async (offerId: string): Promise<boolean | null> => {
-  try {await getLoanOffer(offerId); return false;} catch (e) {return e instanceof ApiError && e.status === 409 ? true : null;}
+/** Whether the chosen offer or lender can no longer be used. Null when the server could not say. */
+const isGone = async (c: Choice, f: Fields): Promise<boolean | null> => {
+  try {
+    if (c.type === 'lender') {return !(await getLoanLenders(f.loanType, f.state)).some(x => x.id === c.lender.id);}
+    if (c.type === 'offer') {await getLoanOffer(c.offer.id);}
+    return false;
+  } catch (e) {return c.type === 'offer' && e instanceof ApiError && e.status === 409 ? true : null;}
 };
+const choiceBody = (c: Choice) => (c.type === 'offer' ? {offer_id: c.offer.id} : c.type === 'lender' ? {lender_id: c.lender.id} : {});
 
 export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
-  const offer = route.params?.offer;
+  // Someone who starts from an offer has chosen already, so the step with the lenders is left out.
+  const [offer] = useState(route.params?.offer);
+  const picked = route.params?.picked;
   const dispatch = useAppDispatch();
   const toast = useToast();
-  const user = useAppSelector(s => s.auth);
   const [form, setForm] = useState<LoanForm | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [step, setStep] = useState<'loan' | 'person'>('loan');
-  // PAN, Aadhaar and bank details live only here and are gone when the screen closes.
-  const [f, setF] = useState<Fields>({...EMPTY, name: user.name, email: user.email, ...(offer ? offerFields(offer) : {})});
+  const [step, setStep] = useState<Step>('loan');
+  const [f, setF] = useState<Fields>({...EMPTY, ...(offer ? offerFields(offer) : {})});
+  const [choice, setChoice] = useState<Choice>(offer ? {type: 'offer', offer} : ANY);
   const [consent, setConsent] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
+  const opened = useRef(false);
+  const fields = useRef(f);
+  fields.current = f;
+  const found = useChoices({loanType: f.loanType, state: f.state, occupation: f.occupation, income: Number(f.income)}, step === 'lender');
 
   const load = useCallback(async () => {
     setLoadError(null);
     try {setForm(await getLoanForm());} catch (e) {setLoadError((e as Error).message || messages.unknown);}
   }, []);
   useEffect(() => {load();}, [load]);
+  useFocusEffect(useCallback(() => {opened.current = false;}, []));
 
-  usePreventRemove(step === 'person', ({data}) => {
-    // Only Back returns to the first step. Going to My Loans or signing out leaves the form.
+  /** The user agrees to share with one choice only, so another choice needs a new consent. */
+  const choose = useCallback((c: Choice) => {setChoice(c); setConsent(false); setProblem(null);}, []);
+  // An offer comes back from its details.
+  useEffect(() => {
+    if (!picked) {return;}
+    // Used once, so that the same offer can be picked again later.
+    navigation.setParams({picked: undefined});
+    choose({type: 'offer', offer: picked});
+    // Its limits can have changed since the list was read.
+    if (fitsOffer(picked, fields.current.amount, fields.current.tenure)) {setStep('other');} else {setProblem({field: null, message: messages.offerLimits});}
+  }, [picked, choose, navigation]);
+
+  usePreventRemove(step !== 'loan', ({data}) => {
+    // Only Back returns to the step before. Going to My Loans or signing out leaves the form.
     if (data.action.type !== 'GO_BACK' && data.action.type !== 'POP') {navigation.dispatch(data.action); return;}
     // An application that is on its way cannot be taken back.
-    if (!busy.current) {setProblem(null); setStep('loan');}
+    if (!busy.current) {setProblem(null); setStep(step === 'other' && !offer ? 'lender' : 'loan');}
   });
 
-  const set = (patch: Partial<Fields>) => {setF(now => ({...now, ...patch})); setProblem(null);};
+  const set = (patch: Partial<Fields>) => {
+    setF(now => ({...now, ...patch}));
+    setProblem(null);
+    if (offer) {return;}
+    const other = (key: keyof Fields) => key in patch && patch[key] !== f[key];
+    // Lenders differ by loan type and state, and offers also by occupation and income, so the choice does not carry over.
+    if (other('loanType') || other('state') || (choice.type === 'offer' && (other('occupation') || other('income')))) {choose(ANY);}
+  };
   const errorOf = (field: Problem['field']) => (problem?.field === field ? problem.message : null);
-  const field = (key: Exclude<keyof Fields, 'tenure'>, clean: (v: string) => string = v => v) =>
+  const field = (key: Exclude<keyof Fields, 'tenure' | 'amount'>, clean: (v: string) => string = v => v) =>
     ({value: f[key], onChangeText: (v: string) => set({[key]: clean(v)}), error: errorOf(key)});
 
   if (!form) {
@@ -105,24 +136,35 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
   const can = choicesOf(form, offer);
   const product = can.products.find(p => p.loan_type === f.loanType);
   // Limits and tenures differ by loan type, so what was chosen for another type does not carry over.
-  const pickType = (loanType: string) => {if (loanType !== f.loanType) {set({loanType, amount: '', tenure: 0});}};
-  const next = () => {
-    const wrong = loanProblem(f, can);
+  const pickType = (loanType: string) => {if (loanType !== f.loanType) {set({loanType, amount: form.products.find(p => p.loan_type === loanType)?.min_amount ?? 0, tenure: 0});}};
+  const toNext = () => {
+    const wrong = unsaved ? {field: null, message: messages.profileUnsaved} : profileBlocks(form) ? {field: null, message: messages.profileFirst} : loanProblem(f, can);
     setProblem(wrong);
-    if (!wrong) {setStep('person');}
+    if (!wrong) {setStep(offer ? 'other' : 'lender');}
+  };
+  const toOther = () => {
+    const wrong = choice.type !== 'offer' ? limitProblem(f, can) : fitsOffer(choice.offer, f.amount, f.tenure) ? null : {field: null, message: messages.offerLimits};
+    setProblem(wrong);
+    if (!wrong) {setStep('other');}
+  };
+  const openOffer = (o: LoanOffer) => {
+    // A quick second tap must not count twice.
+    if (opened.current) {return;}
+    opened.current = true;
+    tapLoanOffer(o.id);
+    navigation.navigate('LoanOffer', {id: o.id, choosing: true});
   };
   const send = async () => {
     if (busy.current) {return;}
-    const wrong = personProblem(f, can, consent);
+    const wrong = otherProblem(f, consent);
     setProblem(wrong);
     if (wrong) {return;}
     busy.current = true; setSending(true);
     try {
       const made = await submitLoan({
-        ...(offer ? {offer_id: offer.id} : {}),
-        loan_type: f.loanType, occupation: f.occupation, amount: Number(f.amount), tenure: f.tenure,
-        name: f.name.trim(), email: f.email.trim(), monthly_income: Number(f.income), purpose: f.purpose.trim(), consent: true,
-        ...(f.city.trim() ? {city: f.city.trim()} : {}), ...(f.state ? {state: f.state} : {}),
+        ...choiceBody(choice),
+        loan_type: f.loanType, occupation: f.occupation, amount: f.amount, tenure: f.tenure, monthly_income: Number(f.income), state: f.state, consent: true,
+        ...(f.purpose.trim() ? {purpose: f.purpose.trim()} : {}), ...(f.city.trim() ? {city: f.city.trim()} : {}),
         ...(f.pan ? {pan: f.pan} : {}), ...(f.aadhaar ? {aadhaar: f.aadhaar} : {}),
         ...(f.bankName.trim() ? {bank_name: f.bankName.trim()} : {}), ...(f.account ? {account_number: f.account, ifsc: f.ifsc} : {}),
       });
@@ -132,11 +174,12 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
     } catch (e) {
       const message = (e as Error).message || messages.unknown;
       if (e instanceof ApiError && e.status === 409) {
-        // With an offer, 409 can also mean that the offer has ended. Only the offer itself can tell.
-        const ended = offer ? await hasEnded(offer.id) : false;
-        if (ended) {toast(message); navigation.popTo('Money'); return;}
+        // 409 can mean that an application is open, or that the offer or the lender is gone. Only reading them again can tell.
+        const gone = await isGone(choice, f);
+        if (gone && offer) {toast(message); navigation.popTo('Money'); return;}
         // One open application per loan type. This also covers an earlier try whose answer was lost.
-        if (ended === false) {toast(message); navigation.replace('MyLoans'); return;}
+        if (gone === false) {toast(message); navigation.replace('MyLoans'); return;}
+        if (gone) {choose(ANY); setStep('lender');}
       }
       setProblem({field: null, message});
     } finally {
@@ -144,70 +187,73 @@ export const LoanScreen = ({navigation, route}: ScreenProps<'Loan'>) => {
     }
   };
 
+  const goesTo = choice.type === 'offer' ? choice.offer.lender.name : choice.type === 'lender' ? choice.lender.name : null;
+  const loanTypes = form.loan_types.filter(x => form.products.some(p => p.loan_type === x));
   const typed = f.state.trim().toLowerCase();
-  // An offer needs a state and often covers only a few, so those are listed before anything is typed.
-  const states = (typed || can.stateNeeded) && !can.states.includes(f.state) ? can.states.filter(s => s.toLowerCase().includes(typed)).slice(0, MAX_STATES) : [];
-  const stateField = (
-    <>
-      <FormField label="State" placeholder="Type to search" autoCorrect={false} {...field('state')} />
-      {states.map(s => <ListItem key={s} title={s} right={<View />} onPress={() => set({state: s})} />)}
-    </>
-  );
+  const states = can.states.includes(f.state) ? [] : can.states.filter(s => s.toLowerCase().includes(typed)).slice(0, MAX_STATES);
+  const wrongText = problem ? <Text color="bad">{problem.message}</Text> : null;
 
   return (
-    <ScreenLayout key={step} title="Apply for a loan" onBack={() => navigation.goBack()}>
-      <ProgressBar pct={step === 'loan' ? 50 : 100} />
+    <ScreenLayout key={step} title={step === 'lender' ? 'Choose a lender' : 'Apply for a loan'} onBack={() => navigation.goBack()}>
+      <ProgressBar pct={step === 'other' ? 100 : offer ? 50 : step === 'loan' ? 33 : 66} />
       {step === 'loan' ? (
         <>
           {form.enabled ? null : <Card><Text color="warn">Loan applications are closed right now. Please check again later.</Text></Card>}
+          <LoanProfileBox form={form} onUnsaved={setUnsaved} onSaved={load} />
+          {loadError ? <ErrorState title="Could not load the form" text={loadError} onRetry={load} /> : null}
           <Card>
-            {offer ? <><Row label="Lender" value={offer.lender.name} /><Row label="Loan type" value={offer.loan_type} /></> : (
-              <>
-                <Text variant="small" color="muted">Loan type</Text>
-                <ChipRow scroll={false} options={form.loan_types.filter(x => form.products.some(p => p.loan_type === x))} value={f.loanType} onChange={pickType} />
-              </>
-            )}
             <Text variant="small" color="muted">Occupation</Text>
             <ChipRow scroll={false} options={can.occupations} value={f.occupation} onChange={occupation => set({occupation})} />
+            <FormField label="Monthly income" keyboardType="number-pad" {...field('income', digits)} />
+            <FormField label="State" placeholder="Type to search" autoCorrect={false} {...field('state')} />
+            {states.map(s => <ListItem key={s} title={s} right={<View />} onPress={() => set({state: s})} />)}
           </Card>
-          {product ? (
-            <Card>
-              <FormField label="Loan amount" keyboardType="number-pad" {...field('amount', digits)} />
-              <Text variant="small" color="muted">From {inr(product.min_amount)} to {inr(product.max_amount)}</Text>
-              <Text variant="small" color="muted">Tenure</Text>
-              <ChipRow scroll={false} options={product.tenures.map(months)} value={f.tenure ? months(f.tenure) : ''} onChange={v => set({tenure: parseInt(v, 10)})} />
-            </Card>
-          ) : null}
+          <Card>
+            {offer ? <><Row label="Lender" value={offer.lender.name} /><Row label="Loan type" value={loanTypeName(offer.loan_type)} /></> : (
+              <>
+                <Text variant="small" color="muted">Loan type</Text>
+                <ChipRow scroll={false} options={loanTypes.map(loanTypeName)} value={loanTypeName(f.loanType)} onChange={v => pickType(loanTypes.find(x => loanTypeName(x) === v)!)} />
+              </>
+            )}
+            {product ? (
+              <>
+                <Row label="Loan amount" value={inr(f.amount)} tone="copperHi" />
+                <Slider label="Loan amount" value={f.amount} min={product.min_amount} max={product.max_amount} onChange={amount => set({amount})} />
+                <Text variant="small" color="muted">From {inr(product.min_amount)} to {inr(product.max_amount)}</Text>
+                <Text variant="small" color="muted">Tenure</Text>
+                <ChipRow scroll={false} options={product.tenures.map(months)} value={f.tenure ? months(f.tenure) : ''} onChange={v => set({tenure: parseInt(v, 10)})} />
+              </>
+            ) : null}
+          </Card>
           {form.note ? <Text variant="small" color="muted">{form.note}</Text> : null}
-          {problem ? <Text color="bad">{problem.message}</Text> : null}
-          <Button label="Continue" disabled={!form.enabled} onPress={next} />
+          {wrongText}
+          <Button label={offer ? 'Continue' : 'View lenders'} disabled={!form.enabled} onPress={toNext} />
+        </>
+      ) : step === 'lender' ? (
+        <>
+          <LoanChoices found={found} choice={choice} rate={product?.rate} amount={f.amount} tenure={f.tenure} onPick={choose} onOpen={openOffer} onFit={(amount, tenure) => set({amount, tenure})} />
+          {wrongText}
+          <Button label="Continue" onPress={toOther} />
         </>
       ) : (
         <>
-          <Card>
-            <Text variant="title">Your details</Text>
-            <FormField label="Full name" {...field('name')} />
-            <FormField label="Email" keyboardType="email-address" autoCapitalize="none" {...field('email')} />
-            <FormField label="Monthly income" keyboardType="number-pad" {...field('income', digits)} />
-            <FormField label="Purpose of the loan" {...field('purpose')} />
-            {offer ? stateField : null}
-          </Card>
-          <Card>
+        {/* Comment this code for temprory In future we can add this code back for optional details and bank account */}
+          {/* <Card>
             <Text variant="title">Optional details</Text>
+            <FormField label="Purpose of the loan" {...field('purpose')} />
             <FormField label="City" {...field('city')} />
-            {offer ? null : stateField}
             <FormField label="PAN" autoCapitalize="characters" autoCorrect={false} maxLength={10} {...field('pan', v => v.trim().toUpperCase())} />
             <FormField label="Aadhaar number" keyboardType="number-pad" maxLength={12} {...field('aadhaar', digits)} />
-          </Card>
-          <Card>
+          </Card> */}
+          {/* <Card>
             <Text variant="title">Bank account (optional)</Text>
             <FormField label="Bank name" {...field('bankName')} />
             <FormField label="Account number" keyboardType="number-pad" maxLength={18} {...field('account', digits)} />
             <FormField label="IFSC" autoCapitalize="characters" autoCorrect={false} maxLength={11} {...field('ifsc', v => v.trim().toUpperCase())} />
-          </Card>
-          {offer ? <Text>Your application goes to {offer.lender.name} first. If they can't take it, KAMALO may send it to another partner lender.</Text> : null}
+          </Card> */}
+          {goesTo ? <Text>Your application goes only to {goesTo}.</Text> : null}
           <Card><ListItem title={form.consent} toggle={consent} onPress={() => {setConsent(!consent); setProblem(null);}} /></Card>
-          {problem ? <Text color="bad">{problem.message}</Text> : null}
+          {wrongText}
           <Button label="Submit application" loading={sending} onPress={send} />
         </>
       )}
@@ -234,9 +280,9 @@ const Stepper = ({at}: {at: number}) => (
 const ApprovedTerms = ({terms: x}: {terms: LoanTerms}) => (
   <>
     <Row label="Loan approved amount" value={inr(x.amount)} />
-    <Row label="Tenure" value={months(x.tenure)} />
+    {x.tenure ? <Row label="Tenure" value={months(x.tenure)} /> : null}
     <Row label="Interest rate" value={`${x.rate}% a year`} />
-    <Row label="EMI" value={inr(x.emi)} tone="copperHi" />
+    {x.emi ? <Row label="EMI" value={inr(x.emi)} tone="copperHi" /> : null}
     {typeof x.apr === 'number' ? <Row label="APR" value={`${x.apr}%`} /> : null}
     {typeof x.fee === 'number' ? <Row label="Processing fee" value={money(x.fee)} /> : null}
   </>
@@ -245,19 +291,20 @@ const ApprovedTerms = ({terms: x}: {terms: LoanTerms}) => (
 const ApplicationCard = ({a, onOpen, children}: {a: LoanApplication; onOpen?: () => void; children?: React.ReactNode}) => {
   const status = SHOWN[a.status] ?? a.status;
   const at = STAGES.indexOf(status);
-  const lender = a.terms?.lender || a.lender;
+  const lender = a.terms?.lender;
   return (
     <Card>
-      <ListItem icon="money" tone="violet" title={a.loan_type} sub={a.id} onPress={onOpen} />
+      <ListItem icon="money" tone="violet" title={loanTypeName(a.loan_type)} sub={a.id} onPress={onOpen} />
       {at >= 0 ? <Stepper at={at} /> : <View style={styles.badge}><Badge label={status} tone={BADGE_TONE[status]} /></View>}
-      {lender ? <Row label="Lender" value={lender} /> : null}
+      {a.lender ? <Text color="muted">Sent to {a.lender}</Text> : null}
+      {lender && lender !== a.lender ? <Row label="Lender" value={lender} /> : null}
       {a.terms ? <ApprovedTerms terms={a.terms} /> : (
         <>
           <Row label="Loan applied amount" value={inr(a.amount)} />
           <Row label="Loan approved amount" value={typeof a.approved_amount === 'number' ? inr(a.approved_amount) : 'Pending'} />
-          <Row label="Tenure" value={months(a.tenure)} />
+          {a.tenure ? <Row label="Tenure" value={months(a.tenure)} /> : null}
           <Row label="Interest rate (indicative)" value={`${a.rate}% a year`} />
-          <Row label="EMI (indicative)" value={inr(a.emi)} tone="copperHi" />
+          {a.emi ? <Row label="EMI (indicative)" value={inr(a.emi)} tone="copperHi" /> : null}
         </>
       )}
       {children}

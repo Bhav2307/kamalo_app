@@ -5,16 +5,19 @@ export interface LoanFormProduct {loan_type: string; min_amount: number; max_amo
 export interface LoanForm {
   enabled: boolean; loan_types: string[]; occupations: string[]; products: LoanFormProduct[]; states: string[];
   consent: string; fee: number; coins_back: number; note?: string;
+  /** Which of name, email, dob and gender the user's profile lacks. */ missing?: string[]; genders?: string[];
 }
-/** PAN, Aadhaar and bank details go straight to the server. Never put this in the store or in a thunk argument. */
+/** The server takes the name, phone and email from the profile. PAN, Aadhaar and bank details go straight to the server. Never put this in the store or in a thunk argument. */
 export interface LoanApplicationBody {
+  /** Set when the user chose a lender. Never together with `offer_id`. */ lender_id?: string;
   /** Set when the user applies through a lender's offer. */ offer_id?: string;
-  loan_type: string; occupation: string; amount: number; tenure: number;
-  name: string; email: string; monthly_income: number; purpose: string; consent: true;
-  city?: string; state?: string; pan?: string; aadhaar?: string; bank_name?: string; account_number?: string; ifsc?: string;
+  loan_type: string; occupation: string; amount: number; tenure: number; monthly_income: number; state: string; consent: true;
+  purpose?: string; city?: string; pan?: string; aadhaar?: string; bank_name?: string; account_number?: string; ifsc?: string;
 }
 export interface LoanTerms {amount: number; rate: number; tenure: number; emi: number; apr?: number | null; fee?: number | null; lender?: string | null}
 type Maybe<T> = T | null;
+/** A lender the user can choose in the form. */
+export interface LoanLender {id: string; name: string; /** Such as NBFC. */ type?: Maybe<string>; rbi_registration?: Maybe<string>; city?: Maybe<string>}
 /** An offer of one lender. Anything that is optional for the lender can be null or empty. */
 export interface LoanOffer {
   id: string; title: string; tag?: Maybe<string>; loan_type: string; lender: {name: string; rbi_registration?: Maybe<string>};
@@ -29,6 +32,7 @@ export interface LoanOffer {
   cooling_days?: Maybe<number>; kfs_url?: Maybe<string>;
 }
 export interface LoanApplication {
+  /** `tenure` and `emi` are 0 when the user gave no tenure. */
   id: string; loan_type: string; occupation: string; amount: number; tenure: number; emi: number; rate: number;
   approved_amount: number | null; status: string; verification?: string; applied_at: string;
   /** The lender's name. Null when the application is open to every lender. */ lender?: string | null;

@@ -94,8 +94,13 @@ export const endpoints = {
   loanApplication: (id: string) => `/v1/lending/loan-applications/${encodeURIComponent(id)}`,
   /** Offers of single lenders. The answer holds at most 100, newest first. */
   loanOffers: '/v1/lending/loan-offers',
+  /** Only those the user could take. */
+  loanOffersFor: (f: {loan_type: string; state: string; occupation: string; monthly_income: number}) =>
+    `/v1/lending/loan-offers?${Object.entries(f).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`,
   loanOffer: (id: string) => `/v1/lending/loan-offers/${encodeURIComponent(id)}`,
   loanOfferTap: (id: string) => `/v1/lending/loan-offers/${encodeURIComponent(id)}/tap`,
+  /** The lenders that take this loan type in this state. The server needs both. */
+  loanLenders: (loanType: string, state: string) => `/v1/lending/loan-lenders?loan_type=${encodeURIComponent(loanType)}&state=${encodeURIComponent(state)}`,
   fundingRequest: '/v1/lending/funding-requests',
   myShop: '/v1/merchants/me',
   shopOffer: (id: string) => `/v1/merchants/offers/${encodeURIComponent(id)}`,
