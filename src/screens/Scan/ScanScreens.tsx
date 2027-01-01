@@ -8,6 +8,7 @@ import {ScreenLayout} from '../../components/templates/ScreenLayout';
 import {useToast} from '../../hooks';
 import type {ScreenProps} from '../../navigation/types';
 import {Payee, recentPayees, resolveQr, resolveVpa} from '../../features/upi/api';
+import {isKamaloQr, resolveKamaloQr} from '../../features/vendor/api';
 import {colors, radius, size, space} from '../../theme';
 import {copy} from '../../utils/clipboard';
 import {fmt, inr} from '../../utils/format';
@@ -34,6 +35,14 @@ export const ScannerScreen = ({navigation}: ScreenProps<'Scanner'>) => {
   const read = async (text: string) => {
     if (handled.current) {return;}
     handled.current = true;
+    if (isKamaloQr(text)) {
+      try {
+        const p = await resolveKamaloQr(text);
+        if (p.type === 'vendor' && p.active) {navigation.navigate('VendorPay', {id: p.id, name: p.name, scanned: true, phone: p.phone, amount: p.amount}); return;}
+        navigation.navigate('QrResult', {text, problem: p.type === 'vendor' ? messages.vendorClosed : messages.qrNotShop});
+      } catch (e) {navigation.navigate('QrResult', {text, problem: (e as Error).message});}
+      return;
+    }
     // The server reads the code first. If it cannot, the app reads it itself.
     const payee = await resolveQr(text);
     const upi = payee ? {pa: payee.pa, pn: payee.pn || payee.pa, ...(payee.amount_locked && payee.amount ? {am: payee.amount} : {}), ...(payee.note ? {tn: payee.note} : {}), ...(payee.mc ? {mc: payee.mc} : {}), ...checked(payee)} : parseUpiQr(text);
@@ -57,13 +66,13 @@ export const ScannerScreen = ({navigation}: ScreenProps<'Scanner'>) => {
 
 export const QrResultScreen = ({navigation, route}: ScreenProps<'QrResult'>) => {
   const toast = useToast();
-  const {text} = route.params;
+  const {text, problem} = route.params;
   const link = /^https?:\/\//i.test(text);
   return (
-    <ScreenLayout title={link ? 'Link QR' : 'QR text'} onBack={() => navigation.goBack()}>
-      <Card><Text>{text}</Text><Text variant="small" color="muted">This is not a UPI payment code.</Text></Card>
-      <Button variant="ghost" label="Copy" onPress={() => {copy(text); toast('Copied');}} />
-      {link ? <Button variant="ghost" label="Open link" onPress={() => Linking.openURL(text)} /> : null}
+    <ScreenLayout title={problem ? 'KAMALO QR' : link ? 'Link QR' : 'QR text'} onBack={() => navigation.goBack()}>
+      {problem ? <Card><Text>{problem}</Text></Card> : <><Card><Text>{text}</Text><Text variant="small" color="muted">This is not a UPI payment code.</Text></Card>
+      <Button variant="ghost" label="Copy" onPress={() => {copy(text); toast('Copied');}} /></>}
+      {link && !problem ? <Button variant="ghost" label="Open link" onPress={() => Linking.openURL(text)} /> : null}
       <Button label="Scan again" onPress={() => navigation.goBack()} />
     </ScreenLayout>
   );

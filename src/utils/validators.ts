@@ -8,6 +8,11 @@ export const referralCode = (v: string): string => {
   return (named?.[1] ?? typed.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop() ?? '').replace(/[^a-z0-9_-]/gi, '').toUpperCase();
 };
 export const isPan = (v: string): boolean => /^[A-Z]{5}\d{4}[A-Z]$/.test(v.toUpperCase());
+export const isAadhaarEnd = (v: string): boolean => /^\d{4}$/.test(v);
+export const isGstin = (v: string): boolean => /^[0-9A-Z]{15}$/.test(v.toUpperCase());
+/** What a shop may pay KAMALO, in percent. */
+export const COMMISSION = {min: 3, max: 100};
+export const isCommission = (v: string): boolean => /^\d+(\.\d{1,2})?$/.test(v) && Number(v) >= COMMISSION.min && Number(v) <= COMMISSION.max;
 export const isAadhaar = (v: string): boolean => /^\d{12}$/.test(v);
 /** The 5th character of an IFSC is always zero. */
 export const isIfsc = (v: string): boolean => /^[A-Z]{4}0[A-Z0-9]{6}$/.test(v.toUpperCase());
@@ -143,6 +148,14 @@ export const messages = {
   spinUnknown: 'We could not confirm this spin. Check your past rewards before you spin again.',
   cardUnknown: 'We could not confirm this. Try again: the card will not be paid twice.',
   ticket: 'Add a few more details (at least 10 characters)',
+  ownerName: 'Enter the name of the owner',
+  city: 'Enter your city',
+  commission: `Enter a commission from ${COMMISSION.min} to ${COMMISSION.max}`,
+  aadhaarEnd: 'Enter the last 4 digits of your Aadhaar number',
+  gstin: 'A GSTIN has 15 letters and numbers',
+  withdrawUnknown: 'We could not confirm this withdrawal. Check your balance and withdrawals before you try again.',
+  vendorClosed: 'This shop is not taking payments right now.',
+  qrNotShop: 'This KAMALO code does not belong to a shop, so it cannot be paid here.',
   shopUpi: 'UPI ID looks like name@bank',
 } as const;
 

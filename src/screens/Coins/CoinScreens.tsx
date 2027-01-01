@@ -18,7 +18,7 @@ import {daysTo, LIFE_DAYS, planBurn, RULES, SILVER} from '../../utils/rules';
 const KIND = {earn: 'Earned', bonus: 'Bonus', burn: 'Used', expire: 'Expired'} as const;
 
 const EntryRow = memo(({entry: e}: {entry: LedgerEntry}) => (
-  <ListItem left={<IconBox name={e.coins > 0 ? 'plus' : 'clock'} tone={e.coins > 0 ? 'good' : 'rose'} s={size.back} />} title={e.desc} sub={`${KIND[e.kind]} · ${fmtDateTime(e.ts)}`}
+  <ListItem left={<IconBox name={e.coins > 0 ? 'plus' : 'clock'} tone={e.coins > 0 ? 'good' : 'rose'} s={size.back} />} title={e.desc} sub={`${KIND[e.kind]}${e.referral ? ' · Referral' : ''} · ${fmtDateTime(e.ts)}`}
     right={<Text variant="title" color={e.coins > 0 ? 'good' : 'rose'}>{e.coins > 0 ? '+' : ''}{fmt(e.coins)}</Text>} />
 ));
 const LotRow = memo(({lot: l, first}: {lot: Lot; first: boolean}) => (

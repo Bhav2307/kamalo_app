@@ -18,6 +18,19 @@ export const endpoints = {
   hyperkycStart: '/v1/kyc/hyperverge/start',
   hyperkycVerify: '/v1/kyc/hyperverge/verify',
   merchants: '/v1/merchants',
+  /** Shops that customers pay through KAMALO. `merchants` is the older shop page of "Start my business", which takes no payments. */
+  vendors: '/v1/vendors',
+  myVendor: '/v1/vendors/me',
+  vendorKyc: '/v1/vendors/me/kyc',
+  vendorWithdraw: '/v1/vendors/me/withdrawals',
+  vendorQr: '/v1/qr/me?type=vendor',
+  vendor: (id: string) => `/v1/vendors/${encodeURIComponent(id)}`,
+  findVendors: (city: string, category: string) => {
+    const query = Object.entries({city, category}).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+    return `/v1/vendors${query ? `?${query}` : ''}`;
+  },
+  /** KAMALO's own QR codes. `qrResolve` reads those of UPI. */
+  kamaloQr: '/v1/qr/resolve',
   liveness: '/v1/kyc/liveness',
   /** The Zokudo prepaid card. The server's /cards is a different card, which the app does not use. */
   prepaid: '/v1/wallet/prepaid',

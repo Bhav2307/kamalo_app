@@ -11,7 +11,7 @@ export type NotifCat = 'offers' | 'coins' | 'payments' | 'auto';
 export type PayMethod = 'UPI' | 'KAMALO Wallet' | 'Card' | 'Netbanking';
 
 export interface Lot { id: string; amt: number; left: number; earned: number; exp: number; src: string }
-export interface LedgerEntry { id: string; ts: number; kind: LedgerKind; coins: number; desc: string; lots: {id: string; used: number}[] }
+export interface LedgerEntry { id: string; ts: number; kind: LedgerKind; coins: number; desc: string; lots: {id: string; used: number}[]; /** The Coins came from people the user invited. */ referral?: true }
 export interface Ledger { lots: Lot[]; entries: LedgerEntry[] }
 
 export interface Transaction {

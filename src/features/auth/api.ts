@@ -97,4 +97,7 @@ interface OnboardingResult {user: ServerUser}
 export const updateProfile = (patch: ProfilePatch & {lang?: string; prefs?: Partial<AuthUser['prefs']>}) => api.put(endpoints.profile, patch);
 export const finishOnboardingRemote = (b: {name: string; lang: string; interests: string[]}) => api.post<OnboardingResult>(endpoints.onboarding, b);
 export const logoutRemote = () => api.post(endpoints.logout);
-export const getReferral = () => api.get<{code: string; joined: number; url?: string; share_text?: string; links?: {title: string; url: string}[]}>(endpoints.referral);
+interface Referral {code: string; joined: number; url?: string; share_text?: string; links?: {title: string; url: string}[]}
+export const getReferral = () => api.get<Referral>(endpoints.referral);
+/** The server's own link. Without one it is made from the configured address. Empty when there is neither. */
+export const referralLink = (r: Referral | null, base: string, code: string): string => r?.url || r?.links?.[0]?.url || (base && code ? `${base}/${code}` : '');

@@ -25,7 +25,8 @@ const resolve = async (p: Purchase): Promise<Record<string, unknown>> => {
 };
 
 export interface Quote {
-  title?: string; amount: number; platform_fee?: number; fee_gst?: number; total: number; coins_to_earn?: number;
+  title?: string; /** What a shop's bill was before `instant_discount`. Other payments have neither. */ bill?: number; instant_discount?: number;
+  amount: number; platform_fee?: number; fee_gst?: number; total: number; coins_to_earn?: number;
   coin_offer?: {coins: number; discount: number} | null; methods?: {id: string; label: string}[];
   wallet?: {active: boolean; balance: number};
 }

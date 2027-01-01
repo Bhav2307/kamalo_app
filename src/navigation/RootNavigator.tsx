@@ -43,6 +43,8 @@ import * as H from '../screens/Travel/HotelScreens';
 import {TravelHomeScreen} from '../screens/Travel/TravelHomeScreen';
 import {TravelReviewScreen} from '../screens/Travel/TravelReviewScreen';
 import * as Tr from '../screens/Travel/TripScreens';
+import {MyShopScreen} from '../screens/Vendor/MyShopScreen';
+import {VendorPayScreen, VendorsScreen} from '../screens/Vendor/VendorScreens';
 import * as W from '../screens/Wallet/WalletScreens';
 import {colors} from '../theme';
 import type {RootParams, TabParams} from './types';
@@ -85,6 +87,7 @@ const screens = {
   Hunt: HuntScreen, HuntRewards: HuntRewardsScreen, HuntLeaders: HuntLeadersScreen,
   Help: Su.HelpScreen, Chat: Su.ChatScreen, TicketForm: Su.TicketFormScreen, Tickets: Su.TicketsScreen,
   Kyc: KycScreen, Wallet: W.WalletScreen, Card: Cd.CardScreen, CardRegister: Cd.CardRegisterScreen, CardLoads: Cd.CardLoadsScreen, CardTransactions: Cm.CardTransactionsScreen, CardPhysical: Cp.CardPhysicalScreen, CardUpi: Cu.CardUpiScreen, Money: M.MoneyScreen, Loan: L.LoanScreen, LoanOffer: Lo.LoanOfferScreen, MyLoans: L.MyLoansScreen, LoanDetails: L.LoanDetailsScreen, RaiseFunds: M.RaiseFundsScreen, Business: BusinessScreen,
+  MyShop: MyShopScreen, Vendors: VendorsScreen, VendorPay: VendorPayScreen,
   DigitalGold: G.DigitalGoldScreen, GoldRegister: G.GoldRegisterScreen, GoldInfo: GoldInfoScreen, GoldTrade: Gt.GoldTradeScreen, GoldReceipt: Gt.GoldReceiptScreen, GoldHistory: Gt.GoldHistoryScreen,
   GoldCoins: Gd.GoldCoinsScreen, CoinCheckout: Gd.CoinCheckoutScreen, CoinOrder: Gd.CoinOrderScreen, CoinOrders: Gd.CoinOrdersScreen, GoldAddresses: Ga.GoldAddressesScreen, GoldAddressForm: Ga.GoldAddressFormScreen,
   Bills: B.BillsScreen, BillPay: B.BillPayScreen, AutoSetup: Auto.AutoSetupScreen, AutoApprove: Auto.AutoApproveScreen, AutoWaiting: Auto.AutoWaitingScreen, MandateDetails: Auto.MandateDetailsScreen,

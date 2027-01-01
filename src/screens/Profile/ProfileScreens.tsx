@@ -8,11 +8,12 @@ import {SheetLayout} from '../../components/templates/SheetLayout';
 import type {RootState} from '../../app/store';
 import {DateTimeField} from '../../components/organisms/DateTimePicker';
 import {APP_SETTINGS, DOB_START, GENDERS, LANGUAGES} from '../../data/catalog';
-import {getReferral} from '../../features/auth/api';
+import {getReferral, referralLink} from '../../features/auth/api';
 import type {AuthState, ProfilePatch} from '../../features/auth/types';
 import {changeLang, logoutUser, saveProfileFields} from '../../features/auth/thunks';
 import {selectCardLine} from '../../features/card/selectors';
 import {loadPrepaid} from '../../features/card/thunks';
+import {syncReferral} from '../../features/sync/thunks';
 import {isOrder} from '../../features/orders/selectors';
 import {noticeActions} from '../../features/notifications/slice';
 import {selectCoins} from '../../features/rewards/selectors';
@@ -24,7 +25,7 @@ import {fmt, fromIsoDate, isoDate} from '../../utils/format';
 import {hasSilver, silverPct} from '../../utils/rules';
 import {Lang} from '../../types/models';
 
-type Link = 'Travel' | 'Bills' | 'DigitalGold' | 'Vouchers' | 'Hunt' | 'ReferSheet' | 'MyTrips' | 'PersonalDetails' | 'Kyc' | 'Language' | 'NotificationSettings' | 'Orders' | 'Transactions' | 'Ledger' | 'Tickets' | 'Wallet' | 'Card' | 'Money' | 'Business' | 'Help' | 'HowCoins';
+type Link = 'Travel' | 'Bills' | 'DigitalGold' | 'Vouchers' | 'Hunt' | 'ReferSheet' | 'MyTrips' | 'PersonalDetails' | 'Kyc' | 'Language' | 'NotificationSettings' | 'Orders' | 'Transactions' | 'Ledger' | 'Tickets' | 'Wallet' | 'Card' | 'Money' | 'Business' | 'MyShop' | 'Help' | 'HowCoins';
 type Sub = string | ((auth: AuthState, state: RootState) => string);
 type Group = [string, [Link & keyof RootParams, string, Sub][]];
 
@@ -45,7 +46,7 @@ const REST: Group[] = [
     ['ReferSheet', 'Refer & Earn', 'Bring people to KAMALO'],
   ]],
   ['Activity', [['Orders', 'My Orders', 'Gift cards, bills, products'], ['MyTrips', 'My trips', 'Bookings, status and vouchers'], ['Transactions', 'Transactions', 'Every payment and refund'], ['Ledger', 'Coin ledger', 'Earned, used and expiring Coins'], ['Tickets', 'My tickets', 'Your support requests']]],
-  ['Money', [['Wallet', 'KAMALO Wallet', a => (a.kyc === 'none' ? 'Not active' : 'Active')], ['Card', 'Prepaid Card', (_, s) => selectCardLine(s)], ['Money', 'Loans and advances', 'Explore options'], ['Business', 'Kamalopreneur', 'Start your business']]],
+  ['Money', [['Wallet', 'KAMALO Wallet', a => (a.kyc === 'none' ? 'Not active' : 'Active')], ['Card', 'Prepaid Card', (_, s) => selectCardLine(s)], ['Money', 'Loans and advances', 'Explore options'], ['Business', 'Kamalopreneur', 'Start your business'], ['MyShop', 'My KAMALO shop', 'Register your shop and take payments']]],
   ['Support', [['Help', 'Help and support', 'FAQs, chat, tickets'], ['HowCoins', 'How Coins work', 'Earning, expiry, Silver and Gold']]],
 ];
 
@@ -192,14 +193,15 @@ export const LanguageScreen = ({navigation}: ScreenProps<'Language'>) => {
 
 const REFER_STEPS = [['send', '1. Share your link'], ['user', '2. Your friend joins'], ['star', '3. You both earn Coins']] as const;
 export const ReferSheet = ({navigation}: ScreenProps<'ReferSheet'>) => {
+  const dispatch = useAppDispatch();
   const toast = useToast();
   const code = useAppSelector(s => s.auth.referralCode);
   const [server, setServer] = useState<{url: string; joined: number; text: string} | null>(null);
   useEffect(() => {
-    getReferral().then(r => setServer({url: r.url || r.links?.[0]?.url || '', joined: r.joined, text: r.share_text ?? ''})).catch(() => {});
-  }, []);
-  const base = APP_SETTINGS.links.referralBase;
-  const link = server?.url || (base && code ? `${base}/${code}` : '');
+    getReferral().then(r => setServer({url: referralLink(r, '', ''), joined: r.joined, text: r.share_text ?? ''})).catch(() => {});
+    dispatch(syncReferral());
+  }, [dispatch]);
+  const link = server?.url || referralLink(null, APP_SETTINGS.links.referralBase, code);
   const share = () => {
     const text = server?.text || APP_SETTINGS.links.shareText;
     // A friend who gets the text must also get the link.
@@ -212,6 +214,7 @@ export const ReferSheet = ({navigation}: ScreenProps<'ReferSheet'>) => {
       {code ? <Row label="Your referral code" value={code} /> : null}
       <Button label="Share" icon="send" disabled={!link} onPress={share} />
       <Button variant="ghost" label="Copy" disabled={!link} onPress={() => {copy(link); toast('Link copied');}} />
+      <Button variant="link" label="See my Coin history" onPress={() => navigation.replace('Ledger')} />
       {REFER_STEPS.map(([icon, title], i) => <ListItem key={title} title={title} left={<Pop index={i * 3}><IconBox name={icon} tone="copper" /></Pop>} />)}
     </SheetLayout>
   );

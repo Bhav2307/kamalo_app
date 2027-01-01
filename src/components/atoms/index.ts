@@ -8,3 +8,4 @@ export * from './Misc';
 export * from './Motion';
 export * from './Slider';
 export * from './Text';
+export * from './QrCode';

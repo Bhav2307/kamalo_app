@@ -2,7 +2,7 @@
  * The brand metal is gold. Its tokens keep their first name, `copper`. */
 export const colors = {
   bg: '#0A1020', surface: '#111C35', surfaceRaised: '#17274A', line: '#1F2F55', lineStrong: 'rgba(255,255,255,0.16)', dotOff: '#2C3C62',
-  text: '#FFFFFF', soft: '#CDD7EA', muted: '#9AA8C2', faint: '#6F7F9F', ink: '#2A1E09', white: '#FFFFFF', cream: '#FDEBC4',
+  text: '#FFFFFF', soft: '#CDD7EA', muted: '#9AA8C2', faint: '#6F7F9F', ink: '#2A1E09', white: '#FFFFFF', /** The dark squares of a QR code. */ qr: '#000000', cream: '#FDEBC4',
   copperHi: '#EDCC8D', copper: '#E9B452', copperLo: '#78633C', copperDot: '#EDCC8D',
   good: '#2FD38B', warn: '#F5A623', bad: '#FF5A4F',
   teal: '#3ED4E0', violet: '#A98BFF', pink: '#FF7EB3', amber: '#F5C04A', sky: '#5AA8FF', lime: '#2FD38B', rose: '#FF6B8B',

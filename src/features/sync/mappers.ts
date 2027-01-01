@@ -36,6 +36,7 @@ export const toLedger = (lots: ServerLot[], entries: ServerLedgerEntry[]): Ledge
     id: e.id, ts: ts(e.at), kind: e.kind === 'burn' || e.kind === 'expire' || e.kind === 'bonus' ? e.kind : e.coins < 0 ? 'burn' : 'earn',
     // The app keeps debits negative. The backend sends the size with the kind.
     coins: e.kind === 'burn' || e.kind === 'expire' || e.coins < 0 ? -Math.abs(e.coins) : Math.abs(e.coins), desc: e.desc, lots: e.lots ?? [],
+    ...(e.source === 'community' ? {referral: true as const} : {}),
   })),
 });
 

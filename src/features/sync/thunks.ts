@@ -105,6 +105,16 @@ export const syncAfterPayment = createAsyncThunk<number, {confirmed: boolean} | 
   return worked;
 });
 
+/** What people the user invited can change: the community numbers and the Coins. */
+export const syncReferral = createAsyncThunk<void, void, {state: RootState}>('sync/referral', async (_, {dispatch, getState}) => {
+  if (!getState().auth.token) {return;}
+  const read = startRead();
+  const [community, lots, ledger] = await Promise.allSettled([server.getCommunity(), server.getLots(), server.getLedger()]);
+  if (!getState().auth.token) {return;}
+  if (community.status === 'fulfilled' && isNewest('community', read)) {dispatch(autoActions.applyCommunity(toCommunity(community.value)));}
+  if (lots.status === 'fulfilled' && ledger.status === 'fulfilled' && isNewest('rewards', read)) {dispatch(rewardsActions.applyServer({ledger: toLedger(lots.value, ledger.value)}));}
+});
+
 /** The inbox alone. */
 export const syncNotices = createAsyncThunk<void, void, {state: RootState}>('sync/notices', async (_, {dispatch, getState}) => {
   if (!getState().auth.token) {return;}

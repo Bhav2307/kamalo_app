@@ -4,6 +4,7 @@ import {useNavigation} from '@react-navigation/native';
 import {Button, CoinFlip, CountUp, ProgressBar, Reveal, Text} from '../../components/atoms';
 import {Card, ListItem, Row, Section, Stat, StatRow} from '../../components/molecules';
 import {APP_SETTINGS, BOOSTERS, COMMUNITY_EMPTY, HOME_CONTENT} from '../../data/catalog';
+import {getReferral, referralLink} from '../../features/auth/api';
 import {selectCommunity} from '../../features/auto/selectors';
 import {selectCoins, selectExpiry, selectTotals} from '../../features/rewards/selectors';
 import {noticeActions} from '../../features/notifications/slice';
@@ -147,12 +148,16 @@ const Community = memo(() => {
   const active = useAppSelector(s => (selectCommunity(s) ?? COMMUNITY_EMPTY).active);
   const coins = useAppSelector(s => (selectCommunity(s) ?? COMMUNITY_EMPTY).coins);
   useCatalogAt();
-  const copyLink = useCallback(() => {copy(`${APP_SETTINGS.links.referralBase}/${referralCode}`); dispatch(noticeActions.toast('Link copied'));}, [dispatch, referralCode]);
+  const copyLink = useCallback(async () => {
+    const link = referralLink(await getReferral().catch(() => null), APP_SETTINGS.links.referralBase, referralCode);
+    if (link) {copy(link);}
+    dispatch(noticeActions.toast(link ? 'Link copied' : 'Your link is not ready yet'));
+  }, [dispatch, referralCode]);
   return (
     <Reveal><Card>
       <Text variant="title">My Community</Text><Row label="Active members" value={fmt(active)} /><Row label="Community Coins" value={fmt(coins)} />
       <Button variant="ghost" label="SHARE WITH COMMUNITY" onPress={go.refer} />
-      <Button variant="link" label="Copy link" disabled={!referralCode || !APP_SETTINGS.links.referralBase} onPress={copyLink} />
+      <Button variant="link" label="Copy link" disabled={!referralCode} onPress={copyLink} />
     </Card></Reveal>
   );
 });

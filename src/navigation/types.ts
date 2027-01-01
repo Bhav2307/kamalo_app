@@ -18,6 +18,7 @@ export type RootParams = {
   Hunt: undefined; HuntRewards: undefined; HuntLeaders: undefined;
   Help: undefined; Chat: undefined; TicketForm: undefined; Tickets: undefined;
   Kyc: undefined; Wallet: undefined; Card: undefined; CardRegister: undefined; CardLoads: undefined; CardTransactions: undefined; CardPhysical: undefined; CardUpi: {/** Opened by the Zokudo app. */ returned?: boolean; /** Zokudo's ID of the payment, from the return link. */ requestId?: string} | undefined; Money: undefined; Loan: {/** The user applies through this offer. */ offer?: LoanOffer; /** Chosen on the way, in the form itself. */ picked?: LoanOffer} | undefined; LoanOffer: {id: string; /** Opened from the form, which gets the offer back. */ choosing?: boolean}; MyLoans: undefined; LoanDetails: {id: string}; RaiseFunds: undefined; Business: undefined;
+  MyShop: undefined; Vendors: undefined; VendorPay: {id: string; name: string; /** Found by scanning its code. */ scanned?: boolean; phone?: string; /** Fixed by the code. */ amount?: number | null};
   DigitalGold: undefined; GoldRegister: undefined; GoldInfo: {page: GoldPage};
   GoldTrade: {side: Side; metal?: Metal}; GoldReceipt: {id: string; trade?: Trade; message?: string}; GoldHistory: undefined;
   GoldCoins: undefined; CoinCheckout: {items: OrderItem[]}; CoinOrder: {id: string; order?: CoinOrder; message?: string}; CoinOrders: undefined; GoldAddresses: undefined; GoldAddressForm: undefined;
@@ -29,7 +30,7 @@ export type RootParams = {
   HotelSearch: {city?: City} | undefined; HotelCityPick: undefined; HotelResults: {search: HotelSearch}; HotelOffers: {search: HotelSearch; searchId: string; until: number; hotel: Hotel};
   HotelGuests: {search: HotelSearch; searchId: string; until: number; hotelName: string; offer: HotelOffer};
   TravelReview: {trip: Trip}; Trip: {/** The travel_id or the order ID. */ id: string; trip?: Trip; orderId?: string}; MyTrips: undefined; CancelTrip: {trip: Trip};
-  Scanner: undefined; ManualUpi: undefined; UpiPay: {pa: string; pn: string; am?: number | null; tn?: string; mc?: string; verified?: boolean; merchant?: boolean}; QrResult: {text: string};
+  Scanner: undefined; ManualUpi: undefined; UpiPay: {pa: string; pn: string; am?: number | null; tn?: string; mc?: string; verified?: boolean; merchant?: boolean}; QrResult: {text: string; /** Why a KAMALO code cannot be paid. */ problem?: string};
   OfferSheet: {id: string; booster?: boolean; first?: boolean}; ProductSheet: {name: string}; MerchantSheet: {name: string};
   RedeemSheet: undefined; VoucherSheet: {brand: string}; Payment: {request: PayRequest};
   AddMoney: undefined; SendMoney: undefined; SendCoins: undefined; CardLoad: undefined; CardDetails: undefined; CardPin: undefined; CardBlock: undefined; AutoAdd: undefined; ReferSheet: undefined; HuntCard: {id: string};

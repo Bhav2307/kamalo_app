@@ -8,7 +8,7 @@ export interface ServerOrder {
 export interface ServerBreakdown {total?: number; items?: {key?: string; label: string; coins?: number; percent: number}[]}
 export interface ServerJourney {milestones?: {id: string; title: string; status: string}[]; rollover?: {title: string; text: string} | null; gold?: {achievers_target?: number}}
 export interface ServerLot {id: string; source: string; amount: number; left: number; earned_at: string; expires_at: string}
-export interface ServerLedgerEntry {id: string; kind: string; coins: number; desc: string; at: string; lots?: {id: string; used: number}[]}
+export interface ServerLedgerEntry {id: string; kind: string; coins: number; desc: string; at: string; source?: string; lots?: {id: string; used: number}[]}
 export interface ServerMandate {
   id: string; purpose: string; amount: number; on: boolean; status: string; next_debit: string | null; history?: {at: string; amount: number; ok: boolean; coins?: number; reason?: string; order_id?: string}[];
   max_amount?: number; method?: string; biller?: string; biller_name?: string; ref?: string;

@@ -83,6 +83,9 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   // With Coins the fee is only known once the server has started the payment.
   const total = review ? review.total : quote && !withCoins ? quote.total : null;
 
+  /** A payment to a shop. The server takes its discount off the bill, so less is due than was typed. */
+  const vendor = request.server.purpose === 'vendor' || request.server.purpose === 'vendor_qr';
+  const due = vendor ? quote?.amount ?? request.amount : request.amount;
   const estimate = total ?? (quote ? quote.amount - (withCoins ? coinOffer!.discount : 0) : 0);
   /** Why the wallet cannot pay this, or null when it can. */
   const walletBlock = kyc === 'none' ? 'Activate with PAN first' : quote?.wallet?.active === false ? 'Not active'
@@ -96,7 +99,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
     const key = `${method}|${withCoins}`;
     requestIds.current[key] ??= uuid();
     setStep('processing');
-    const res = await dispatch(pay({request, method, useCoins: withCoins, requestId: requestIds.current[key], approvedTotal: total}));
+    const res = await dispatch(pay({request: vendor ? {...request, amount: due} : request, method, useCoins: withCoins, requestId: requestIds.current[key], approvedTotal: total}));
     if (pay.fulfilled.match(res)) {
       if ('review' in res.payload) {setReview(res.payload.review); setStep('choose'); return;}
       if (!res.payload.ok) {delete requestIds.current[key];}
@@ -114,8 +117,8 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
   // Closing is blocked while a payment is running.
   const close = () => {if (step !== 'processing') {navigation.goBack();}};
 
-  // A recharge of any amount has no Coins in the catalogue, so the server's figure is shown.
-  const earns = request.coins || (request.kind === 'bill' ? quote?.coins_to_earn ?? 0 : 0);
+  // A recharge of any amount and a shop have no Coins in the catalogue, so the server's figure is shown.
+  const earns = request.coins || (request.kind === 'bill' || vendor ? quote?.coins_to_earn ?? 0 : 0);
   const discount = review ? review.amount - review.payable : withCoins ? coinOffer!.discount : 0;
 
   const refunding = result?.orderStatus === 'refunded' || result?.orderStatus === 'refund_pending';
@@ -133,7 +136,7 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
       {step === 'choose' ? (
         <>
           <Text variant="h3">{request.title}</Text>
-          <Text variant="big">{money(total ?? request.amount - discount)}</Text>
+          <Text variant="big">{money(total ?? due - discount)}</Text>
           {earns ? <Text color="copperHi">You will earn {fmt(earns)} Coins</Text> : null}
           {quoteError && trip ? <><Text color="muted" center>{quoteError}</Text>{tripNext}</> : billPaid ? <><EmptyState text={quoteError ?? ''} /><Button variant="ghost" label="Close" onPress={close} /></> : quoteError ? <EmptyState text={quoteError} action="Try again" onAction={loadQuote} /> : !quote ? <ActivityIndicator color={colors.copperHi} /> : (
             <>
@@ -142,7 +145,8 @@ export const PaymentSheet = ({navigation, route}: ScreenProps<'Payment'>) => {
                   toggle={useCoins} onPress={() => {setUseCoins(!useCoins); setReview(null);}} />
               ) : null}
               <View>
-                <Row label="Bill" value={money(review?.amount ?? quote.amount)} />
+                <Row label="Bill" value={money(vendor && quote.bill ? quote.bill : review?.amount ?? quote.amount)} />
+                {vendor && quote.instant_discount ? <><Row label="Instant discount" value={`-${money(quote.instant_discount)}`} tone="good" /><Row label="After discount" value={money(review?.amount ?? quote.amount)} /></> : null}
                 {discount > 0 ? <Row label="Coins discount" value={`-${money(discount)}`} tone="good" /> : null}
                 {total === null ? <Row label="Platform fee and GST" value="On the next step" /> : (
                   <>

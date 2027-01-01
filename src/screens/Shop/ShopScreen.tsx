@@ -1,7 +1,7 @@
 import React, {memo, useCallback, useDeferredValue, useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
-import {CoinFlip, Reveal, Text} from '../../components/atoms';
+import {Button, CoinFlip, Reveal, Text} from '../../components/atoms';
 import {Card, ChipRow, EmptyState, ErrorState, ListItem, SearchBar, Section, Segmented, Skeleton} from '../../components/molecules';
 import {BoosterCarousel, OfferRow} from '../../components/organisms/OfferList';
 import {BOOSTERS, BRANDS, MERCHANTS, OFFERS, SHOP_CATEGORIES, SYNONYMS} from '../../data/catalog';
@@ -61,6 +61,7 @@ const Merchants = memo(() => {
       <Text color="muted">Pay at the counter and earn Coins</Text>
       {loading ? <Skeleton height={120} /> : !MERCHANTS.length ? <EmptyState text="No merchants near you yet." /> : null}
       {MERCHANTS.length ? <Card>{MERCHANTS.map(m => <ListItem key={m.n} icon="store" tone="lime" title={m.n} sub={`${m.c} · ${m.d} · Save ${inr(m.save)} · ${fmt(m.coins)} Coins`} onPress={() => nav.navigate('MerchantSheet', {name: m.n})} />)}</Card> : null}
+      <Button variant="ghost" label="Find KAMALO shops" icon="store" onPress={() => nav.navigate('Vendors')} />
     </Section></Reveal>
   );
 });
